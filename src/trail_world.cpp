@@ -398,7 +398,8 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
 {
     IndexedLandscape landscape;
     if (landscape.PositionsWorld.TryResize(mesh.Positions.GetSize()) == false ||
-        landscape.Indices.TryAddRange({mesh.Indices.GetData(), mesh.Indices.GetSize()}) == false)
+        landscape.Indices.TryAddRange({mesh.Indices.GetData(), mesh.Indices.GetSize()}) == false ||
+        landscape.Texcoords.TryAddRange({mesh.Texcoords.GetData(), mesh.Texcoords.GetSize()}) == false)
     {
         return false;
     }
@@ -407,6 +408,40 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
         landscape.PositionsWorld[vertex] = math::TransformPoint(meshToWorld, mesh.Positions[vertex]);
     }
     outLandscape = ludus::foundation::Move(landscape);
+    return true;
+}
+
+[[nodiscard]] bool MapPlayableAlbedo(const math::Affine3& sceneryToWorld, IndexedLandscape& inoutTerrain) noexcept
+{
+    constexpr float32 ATLAS_WIDTH_METRES = 18000;
+    math::Affine3 worldToScenery;
+    if (math::TryInverse(sceneryToWorld, worldToScenery) != math::MathStatus::Success ||
+        inoutTerrain.Texcoords.TryResize(inoutTerrain.PositionsWorld.GetSize()) == false)
+    {
+        return false;
+    }
+    for (usize vertex = 0; vertex < inoutTerrain.PositionsWorld.GetSize(); ++vertex)
+    {
+        const math::Vector3 sceneryPosition = math::TransformPoint(worldToScenery, inoutTerrain.PositionsWorld[vertex]);
+        inoutTerrain.Texcoords[vertex] = {0.5F + sceneryPosition.X / ATLAS_WIDTH_METRES,
+                                          0.5F + sceneryPosition.Z / ATLAS_WIDTH_METRES};
+    }
+    return true;
+}
+
+[[nodiscard]] bool ReadOptionalBinding(JsonValue bindings, const char* key, std::string_view& outId) noexcept
+{
+    const JsonValue binding = bindings.Get(key);
+    return binding.Valid() == false || (binding.String(outId) == true && outId.empty() == false);
+}
+
+[[nodiscard]] bool TakeAlbedo(resources::SceneTexture& inoutTexture, LandscapeAlbedo& outAlbedo) noexcept
+{
+    if (inoutTexture.IsLinear == true || inoutTexture.Pixels.IsEmpty() == true)
+    {
+        return false;
+    }
+    outAlbedo = {ludus::foundation::Move(inoutTexture.Pixels), inoutTexture.Width, inoutTexture.Height};
     return true;
 }
 } // namespace
@@ -455,18 +490,17 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     std::string_view companionId;
     std::string_view bagId;
     std::string_view surroundingsId;
+    std::string_view detailsId;
     const JsonValue companionParts = bindings.Root().Get("companion_parts");
     const JsonValue bagParts = bindings.Root().Get("bag_parts");
-    const JsonValue surroundings = bindings.Root().Get("surroundings");
     if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
         world.Root().Get("schema").String(worldSchema) == false || worldSchema != WORLD_SCHEMA ||
         bindings.Root().Get("ledge").String(ledgeId) == false ||
         bindings.Root().Get("player_start").String(playerId) == false ||
         bindings.Root().Get("companion_start").String(companionId) == false ||
         bindings.Root().Get("bag_start").String(bagId) == false || companionParts.Array() == false ||
-        bagParts.Array() == false ||
-        (surroundings.Valid() == true &&
-         (surroundings.String(surroundingsId) == false || surroundingsId.empty() == true)))
+        bagParts.Array() == false || ReadOptionalBinding(bindings.Root(), "surroundings", surroundingsId) == false ||
+        ReadOptionalBinding(bindings.Root(), "landscape_details", detailsId) == false)
     {
         std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
         return false;
@@ -506,6 +540,9 @@ bool Room::loadTrail(const char* assetRoot) noexcept
 
     usize objectIndex = 0;
     bool hasLedge = false;
+    math::Affine3 sceneryToWorld;
+    uint32 albedoIndex = ~uint32{0};
+    uint32 detailAlbedoIndex = ~uint32{0};
     for (usize index = 0; index < entities.Count(); ++index)
     {
         const JsonValue entity = entities.At(index);
@@ -536,17 +573,28 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         }
         const resources::SceneObject& object = definition.Objects[objectIndex++];
         const resources::SceneMesh& mesh = definition.Meshes[object.Mesh];
-        if (id == surroundingsId)
+        const resources::SceneMaterial& material = definition.Materials[object.Material];
+        if (id == surroundingsId || id == detailsId)
         {
+            const bool isSurroundings = id == surroundingsId;
+            IndexedLandscape& landscape = isSurroundings == true ? mSurroundings : mLandscapeDetails;
             if (components.Get("staticCollider").Valid() == true ||
-                CopyLandscapeMesh(mesh, object.Transform, mSurroundings) == false)
+                CopyLandscapeMesh(mesh, object.Transform, landscape) == false)
             {
-                std::fprintf(stderr, "The Lagazuoi surroundings need a render-only mesh with no Static Collider.\n");
+                std::fprintf(stderr, "Keep the Lagazuoi landscape meshes render-only with no Static Collider.\n");
                 return false;
+            }
+            if (isSurroundings == true)
+            {
+                sceneryToWorld = object.Transform;
+                albedoIndex = material.Texture;
+            }
+            else
+            {
+                detailAlbedoIndex = material.Texture;
             }
             continue;
         }
-        const resources::SceneMaterial& material = definition.Materials[object.Material];
         const math::Vector3 reflectance = ComputeFlatReflectance(definition, material);
         math::Affine3 meshToWorld = object.Transform;
         SurfaceRole role = SurfaceRole::Decoration;
@@ -585,6 +633,25 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     if (surroundingsId.empty() == false && mSurroundings.Indices.IsEmpty() == true)
     {
         std::fprintf(stderr, "Restore the surroundings mesh referenced by authoring/trail.runtime.json.\n");
+        return false;
+    }
+    if (detailsId.empty() == false &&
+        (mLandscapeDetails.Indices.IsEmpty() == true || detailAlbedoIndex >= definition.Textures.GetSize()))
+    {
+        std::fprintf(stderr, "Restore the trail-side details and their landscape texture.\n");
+        return false;
+    }
+    if (albedoIndex < definition.Textures.GetSize())
+    {
+        if (MapPlayableAlbedo(sceneryToWorld, mTerrain) == false ||
+            TakeAlbedo(definition.Textures[albedoIndex], mLandscapeAlbedo) == false)
+        {
+            return false;
+        }
+    }
+    if (detailAlbedoIndex < definition.Textures.GetSize() && detailAlbedoIndex != albedoIndex &&
+        TakeAlbedo(definition.Textures[detailAlbedoIndex], mLandscapeDetailAlbedo) == false)
+    {
         return false;
     }
     return hasLedge == true && objectIndex == definition.Objects.GetSize();

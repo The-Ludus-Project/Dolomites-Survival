@@ -107,20 +107,28 @@ private:
     };
 
     [[nodiscard]] bool initializeRoom(const Room& room) noexcept;
-    [[nodiscard]] bool initializeLandscape(const IndexedLandscape& landscape, const char* label) noexcept;
+    [[nodiscard]] bool initializeLandscapeMaterials(const Room& room) noexcept;
+    [[nodiscard]] bool createLandscapeMaterial(renderer::MaterialProgram program,
+                                               const LandscapeAlbedo& albedo,
+                                               renderer::MaterialVersion& outMaterial) noexcept;
+    [[nodiscard]] bool initializeLandscape(const IndexedLandscape& landscape,
+                                           renderer::MaterialVersion material,
+                                           const char* label) noexcept;
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
     [[nodiscard]] bool
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
 
-    static constexpr usize TERRAIN_SHADE_COUNT = 5;
-    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES + 2 * TERRAIN_SHADE_COUNT;
+    static constexpr usize LANDSCAPE_DRAW_CAPACITY = 3;
+    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES + LANDSCAPE_DRAW_CAPACITY;
 
     rhi::DeviceHandle mDevice{};
     rhi::SurfaceHandle mSurface{};
     bool mHasDevice = false;
     renderer::Renderer mRenderer;
+    renderer::MaterialVersion mLandscapeMaterial{};
+    renderer::MaterialVersion mLandscapeDetailMaterial{};
     renderer::OverlayRenderer mOverlayRenderer;
     renderer::OverlayList mOverlayList;
     renderer::PreparedOverlay mOverlay{};

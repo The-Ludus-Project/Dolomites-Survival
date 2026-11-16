@@ -125,6 +125,18 @@ public:
     {
         return mSurroundings;
     }
+    [[nodiscard]] const IndexedLandscape& GetLandscapeDetails() const noexcept
+    {
+        return mLandscapeDetails;
+    }
+    [[nodiscard]] const LandscapeAlbedo& GetLandscapeAlbedo() const noexcept
+    {
+        return mLandscapeAlbedo;
+    }
+    [[nodiscard]] const LandscapeAlbedo& GetLandscapeDetailAlbedo() const noexcept
+    {
+        return mLandscapeDetailAlbedo;
+    }
     [[nodiscard]] bool HasTerrainCollider() const noexcept
     {
         return mHasTerrainCollider;
@@ -168,6 +180,9 @@ private:
     math::Vector3d mBagStartWorld{};
     IndexedLandscape mTerrain;
     IndexedLandscape mSurroundings;
+    IndexedLandscape mLandscapeDetails;
+    LandscapeAlbedo mLandscapeAlbedo;
+    LandscapeAlbedo mLandscapeDetailAlbedo;
     bool mHasTerrainCollider = false;
     collision::TriangleMesh mTerrainSupport;
     collision::TriangleMesh mSupport;

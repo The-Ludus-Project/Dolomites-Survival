@@ -23,7 +23,7 @@
     "id": "0af8f783-3bec-4ffb-bbb9-874074a0c89d",
     "imports": [
       "scene/3a5eb866-3514-45f2-9fd6-411a48d3ba06",
-      "scene/857e4b27-232d-4948-8144-4d28bb8b8152"
+      "scene/1f17b559-2f81-4979-9c73-0cc3755aa043"
     ],
     "name": "Lagazuoi Trail",
     "profile": "resident-reference-v1",
@@ -2925,7 +2925,7 @@
           "samples": 33,
           "seed": 0,
           "shape": "Heightmap",
-          "snowLine": 6,
+          "snowLine": 114,
           "surface": "Generated",
           "version": 2,
           "width": 150
@@ -2951,8 +2951,44 @@
       "name": "Lagazuoi surroundings",
       "components": {},
       "scene": {
-        "mesh": "mesh/cfc0bda1-ef76-5997-a697-52217812dc9b",
-        "material": "material/0fdaffc3-d463-5bb1-8865-3234acee9a1d",
+        "mesh": "mesh/94013d00-8de5-5547-85e5-edd88f3f4bed",
+        "material": "material/f6be5c9a-08ab-52a0-9a42-8252e6a25f37",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          28,
+          -464.8,
+          2.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "20cc4352-2467-49e0-b8d9-ed6b3062344b",
+      "name": "Trail-side limestone and alpine tussocks",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/08242d4e-c7dd-51c0-871e-bfffd6947ef3",
+        "material": "material/622ca71c-8611-5a1c-8738-3b11d844161f",
         "parent": "",
         "basis": [
           1.0,

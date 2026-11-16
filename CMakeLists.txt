@@ -47,7 +47,8 @@ target_link_libraries(Dolomites_Survival PRIVATE dolomites_room
 target_compile_options(Dolomites_Survival PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions
     "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
 # The renderer recipes use ludus_compile_shader and need the pinned Slang compiler.
-ludus_compile_renderer_shaders(TARGET Dolomites_Survival SHADERS renderer_flat renderer_composite renderer_overlay)
+ludus_compile_renderer_shaders(TARGET Dolomites_Survival SHADERS
+    renderer_flat renderer_composite renderer_material renderer_overlay)
 
 include(CTest)
 if(BUILD_TESTING)

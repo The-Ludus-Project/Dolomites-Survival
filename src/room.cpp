@@ -80,6 +80,9 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mLevel = level;
     mTerrain = {};
     mSurroundings = {};
+    mLandscapeDetails = {};
+    mLandscapeAlbedo = {};
+    mLandscapeDetailAlbedo = {};
     mHasTerrainCollider = false;
     if (level == Level::Trail)
     {
