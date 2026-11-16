@@ -167,6 +167,7 @@ bool Presentation::initializeRoom(const Room& room) noexcept
         }
         item.SourceId = mItemCount + 1;
         item.Material.Color = surface.Color;
+        mRoles[mItemCount] = surface.Role;
         if (surface.Role == SurfaceRole::Switch)
         {
             mSwitchItemIndex = mItemCount;
@@ -178,16 +179,50 @@ bool Presentation::initializeRoom(const Room& room) noexcept
 
 bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
 {
-    constexpr std::string_view LABELS[LABEL_COUNT]{
+    constexpr usize DAYLIGHT_TEXT_BYTES = 32;
+    char initial[DAYLIGHT_TEXT_BYTES]{};
+    char shortRoute[DAYLIGHT_TEXT_BYTES]{};
+    char longRoute[DAYLIGHT_TEXT_BYTES]{};
+    std::snprintf(initial, sizeof(initial), "Daylight: %u", DAYLIGHT_RULES.Initial);
+    std::snprintf(shortRoute, sizeof(shortRoute), "Daylight: %u", DAYLIGHT_RULES.Initial - DAYLIGHT_RULES.ShortCost);
+    std::snprintf(longRoute, sizeof(longRoute), "Daylight: %u", DAYLIGHT_RULES.Initial - DAYLIGHT_RULES.LongCost);
+    const std::string_view labels[]{
         "Click the room to capture the mouse",
         "Mouse capture failed. Click the room to retry.",
-        "WASD  Move     Mouse  Look     R  Reset     Esc  Release",
+        "WASD Move   Mouse Look   C Crouch   E Use   R Reset   Esc Release",
         "Follow the marked ramp to the switch",
         "Switch OFF",
         "Switch ON",
         "E   Turn switch on",
         "E   Turn switch off",
+        "Bag: Widow",
+        "Bag: Companion",
+        initial,
+        shortRoute,
+        longRoute,
+        "Route: Short",
+        "Route: Long",
+        "Companion needs a rest",
+        "Companion is ready to help",
+        "Reached the maintenance hut together",
+        "Reach the hut together. Leave through the refuge door.",
+        "Short left, long right. Look at your companion for help.",
+        "E  Ask your companion to carry the bag",
+        "E  Take the bag back",
+        "Short route. The ledge is ahead.",
+        "E  Use your free hand to step up",
+        "You need a free hand. Hand over the bag or take the long route.",
+        "The step path is blocked. Move toward the center of the ledge.",
+        "The landing is blocked. Choose a clear spot at the ledge.",
+        "You need more headroom to stand. Move clear and press C.",
+        "Continue to the red-roofed hut.",
+        "Your route is set. Return to your chosen trail.",
+        "Wait inside for your companion.",
+        "R  Start again",
     };
+    static_assert(sizeof(labels) / sizeof(labels[0]) == LABEL_COUNT);
+    static_assert(static_cast<usize>(Label::TrailArrived) - static_cast<usize>(Label::TrailRefuge) ==
+                  static_cast<usize>(TrailHint::Arrived));
     graphics_text::CoverageAtlas atlas;
     text::FontSystem* fontSystemOrNull = nullptr;
     if (atlas.Initialize() != rhi::RasterStatus::Ready ||
@@ -202,18 +237,31 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
     {
         text::LayoutId layout;
         TextRun& run = mLabels[index];
-        if (text::ShapeLatin(fontSystemOrNull, font, LABELS[index], FONT_PIXEL_HEIGHT, &layout) != text::Status::Ok)
+        const text::Status shaped = text::ShapeLatin(fontSystemOrNull, font, labels[index], FONT_PIXEL_HEIGHT, &layout);
+        if (shaped != text::Status::Ok)
         {
+            std::fprintf(stderr,
+                         "Could not shape HUD label %zu (text status %u).\n",
+                         index,
+                         static_cast<unsigned>(shaped));
             isReady = false;
             break;
         }
-        isReady = graphics_text::PrepareText(atlas,
-                                             fontSystemOrNull,
-                                             layout,
-                                             FONT_VERSION,
-                                             run.Quads,
-                                             MAX_LABEL_GLYPHS,
-                                             run.Count) == rhi::RasterStatus::Ready;
+        const rhi::RasterStatus prepared = graphics_text::PrepareText(atlas,
+                                                                      fontSystemOrNull,
+                                                                      layout,
+                                                                      FONT_VERSION,
+                                                                      run.Quads,
+                                                                      MAX_LABEL_GLYPHS,
+                                                                      run.Count);
+        isReady = prepared == rhi::RasterStatus::Ready;
+        if (isReady == false)
+        {
+            std::fprintf(stderr,
+                         "Could not prepare HUD label %zu (raster status %u).\n",
+                         index,
+                         static_cast<unsigned>(prepared));
+        }
         for (usize glyph = 0; glyph < run.Count; ++glyph)
         {
             run.Width = math::Max(run.Width, run.Quads[glyph].Rectangle.Z);
@@ -272,23 +320,60 @@ bool Presentation::updateHud(const HudState& hud) noexcept
                appendLabel(label, {left + BANNER_PADDING, top + LABEL_BASELINE}, color, hud);
     };
 
-    const Label stateLabel = hud.isSwitchOn == true ? Label::SwitchOn : Label::SwitchOff;
-    const math::Vector4 stateColor = hud.isSwitchOn == true ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR;
+    const math::Vector4 switchColor = hud.isSwitchOn == true ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR;
     const float32 bottomTop = height - SCREEN_PADDING - BANNER_HEIGHT;
-    if (addBanner(stateLabel, SCREEN_PADDING, SCREEN_PADDING, stateColor) == false ||
-        addBanner(Label::Controls, SCREEN_PADDING, bottomTop, TEXT) == false)
+    if (addBanner(Label::Controls, SCREEN_PADDING, bottomTop, TEXT) == false)
     {
         return false;
     }
 
     Label prompt = Label::Ramp;
-    if (hud.Pointer != PointerState::Captured)
+    if (hud.isTrail == true)
+    {
+        const Label bag = hud.Holder == BagHolder::Widow ? Label::BagWidow : Label::BagCompanion;
+        Label daylight = Label::DaylightInitial;
+        if (hud.hasCompletedLeg == true)
+        {
+            daylight = hud.SelectedRoute == Route::Short ? Label::DaylightShort : Label::DaylightLong;
+        }
+        const Label route = hud.SelectedRoute == Route::Short ? Label::RouteShort : Label::RouteLong;
+        const Label rest = hud.doesCompanionNeedRest == true ? Label::RestNeeded : Label::ReadyToHelp;
+        float32 top = SCREEN_PADDING;
+        if (hud.hasArrivedTogether == true)
+        {
+            if (addBanner(Label::Together, SCREEN_PADDING, top, SWITCH_ON_COLOR) == false)
+            {
+                return false;
+            }
+            top += BANNER_HEIGHT;
+        }
+        const Label status[]{bag, daylight, route, rest};
+        const usize statusCount = hud.hasArrivedTogether == true ? 4 : (hud.SelectedRoute == Route::Undecided ? 2 : 3);
+        for (usize index = 0; index < statusCount; ++index)
+        {
+            if (addBanner(status[index], SCREEN_PADDING, top, TEXT) == false)
+            {
+                return false;
+            }
+            top += BANNER_HEIGHT;
+        }
+        prompt = static_cast<Label>(static_cast<usize>(Label::TrailRefuge) + static_cast<usize>(hud.Hint));
+    }
+    else
+    {
+        const Label state = hud.isSwitchOn == true ? Label::SwitchOn : Label::SwitchOff;
+        if (addBanner(state, SCREEN_PADDING, SCREEN_PADDING, switchColor) == false)
+        {
+            return false;
+        }
+        if (hud.isLookingAtSwitch == true)
+        {
+            prompt = hud.isSwitchOn == true ? Label::UseOff : Label::UseOn;
+        }
+    }
+    if (hud.Pointer != PointerState::Captured && hud.hasArrivedTogether == false)
     {
         prompt = hud.Pointer == PointerState::Failed ? Label::CaptureFailed : Label::Capture;
-    }
-    else if (hud.isLookingAtSwitch == true)
-    {
-        prompt = hud.isSwitchOn == true ? Label::UseOff : Label::UseOn;
     }
     const float32 promptLeft = math::Max(SCREEN_PADDING, centerX - labelWidth(prompt) * 0.5F - BANNER_PADDING);
     constexpr float32 PROMPT_OFFSET = 47;
@@ -298,7 +383,10 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     }
     if (hud.Pointer == PointerState::Captured)
     {
-        const math::Vector4 aim = hud.isLookingAtSwitch == true ? stateColor : TEXT;
+        const bool canInteract =
+            hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag || hud.Hint == TrailHint::StepUp;
+        const math::Vector4 aim =
+            canInteract == true ? SWITCH_ON_COLOR : (hud.isLookingAtSwitch == true ? switchColor : TEXT);
         if (addPanel({centerX - CROSSHAIR_RADIUS,
                       centerY - CROSSHAIR_STROKE,
                       centerX + CROSSHAIR_RADIUS,
@@ -322,7 +410,54 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     return WaitForRaster("HUD upload", [this] { return mOverlayRenderer.GetStatus(mOverlay); });
 }
 
-FrameResult Presentation::Draw(const Player& player, PointerState pointer, uint32 width, uint32 height) noexcept
+rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailState* trailOrNull) noexcept
+{
+    if (trailOrNull == nullptr)
+    {
+        if (player.isSwitchOn == mIsSwitchOn)
+        {
+            return rhi::RasterStatus::Ready;
+        }
+        mItems[mSwitchItemIndex].Material.Color = player.isSwitchOn == true ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR;
+        const rhi::RasterStatus status = mRenderer.ReplaceSnapshot(mItems, mItemCount, mRoom);
+        if (status == rhi::RasterStatus::Ready)
+        {
+            mIsSwitchOn = player.isSwitchOn;
+        }
+        return status;
+    }
+
+    const math::Vector3d companionWorld = trailOrNull->CompanionFeetWorld;
+    const math::Vector3d bagWorld = trailOrNull->GetBagPosition(player);
+    if (companionWorld == mCompanionWorld && bagWorld == mBagWorld)
+    {
+        return rhi::RasterStatus::Ready;
+    }
+    for (usize index = 0; index < mItemCount; ++index)
+    {
+        const SurfaceRole role = mRoles[index];
+        if (role == SurfaceRole::Companion || role == SurfaceRole::Bag)
+        {
+            const math::Vector3d world = role == SurfaceRole::Companion ? companionWorld : bagWorld;
+            mItems[index].Transform.Translation = {static_cast<float32>(world.X),
+                                                   static_cast<float32>(world.Y),
+                                                   static_cast<float32>(world.Z)};
+        }
+    }
+    const rhi::RasterStatus status = mRenderer.ReplaceSnapshot(mItems, mItemCount, mRoom);
+    if (status == rhi::RasterStatus::Ready)
+    {
+        mCompanionWorld = companionWorld;
+        mBagWorld = bagWorld;
+    }
+    return status;
+}
+
+FrameResult Presentation::Draw(const Player& player,
+                               const TrailState* trailOrNull,
+                               PointerState pointer,
+                               uint32 width,
+                               uint32 height) noexcept
 {
     if (width == 0 || height == 0)
     {
@@ -332,16 +467,26 @@ FrameResult Presentation::Draw(const Player& player, PointerState pointer, uint3
     {
         return FrameResult::Failed;
     }
-    if (player.isSwitchOn != mIsSwitchOn)
+    const rhi::RasterStatus scene = updateScene(player, trailOrNull);
+    if (scene != rhi::RasterStatus::Ready)
     {
-        mItems[mSwitchItemIndex].Material.Color = player.isSwitchOn == true ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR;
-        if (mRenderer.ReplaceSnapshot(mItems, mItemCount, mRoom) != rhi::RasterStatus::Ready)
-        {
-            return FrameResult::Failed;
-        }
-        mIsSwitchOn = player.isSwitchOn;
+        return scene == rhi::RasterStatus::CapacityExceeded ? FrameResult::Skipped : FrameResult::Failed;
     }
-    const HudState hud{width, height, pointer, player.isSwitchOn, player.isLookingAtSwitch};
+    HudState hud{.Width = width,
+                 .Height = height,
+                 .Pointer = pointer,
+                 .isSwitchOn = player.isSwitchOn,
+                 .isLookingAtSwitch = player.isLookingAtSwitch};
+    if (trailOrNull != nullptr)
+    {
+        hud.isTrail = true;
+        hud.hasCompletedLeg = trailOrNull->hasCompletedLeg;
+        hud.hasArrivedTogether = trailOrNull->hasArrivedTogether;
+        hud.doesCompanionNeedRest = trailOrNull->DoesCompanionNeedRest();
+        hud.SelectedRoute = trailOrNull->SelectedRoute;
+        hud.Holder = trailOrNull->Holder;
+        hud.Hint = trailOrNull->Hint;
+    }
     renderer::ViewDescription viewDescription;
     if (ComputeView(player, width, height, viewDescription) == false || updateHud(hud) == false)
     {
@@ -376,9 +521,9 @@ FrameResult Presentation::Draw(const Player& player, PointerState pointer, uint3
         return begun == rhi::DeviceStatus::Skipped ? FrameResult::Skipped : FrameResult::Failed;
     }
     rhi::RasterPassDescription pass;
-    pass.Clear[0] = 0.035F;
-    pass.Clear[1] = 0.05F;
-    pass.Clear[2] = 0.065F;
+    pass.Clear[0] = hud.isTrail == true ? 0.24F : 0.035F;
+    pass.Clear[1] = hud.isTrail == true ? 0.40F : 0.05F;
+    pass.Clear[2] = hud.isTrail == true ? 0.53F : 0.065F;
     pass.DepthStore = rhi::RasterStore::Store;
     pass.ClearDepth = 0;
     const bool hasDrawn = mRenderer.DrawView(view, pass) == rhi::RasterStatus::Ready &&

@@ -11,6 +11,11 @@ constexpr float64 WALK_SPEED_METRES_PER_SECOND = 3.2;
 constexpr float64 GRAVITY_METRES_PER_SECOND_SQUARED = 9.81;
 constexpr float64 PLAYER_HALF_WIDTH_METRES = 0.26;
 constexpr float64 PLAYER_HALF_HEIGHT_METRES = 0.86;
+constexpr float64 CROUCHED_HALF_HEIGHT_METRES = 0.53;
+constexpr float32 CROUCHED_EYE_HEIGHT_METRES = 0.98F;
+constexpr float64 CROUCHED_SPEED_METRES_PER_SECOND = 1.7;
+constexpr float64 STEP_CLEARANCE_METRES = 0.025;
+constexpr float64 LANDING_HEIGHT_TOLERANCE_METRES = 0.01;
 constexpr float64 FLOOR_CLEARANCE_METRES = 0.015;
 constexpr float64 WALL_CLEARANCE_METRES = 0.002;
 constexpr float64 SUPPORT_PROBE_ABOVE_FEET_METRES = 0.12;
@@ -40,28 +45,76 @@ constexpr float32 OBSTACLE_HEIGHT = 2.0F;
 constexpr uint32 CORNERS_PER_TRIANGLE = 3;
 constexpr uint32 INDICES_PER_QUAD = 6;
 constexpr uint32 QUAD_INDICES[INDICES_PER_QUAD]{0, 1, 2, 0, 2, 3};
+[[nodiscard]] collision::BoxCastInput
+MakeBodyCast(math::Vector3d feetWorld, bool isCrouched, math::Vector3d displacementWorld = {}) noexcept
+{
+    const float64 halfHeight = isCrouched == true ? CROUCHED_HALF_HEIGHT_METRES : PLAYER_HALF_HEIGHT_METRES;
+    return {
+        .CenterMesh = feetWorld + math::Vector3d{0, halfHeight + FLOOR_CLEARANCE_METRES, 0},
+        .HalfExtentsMesh = {PLAYER_HALF_WIDTH_METRES, halfHeight, PLAYER_HALF_WIDTH_METRES},
+        .TranslationMesh = displacementWorld,
+    };
+}
+
+[[nodiscard]] collision::RaycastInput MakeSupportRay(math::Vector3d feetWorld) noexcept
+{
+    return {
+        .OriginMesh = feetWorld + math::Vector3d{0, SUPPORT_PROBE_ABOVE_FEET_METRES, 0},
+        .DirectionMesh = {0, -1, 0},
+        .MaxDistanceMeters = SUPPORT_PROBE_RANGE_METRES,
+    };
+}
 } // namespace
 
 math::Vector3 Player::GetEyeWorld() const noexcept
 {
     return {static_cast<float32>(FeetWorld.X),
-            static_cast<float32>(FeetWorld.Y) + EYE_HEIGHT_METRES,
+            static_cast<float32>(FeetWorld.Y) + (isCrouched == true ? CROUCHED_EYE_HEIGHT_METRES : EYE_HEIGHT_METRES),
             static_cast<float32>(FeetWorld.Z)};
 }
 
-bool Room::Initialize() noexcept
+bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
 {
     mSurfaceCount = 0;
+    mHasSurfaceOverflow = false;
+    mLevel = level;
+    if (level == Level::Trail)
+    {
+        if (assetRootOrNull == nullptr || loadTrail(assetRootOrNull) == false)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        buildTestRoom();
+    }
+    return mHasSurfaceOverflow == false && cook(SurfaceRole::Support, mSupport) &&
+           cook(SurfaceRole::Blocker, mBlockers) && (level == Level::Trail || cook(SurfaceRole::Switch, mSwitch));
+}
+
+void Room::addSurface(const Surface& surface) noexcept
+{
+    if (mSurfaceCount == MAX_SURFACES)
+    {
+        mHasSurfaceOverflow = true;
+        return;
+    }
+    mSurfaces[mSurfaceCount++] = surface;
+}
+
+void Room::buildTestRoom() noexcept
+{
     const auto addQuad = [this](math::Vector3 a,
                                 math::Vector3 b,
                                 math::Vector3 c,
                                 math::Vector3 d,
                                 math::Vector4 color,
                                 SurfaceRole role = SurfaceRole::Decoration) noexcept {
-        mSurfaces[mSurfaceCount++] = {{a, b, c, d}, CORNERS_PER_QUAD, color, role};
+        addSurface({{a, b, c, d}, CORNERS_PER_QUAD, color, role});
     };
     const auto addTriangle = [this](math::Vector3 a, math::Vector3 b, math::Vector3 c, math::Vector4 color) noexcept {
-        mSurfaces[mSurfaceCount++] = {{a, b, c, {}}, CORNERS_PER_TRIANGLE, color, SurfaceRole::Blocker};
+        addSurface({{a, b, c, {}}, CORNERS_PER_TRIANGLE, color, SurfaceRole::Blocker});
     };
     const auto addDeck = [&addQuad](float32 left,
                                     float32 right,
@@ -202,8 +255,6 @@ bool Room::Initialize() noexcept
             SWITCH_DEPTH,
             SWITCH_OFF_COLOR,
             SurfaceRole::Switch);
-
-    return cook(SUPPORT, mSupport) && cook(BLOCKER, mBlockers) && cook(SurfaceRole::Switch, mSwitch);
 }
 
 ludus::foundation::BorrowedView<const Surface> Room::GetSurfaces() const noexcept
@@ -241,35 +292,57 @@ bool Room::cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexce
     return collision::TriangleMesh::TryCook(source, {}, outMesh).Result == collision::Status::Success;
 }
 
-bool Room::moveAlong(math::Vector3d displacementWorld, math::Vector3d& inoutFeetWorld) const noexcept
+bool Room::moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) const noexcept
 {
-    collision::BoxCastInput query;
-    query.CenterMesh = inoutFeetWorld + math::Vector3d{0, PLAYER_HALF_HEIGHT_METRES + FLOOR_CLEARANCE_METRES, 0};
-    query.HalfExtentsMesh = {PLAYER_HALF_WIDTH_METRES, PLAYER_HALF_HEIGHT_METRES, PLAYER_HALF_WIDTH_METRES};
-    query.TranslationMesh = displacementWorld;
     const float64 distance = math::Max(math::Abs(displacementWorld.X), math::Abs(displacementWorld.Z));
     if (distance == 0)
     {
         return true;
     }
     collision::BoxCastResult hit;
+    const collision::BoxCastInput query =
+        MakeBodyCast(inoutPlayer.FeetWorld, inoutPlayer.isCrouched, displacementWorld);
     if (mBlockers.CastBoxClosest(query, hit) != collision::Status::Success)
     {
         return false;
     }
     const float64 fraction = hit.HasHit == true ? math::Max(0.0, hit.Fraction - WALL_CLEARANCE_METRES / distance) : 1.0;
-    inoutFeetWorld = inoutFeetWorld + displacementWorld * fraction;
+    inoutPlayer.FeetWorld = inoutPlayer.FeetWorld + displacementWorld * fraction;
     return true;
 }
 
 bool Room::findFloor(Player& inoutPlayer) const noexcept
 {
-    collision::RaycastInput query;
-    query.OriginMesh = inoutPlayer.FeetWorld + math::Vector3d{0, SUPPORT_PROBE_ABOVE_FEET_METRES, 0};
-    query.DirectionMesh = {0, -1, 0};
-    query.MaxDistanceMeters = SUPPORT_PROBE_RANGE_METRES;
     collision::RaycastResult hit;
-    if (mSupport.RaycastClosest(query, hit) != collision::Status::Success || hit.HasHit == false)
+    if (mSupport.RaycastClosest(MakeSupportRay(inoutPlayer.FeetWorld), hit) != collision::Status::Success)
+    {
+        return false;
+    }
+    if (mLevel == Level::Trail &&
+        (hit.HasHit == false || inoutPlayer.FeetWorld.Y - hit.PositionMesh.Y > SUPPORT_PROBE_ABOVE_FEET_METRES))
+    {
+        // Keep the feet above a platform while a corner of the body still overlaps its top.
+        // Otherwise the body drops into the side wall before it can clear the edge.
+        for (const float64 x : {-PLAYER_HALF_WIDTH_METRES, PLAYER_HALF_WIDTH_METRES})
+        {
+            for (const float64 z : {-PLAYER_HALF_WIDTH_METRES, PLAYER_HALF_WIDTH_METRES})
+            {
+                collision::RaycastResult corner;
+                const math::Vector3d cornerWorld = inoutPlayer.FeetWorld + math::Vector3d{x, 0, z};
+                if (mSupport.RaycastClosest(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
+                {
+                    return false;
+                }
+                if (corner.HasHit == true &&
+                    math::Abs(corner.PositionMesh.Y - inoutPlayer.FeetWorld.Y) < SUPPORT_PROBE_ABOVE_FEET_METRES &&
+                    (hit.HasHit == false || corner.PositionMesh.Y > hit.PositionMesh.Y))
+                {
+                    hit = corner;
+                }
+            }
+        }
+    }
+    if (hit.HasHit == false)
     {
         return false;
     }
@@ -281,6 +354,97 @@ bool Room::findFloor(Player& inoutPlayer) const noexcept
         inoutPlayer.VerticalSpeed = 0;
     }
     return true;
+}
+
+bool Room::updateStance(bool shouldToggle, Player& inoutPlayer) const noexcept
+{
+    if (shouldToggle == true && inoutPlayer.isCrouched == false)
+    {
+        inoutPlayer.isCrouched = true;
+        return true;
+    }
+    if (inoutPlayer.isCrouched == false || (shouldToggle == false && inoutPlayer.wasStandBlocked == false))
+    {
+        return true;
+    }
+    collision::BoxCastResult hit;
+    if (mBlockers.CastBoxClosest(MakeBodyCast(inoutPlayer.FeetWorld, false), hit) != collision::Status::Success)
+    {
+        return false;
+    }
+    if (shouldToggle == true && hit.HasHit == false)
+    {
+        inoutPlayer.isCrouched = false;
+    }
+    inoutPlayer.wasStandBlocked = hit.HasHit;
+    return true;
+}
+
+StepUpResult Room::TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept
+{
+    // Check the whole raised body path and the final support, including overhead geometry.
+    const math::Vector3d start = inoutPlayer.FeetWorld;
+    const float64 rise = landingWorld.Y - start.Y + STEP_CLEARANCE_METRES;
+    const math::Vector3d raiseWorld{0, rise, 0};
+    const math::Vector3d acrossWorld{landingWorld.X - start.X, 0, landingWorld.Z - start.Z};
+    const bool isCrouched = inoutPlayer.isCrouched;
+    collision::BoxCastResult hit;
+    if (mBlockers.CastBoxClosest(MakeBodyCast(start, isCrouched, raiseWorld), hit) != collision::Status::Success)
+    {
+        return StepUpResult::QueryFailed;
+    }
+    if (hit.HasHit == true)
+    {
+        return StepUpResult::ObstructedPath;
+    }
+    if (mBlockers.CastBoxClosest(MakeBodyCast(start + raiseWorld, isCrouched, acrossWorld), hit) !=
+        collision::Status::Success)
+    {
+        return StepUpResult::QueryFailed;
+    }
+    if (hit.HasHit == true)
+    {
+        return StepUpResult::ObstructedPath;
+    }
+
+    collision::RaycastResult floor;
+    if (mBlockers.CastBoxClosest(MakeBodyCast(landingWorld, isCrouched), hit) != collision::Status::Success ||
+        mSupport.RaycastClosest(MakeSupportRay(landingWorld), floor) != collision::Status::Success)
+    {
+        return StepUpResult::QueryFailed;
+    }
+    if (hit.HasHit == true || floor.HasHit == false ||
+        math::Abs(floor.PositionMesh.Y - landingWorld.Y) > LANDING_HEIGHT_TOLERANCE_METRES)
+    {
+        return StepUpResult::ObstructedLanding;
+    }
+    inoutPlayer.FeetWorld = floor.PositionMesh;
+    inoutPlayer.VerticalSpeed = 0;
+    return StepUpResult::Accepted;
+}
+
+bool Room::IsAimingAt(const Player& player, math::Vector3d targetWorld, float64 radius, float64 reach) const noexcept
+{
+    math::Quaternion look;
+    if (camera::TryComputeControlOrientation(player.Look, look) != camera::CameraStatus::Success)
+    {
+        return false;
+    }
+    const math::Vector3 eyeWorld = player.GetEyeWorld();
+    const math::Vector3 forwardWorld = math::Rotate(look, {0, 0, -1});
+    const math::Vector3d eye{eyeWorld.X, eyeWorld.Y, eyeWorld.Z};
+    const math::Vector3d direction{forwardWorld.X, forwardWorld.Y, forwardWorld.Z};
+    const math::Vector3d offset = targetWorld - eye;
+    const float64 distance = math::Dot(offset, direction);
+    const math::Vector3d perpendicular = offset - direction * distance;
+    if (distance <= 0 || distance > reach || math::Dot(perpendicular, perpendicular) > radius * radius)
+    {
+        return false;
+    }
+    collision::RaycastResult hit;
+    return mBlockers.RaycastClosest({.OriginMesh = eye, .DirectionMesh = direction, .MaxDistanceMeters = distance},
+                                    hit) == collision::Status::Success &&
+           hit.HasHit == false;
 }
 
 bool Room::findSwitch(Player& inoutPlayer) const noexcept
@@ -332,10 +496,15 @@ bool Room::Step(const Controls& controls, Player& inoutPlayer) const noexcept
     const math::Vector3 rightWorld{-forwardWorld.Z, 0, forwardWorld.X};
     const math::Vector3 directionWorld = forwardWorld * controls.Forward + rightWorld * controls.Right;
     const float64 length = math::Sqrt(math::Dot(directionWorld, directionWorld));
-    const float64 distance = TICK_SECONDS * WALK_SPEED_METRES_PER_SECOND / math::Max(1.0, length);
-    if (moveAlong({directionWorld.X * distance, 0, 0}, next.FeetWorld) == false ||
-        moveAlong({0, 0, directionWorld.Z * distance}, next.FeetWorld) == false || findFloor(next) == false ||
-        findSwitch(next) == false)
+    if (updateStance(controls.shouldToggleCrouch, next) == false)
+    {
+        return false;
+    }
+    const float64 speed = next.isCrouched == true ? CROUCHED_SPEED_METRES_PER_SECOND : WALK_SPEED_METRES_PER_SECOND;
+    const float64 distance = TICK_SECONDS * speed / math::Max(1.0, length);
+    if (moveAlong({directionWorld.X * distance, 0, 0}, next) == false ||
+        moveAlong({0, 0, directionWorld.Z * distance}, next) == false || findFloor(next) == false ||
+        (mLevel == Level::TestRoom && findSwitch(next) == false))
     {
         return false;
     }

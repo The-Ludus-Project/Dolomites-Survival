@@ -12,6 +12,7 @@
   "engine": {
     "version": "0.1.0",
     "components": [
+      "FoundationParsingJson",
       "FoundationTime",
       "GameplayCamera",
       "GraphicsRenderer",
@@ -19,6 +20,8 @@
       "Input",
       "PhysicsCollision",
       "Platform",
+      "Resources",
+      "SceneCook",
       "Text"
     ],
     "features": []

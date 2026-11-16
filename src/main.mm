@@ -35,6 +35,7 @@ enum class Action : input::ActionId
     Interact,
     Reset,
     Release,
+    Crouch,
 };
 
 constexpr input::Binding BINDINGS[]{
@@ -55,6 +56,7 @@ constexpr input::Binding BINDINGS[]{
     {.Action = static_cast<input::ActionId>(Action::Interact), .PhysicalKey = input::Key::KeyE},
     {.Action = static_cast<input::ActionId>(Action::Reset), .PhysicalKey = input::Key::KeyR},
     {.Action = static_cast<input::ActionId>(Action::Release), .PhysicalKey = input::Key::Escape},
+    {.Action = static_cast<input::ActionId>(Action::Crouch), .PhysicalKey = input::Key::KeyC},
 };
 
 class CocoaInput final
@@ -152,6 +154,7 @@ public:
             .Right = getAction(Action::Right).Value,
             .shouldInteract = getAction(Action::Interact).Pressed,
             .shouldReset = getAction(Action::Reset).Pressed,
+            .shouldToggleCrouch = getAction(Action::Crouch).Pressed,
         };
         mDelta = {};
         return true;
@@ -270,10 +273,19 @@ void InstallQuitMenu(const platform::NativeWindowInfo& native) noexcept
     NSApp.mainMenu = bar;
 }
 
-int Run(bool shouldTrace) noexcept
+int Run(Level level, bool shouldTrace) noexcept
 {
     Room room;
-    if (room.Initialize() == false)
+    const bool isTrail = level == Level::Trail;
+    // Editor Run sets the project directory as the working directory. Finder launches the bundled copy.
+    NSString* assetRootOrNull = nil;
+    if (isTrail == true)
+    {
+        assetRootOrNull = [NSFileManager.defaultManager fileExistsAtPath:@"ludus.project.json"]
+                              ? NSFileManager.defaultManager.currentDirectoryPath
+                              : NSBundle.mainBundle.resourcePath;
+    }
+    if (room.Initialize(level, assetRootOrNull.fileSystemRepresentation) == false)
     {
         std::fprintf(stderr, "Could not cook the room collision geometry.\n");
         return 1;
@@ -317,6 +329,18 @@ int Run(bool shouldTrace) noexcept
     }
 
     Player player;
+    Trail trail;
+    if (isTrail == true)
+    {
+        trail.Reset(room, player);
+        const math::Vector3d frontWorld = room.GetLedge().GetFrontWorld();
+        std::printf("Trail World %s/authoring/trail.world.json. Assisted ledge front at (%.3f, %.3f, %.3f).\n",
+                    assetRootOrNull.fileSystemRepresentation,
+                    frontWorld.X,
+                    frontWorld.Y,
+                    frontWorld.Z);
+        std::fflush(stdout);
+    }
     uint64 previous = time::NowTicks();
     uint64 step = 0;
     float64 accumulator = 0;
@@ -339,7 +363,8 @@ int Run(bool shouldTrace) noexcept
             {
                 Controls controls;
                 ++step;
-                if (inputBridge.Consume(step, controls) == false || room.Step(controls, player) == false)
+                if (inputBridge.Consume(step, controls) == false ||
+                    (isTrail == true ? trail.Step(room, controls, player) : room.Step(controls, player)) == false)
                 {
                     std::fprintf(stderr,
                                  "The room simulation failed at tick %llu.\n",
@@ -349,12 +374,31 @@ int Run(bool shouldTrace) noexcept
                 if (shouldTrace == true)
                 {
                     TraceStep(step, controls, player);
+                    if (isTrail == true && (controls.shouldInteract == true || controls.shouldReset == true ||
+                                            controls.shouldToggleCrouch == true || step % TRACE_STEP_INTERVAL == 0))
+                    {
+                        const TrailState& state = trail.GetState();
+                        std::printf(
+                            "trail tick=%llu route=%u holder=%u daylight=%u hint=%u crouched=%d together=%d rest=%d\n",
+                            static_cast<unsigned long long>(step),
+                            static_cast<unsigned>(state.SelectedRoute),
+                            static_cast<unsigned>(state.Holder),
+                            state.Daylight,
+                            static_cast<unsigned>(state.Hint),
+                            player.isCrouched,
+                            state.hasArrivedTogether,
+                            state.DoesCompanionNeedRest());
+                        std::fflush(stdout);
+                    }
                 }
                 accumulator -= TICK_SECONDS;
             }
             const platform::NativeWindowInfo native = window->GetNativeWindowInfo();
-            const FrameResult frame =
-                presentation.Draw(player, inputBridge.GetPointerState(), native.Width, native.Height);
+            const FrameResult frame = presentation.Draw(player,
+                                                        isTrail == true ? &trail.GetState() : nullptr,
+                                                        inputBridge.GetPointerState(),
+                                                        native.Width,
+                                                        native.Height);
             if (frame == FrameResult::Failed)
             {
                 std::fprintf(stderr, "Could not present the room.\n");
@@ -375,14 +419,27 @@ int Run(bool shouldTrace) noexcept
 
 int main(int argc, const char* argv[])
 {
-    const bool shouldTrace = argc == 2 && std::string_view(argv[1]) == "--trace-input";
-    if (argc != 1 && shouldTrace == false)
+    bool shouldTrace = false;
+    dolomites::Level level = dolomites::Level::Trail;
+    for (int index = 1; index < argc; ++index)
     {
-        std::fprintf(stderr, "Usage: Dolomites_Survival [--trace-input]\n");
-        return 2;
+        const std::string_view argument(argv[index]);
+        if (argument == "--trace-input")
+        {
+            shouldTrace = true;
+        }
+        else if (argument == "--test-room")
+        {
+            level = dolomites::Level::TestRoom;
+        }
+        else
+        {
+            std::fprintf(stderr, "Usage: Dolomites_Survival [--test-room] [--trace-input]\n");
+            return 2;
+        }
     }
     @autoreleasepool
     {
-        return dolomites::Run(shouldTrace);
+        return dolomites::Run(level, shouldTrace);
     }
 }

@@ -1,0 +1,567 @@
+#include "room.h"
+
+#include <ludus/content/scene_cook/scene_assets.h>
+#include <ludus/foundation/math/scalar.hpp>
+#include <ludus/foundation/parsing/json.hpp>
+#include <ludus/runtime/resources/scene.h>
+
+#include <cstdio>
+#include <string_view>
+
+namespace dolomites
+{
+namespace
+{
+namespace scene_cook = ludus::content::scene_cook;
+namespace resources = ludus::resources;
+using ludus::foundation::Array;
+namespace parsing = ludus::foundation::parsing;
+using ludus::foundation::uint64;
+using parsing::JsonDocument;
+using parsing::JsonValue;
+using parsing::JsonWriter;
+
+constexpr usize MAX_PATH_BYTES = 4096;
+constexpr usize MAX_DOCUMENT_BYTES = 256 * 1024;
+constexpr usize TRIANGLE_CORNERS = 3;
+constexpr float64 MAX_COORDINATE_METRES = 10000;
+constexpr float32 MIN_SCALE = 0.001F;
+constexpr float32 MAX_SCALE = 1000;
+constexpr float32 MIN_SUPPORT_NORMAL_Y = 0.5F;
+constexpr float32 LEDGE_SIDE_CLEARANCE_METRES = 0.34F;
+constexpr float32 LEDGE_REACH_METRES = 0.95F;
+constexpr float32 LANDING_DEPTH_FRACTION = 0.34F;
+constexpr std::string_view WORLD_SCHEMA = "ludus.world.default.v1";
+constexpr usize BASIS_VALUES = 9;
+
+[[nodiscard]] bool LoadDocument(const char* root, std::string_view relative, JsonDocument& outDocument) noexcept
+{
+    char path[MAX_PATH_BYTES];
+    const int written =
+        std::snprintf(path, sizeof(path), "%s/%.*s", root, static_cast<int>(relative.size()), relative.data());
+    if (written < 0 || static_cast<usize>(written) >= sizeof(path))
+    {
+        std::fprintf(stderr, "The trail asset path is too long. Move the project closer to your home directory.\n");
+        return false;
+    }
+    std::FILE* fileOrNull = std::fopen(path, "rb");
+    if (fileOrNull == nullptr)
+    {
+        std::fprintf(stderr, "Could not open %s. Restore the trail asset and Run again.\n", path);
+        return false;
+    }
+    char bytes[MAX_DOCUMENT_BYTES + 1];
+    const usize size = std::fread(bytes, 1, sizeof(bytes), fileOrNull);
+    const bool hasReadError = std::ferror(fileOrNull) != 0;
+    std::fclose(fileOrNull);
+    parsing::ParseError error;
+    const parsing::JsonLimits limits{.MaxInputBytes = MAX_DOCUMENT_BYTES};
+    if (hasReadError == true || size > MAX_DOCUMENT_BYTES ||
+        outDocument.Read({bytes, size}, error, limits) != parsing::ParseStatus::Ok)
+    {
+        std::fprintf(stderr,
+                     "Could not read %s. Check its JSON and the %zu-byte file limit.\n",
+                     path,
+                     MAX_DOCUMENT_BYTES);
+        return false;
+    }
+    return true;
+}
+
+[[nodiscard]] bool IsVersionOne(JsonValue root) noexcept
+{
+    uint64 version = 0;
+    return root.Get("version").Integer(version) && version == 1;
+}
+
+[[nodiscard]] bool Number(JsonValue value, float32& outNumber) noexcept
+{
+    float64 result = 0;
+    if (value.Number(result) == false || math::IsFinite(result) == false || math::Abs(result) > MAX_COORDINATE_METRES)
+    {
+        return false;
+    }
+    outNumber = static_cast<float32>(result);
+    return true;
+}
+
+[[nodiscard]] bool ReadVector(JsonValue value, math::Vector3& outVector) noexcept
+{
+    return value.Array() && value.Count() == TRIANGLE_CORNERS && Number(value.At(0), outVector.X) &&
+           Number(value.At(1), outVector.Y) && Number(value.At(2), outVector.Z);
+}
+
+[[nodiscard]] bool ReadPlacement(JsonValue placement, math::Affine3& outMeshToParent) noexcept
+{
+    const JsonValue basis = placement.Get("basis");
+    math::Affine3 imported;
+    math::TransformTRS adjustment;
+    math::Vector3 angles;
+    if (basis.Array() == false || basis.Count() != BASIS_VALUES ||
+        ReadVector(placement.Get("position"), imported.Translation) == false ||
+        ReadVector(placement.Get("rotation"), angles) == false ||
+        ReadVector(placement.Get("scale"), adjustment.Scale) == false || adjustment.Scale.X < MIN_SCALE ||
+        adjustment.Scale.Y < MIN_SCALE || adjustment.Scale.Z < MIN_SCALE || adjustment.Scale.X > MAX_SCALE ||
+        adjustment.Scale.Y > MAX_SCALE || adjustment.Scale.Z > MAX_SCALE)
+    {
+        return false;
+    }
+    for (usize column = 0; column < TRIANGLE_CORNERS; ++column)
+    {
+        math::Vector3& axis = imported.Columns[column];
+        const usize first = column * TRIANGLE_CORNERS;
+        if (Number(basis.At(first), axis.X) == false || Number(basis.At(first + 1), axis.Y) == false ||
+            Number(basis.At(first + 2), axis.Z) == false)
+        {
+            return false;
+        }
+    }
+    math::Quaternion pitch;
+    math::Quaternion yaw;
+    math::Quaternion roll;
+    if (math::TryFromAxisAngle({1, 0, 0}, math::DegreesToRadians(angles.X), pitch) != math::MathStatus::Success ||
+        math::TryFromAxisAngle({0, 1, 0}, math::DegreesToRadians(angles.Y), yaw) != math::MathStatus::Success ||
+        math::TryFromAxisAngle({0, 0, 1}, math::DegreesToRadians(angles.Z), roll) != math::MathStatus::Success ||
+        math::TryNormalize(roll * yaw * pitch, adjustment.Rotation) != math::MathStatus::Success)
+    {
+        return false;
+    }
+    outMeshToParent = math::Compose(imported, math::ToAffine3(adjustment));
+    return true;
+}
+
+bool CopyValue(JsonValue source, JsonWriter& inoutWriter) noexcept
+{
+    if (source.Array() == true)
+    {
+        inoutWriter.Raw("[");
+        for (usize index = 0; index < source.Count(); ++index)
+        {
+            if (index != 0)
+            {
+                inoutWriter.Raw(",");
+            }
+            if (CopyValue(source.At(index), inoutWriter) == false)
+            {
+                return false;
+            }
+        }
+        inoutWriter.Raw("]");
+        return true;
+    }
+    if (source.Object() == true)
+    {
+        inoutWriter.Raw("{");
+        for (usize index = 0; index < source.MemberCount(); ++index)
+        {
+            if (index != 0)
+            {
+                inoutWriter.Raw(",");
+            }
+            JsonValue value;
+            std::string_view key;
+            if (source.MemberAt(index, key, value) == false)
+            {
+                return false;
+            }
+            inoutWriter.String(key);
+            inoutWriter.Raw(":");
+            if (CopyValue(value, inoutWriter) == false)
+            {
+                return false;
+            }
+        }
+        inoutWriter.Raw("}");
+        return true;
+    }
+    std::string_view string;
+    uint64 integer = 0;
+    float64 number = 0;
+    bool isTrue = false;
+    if (source.String(string) == true)
+    {
+        inoutWriter.String(string);
+    }
+    else if (source.Integer(integer) == true)
+    {
+        inoutWriter.Integer(integer);
+    }
+    else if (source.Number(number) == true)
+    {
+        inoutWriter.Number(number);
+    }
+    else if (source.Boolean(isTrue) == true)
+    {
+        inoutWriter.Boolean(isTrue);
+    }
+    else if (source.Null() == true)
+    {
+        inoutWriter.Raw("null");
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
+bool WriteMember(const char* key, JsonValue source, JsonWriter& inoutWriter) noexcept
+{
+    inoutWriter.String(key);
+    inoutWriter.Raw(":");
+    return CopyValue(source.Get(key), inoutWriter);
+}
+
+// Lower the built-in World's scene placements to the SceneCook level representation.
+bool WriteLevel(JsonValue world, JsonWriter& inoutWriter) noexcept
+{
+    const JsonValue scene = world.Get("scene");
+    inoutWriter.Raw("{");
+    for (const char* key : {"id", "version", "name", "profile", "camera", "imports"})
+    {
+        if (WriteMember(key, scene, inoutWriter) == false)
+        {
+            return false;
+        }
+        inoutWriter.Raw(",");
+    }
+    inoutWriter.Raw("\"objects\":[");
+    bool hasPrevious = false;
+    const JsonValue entities = world.Get("entities");
+    for (usize index = 0; index < entities.Count(); ++index)
+    {
+        const JsonValue entity = entities.At(index);
+        const JsonValue placement = entity.Get("scene");
+        if (placement.Valid() == false)
+        {
+            continue;
+        }
+        math::Affine3 meshToParent;
+        if (ReadPlacement(placement, meshToParent) == false)
+        {
+            return false;
+        }
+        if (hasPrevious == true)
+        {
+            inoutWriter.Raw(",");
+        }
+        hasPrevious = true;
+        inoutWriter.Raw("{");
+        for (const char* key : {"id", "name"})
+        {
+            if (WriteMember(key, entity, inoutWriter) == false)
+            {
+                return false;
+            }
+            inoutWriter.Raw(",");
+        }
+        for (const char* key : {"parent", "mesh", "material"})
+        {
+            if (WriteMember(key, placement, inoutWriter) == false)
+            {
+                return false;
+            }
+            inoutWriter.Raw(",");
+        }
+        inoutWriter.Raw("\"transform\":[");
+        for (math::Vector3 column : meshToParent.Columns)
+        {
+            inoutWriter.Number(column.X);
+            inoutWriter.Raw(",");
+            inoutWriter.Number(column.Y);
+            inoutWriter.Raw(",");
+            inoutWriter.Number(column.Z);
+            inoutWriter.Raw(",");
+        }
+        const math::Vector3 position = meshToParent.Translation;
+        inoutWriter.Number(position.X);
+        inoutWriter.Raw(",");
+        inoutWriter.Number(position.Y);
+        inoutWriter.Raw(",");
+        inoutWriter.Number(position.Z);
+        inoutWriter.Raw("]}");
+    }
+    inoutWriter.Raw("]}");
+    return hasPrevious;
+}
+
+bool IsListed(JsonValue list, std::string_view id) noexcept
+{
+    for (usize index = 0; index < list.Count(); ++index)
+    {
+        std::string_view value;
+        if (list.At(index).String(value) == true && value == id)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The flat game shader uses the linear mean of the cooked base color texture.
+math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definition,
+                                     const resources::SceneMaterial& material) noexcept
+{
+    constexpr uint32 NO_TEXTURE = ~uint32{0};
+    if (material.Texture == NO_TEXTURE)
+    {
+        return material.HasSourceMaterial == true ? material.Reflectance : math::Vector3{};
+    }
+    const resources::SceneTexture& texture = definition.Textures[material.Texture];
+    constexpr usize CHANNELS_PER_TEXEL = 4;
+    constexpr float32 MAX_CHANNEL_CODE = 255.0F;
+    math::Vector3d sum{};
+    for (usize texel = 0; texel < texture.Pixels.GetSize(); texel += CHANNELS_PER_TEXEL)
+    {
+        const float32 red = static_cast<float32>(texture.Pixels[texel]) / MAX_CHANNEL_CODE;
+        const float32 green = static_cast<float32>(texture.Pixels[texel + 1]) / MAX_CHANNEL_CODE;
+        const float32 blue = static_cast<float32>(texture.Pixels[texel + 2]) / MAX_CHANNEL_CODE;
+        sum = sum + math::Vector3d{math::DecodeSrgb(red), math::DecodeSrgb(green), math::DecodeSrgb(blue)};
+    }
+    const float64 count = static_cast<float64>(texture.Pixels.GetSize() / CHANNELS_PER_TEXEL);
+    const math::Vector3 mean{static_cast<float32>(sum.X / count),
+                             static_cast<float32>(sum.Y / count),
+                             static_cast<float32>(sum.Z / count)};
+    return math::Hadamard(mean, material.Reflectance);
+}
+
+[[nodiscard]] math::Vector3 ConvertToFloat(math::Vector3d world) noexcept
+{
+    return {static_cast<float32>(world.X), static_cast<float32>(world.Y), static_cast<float32>(world.Z)};
+}
+
+[[nodiscard]] math::Vector3d ConvertToDouble(math::Vector3 world) noexcept
+{
+    return {world.X, world.Y, world.Z};
+}
+
+[[nodiscard]] bool ReadMarker(JsonValue entities, std::string_view key, math::Vector3d& outPositionWorld) noexcept
+{
+    for (usize index = 0; index < entities.Count(); ++index)
+    {
+        const JsonValue entity = entities.At(index);
+        std::string_view id;
+        if (entity.Get("id").String(id) == false || id != key)
+        {
+            continue;
+        }
+        const JsonValue transform = entity.Get("components").Get("transform");
+        math::Vector3 position;
+        if (Number(transform.Get("x"), position.X) && Number(transform.Get("y"), position.Y) &&
+            Number(transform.Get("z"), position.Z))
+        {
+            outPositionWorld = ConvertToDouble(position);
+            return true;
+        }
+        break;
+    }
+    std::fprintf(stderr,
+                 "Trail World needs a valid Transform on %.*s. Restore the spawn marker.\n",
+                 static_cast<int>(key.size()),
+                 key.data());
+    return false;
+}
+} // namespace
+
+math::Vector3d TrailLedge::GetFrontWorld() const noexcept
+{
+    const float32 center = (MinimumMesh.X + MaximumMesh.X) * 0.5F;
+    return ConvertToDouble(math::TransformPoint(MeshToWorld, {center, 0, MaximumMesh.Z}));
+}
+
+math::Vector3d TrailLedge::GetTopWorld(float32 depthFraction) const noexcept
+{
+    const float32 center = (MinimumMesh.X + MaximumMesh.X) * 0.5F;
+    const float32 depth = MaximumMesh.Z + (MinimumMesh.Z - MaximumMesh.Z) * depthFraction;
+    return ConvertToDouble(math::TransformPoint(MeshToWorld, {center, MaximumMesh.Y, depth}));
+}
+
+bool TrailLedge::TryGetLanding(math::Vector3d feetWorld, math::Vector3d& outLandingWorld) const noexcept
+{
+    const math::Vector3 feetMesh = math::TransformPoint(WorldToMesh, ConvertToFloat(feetWorld));
+    const float32 sideClearance = LEDGE_SIDE_CLEARANCE_METRES / math::Length(MeshToWorld.Columns[0]);
+    const float32 reach = LEDGE_REACH_METRES / math::Length(MeshToWorld.Columns[2]);
+    if (feetMesh.X <= MinimumMesh.X + sideClearance || feetMesh.X >= MaximumMesh.X - sideClearance ||
+        feetMesh.Z < MaximumMesh.Z || feetMesh.Z > MaximumMesh.Z + reach)
+    {
+        return false;
+    }
+    const float32 depth = MaximumMesh.Z + (MinimumMesh.Z - MaximumMesh.Z) * LANDING_DEPTH_FRACTION;
+    outLandingWorld = ConvertToDouble(math::TransformPoint(MeshToWorld, {feetMesh.X, MaximumMesh.Y, depth}));
+    return true;
+}
+
+bool Room::loadTrail(const char* assetRoot) noexcept
+{
+    JsonDocument world;
+    JsonDocument bindings;
+    if (LoadDocument(assetRoot, "authoring/trail.world.json", world) == false ||
+        LoadDocument(assetRoot, "authoring/trail.runtime.json", bindings) == false)
+    {
+        return false;
+    }
+    const JsonValue entities = world.Root().Get("entities");
+    std::string_view worldSchema;
+    std::string_view ledgeId;
+    std::string_view playerId;
+    std::string_view companionId;
+    std::string_view bagId;
+    const JsonValue companionParts = bindings.Root().Get("companion_parts");
+    const JsonValue bagParts = bindings.Root().Get("bag_parts");
+    if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
+        world.Root().Get("schema").String(worldSchema) == false || worldSchema != WORLD_SCHEMA ||
+        bindings.Root().Get("ledge").String(ledgeId) == false ||
+        bindings.Root().Get("player_start").String(playerId) == false ||
+        bindings.Root().Get("companion_start").String(companionId) == false ||
+        bindings.Root().Get("bag_start").String(bagId) == false || companionParts.Array() == false ||
+        bagParts.Array() == false)
+    {
+        std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
+        return false;
+    }
+    if (ReadMarker(entities, playerId, mPlayerStartWorld) == false ||
+        ReadMarker(entities, companionId, mCompanionStartWorld) == false ||
+        ReadMarker(entities, bagId, mBagStartWorld) == false)
+    {
+        return false;
+    }
+
+    uint8 levelBytes[MAX_DOCUMENT_BYTES];
+    JsonWriter writer(levelBytes);
+    std::span<const uint8> level;
+    if (WriteLevel(world.Root(), writer) == false || writer.Finish(level) != parsing::ParseStatus::Ok)
+    {
+        std::fprintf(stderr, "Could not prepare the trail World placements. Verify the imported entities and Save.\n");
+        return false;
+    }
+    Array<uint8> bundle;
+    scene_cook::AssetError error;
+    if (scene_cook::AssembleLevel(assetRoot, level, {}, bundle, error) == false)
+    {
+        const std::string_view message = error.Message.View();
+        std::fprintf(stderr,
+                     "Could not load the trail World assets. %.*s\n",
+                     static_cast<int>(message.size()),
+                     message.data());
+        return false;
+    }
+    resources::SceneDefinition definition;
+    if (resources::SceneDefinition::Decode(bundle.GetData(), bundle.GetSize(), definition) != resources::Status::Ok)
+    {
+        std::fprintf(stderr, "Could not decode the assembled trail. Restore its cooked assets and Run again.\n");
+        return false;
+    }
+
+    usize objectIndex = 0;
+    bool hasLedge = false;
+    for (usize index = 0; index < entities.Count(); ++index)
+    {
+        const JsonValue entity = entities.At(index);
+        if (entity.Get("scene").Valid() == false)
+        {
+            continue;
+        }
+        std::string_view id;
+        if (objectIndex >= definition.Objects.GetSize() || entity.Get("id").String(id) == false)
+        {
+            return false;
+        }
+        const resources::SceneObject& object = definition.Objects[objectIndex++];
+        const resources::SceneMesh& mesh = definition.Meshes[object.Mesh];
+        const resources::SceneMaterial& material = definition.Materials[object.Material];
+        const math::Vector3 reflectance = ComputeFlatReflectance(definition, material);
+        math::Affine3 meshToWorld = object.Transform;
+        SurfaceRole role = SurfaceRole::Decoration;
+        if (id == ledgeId)
+        {
+            role = SurfaceRole::Ledge;
+            hasLedge = true;
+        }
+        else if (IsListed(companionParts, id) == true)
+        {
+            role = SurfaceRole::Companion;
+            meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mCompanionStartWorld);
+        }
+        else if (IsListed(bagParts, id) == true)
+        {
+            role = SurfaceRole::Bag;
+            meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mBagStartWorld);
+        }
+        else if (entity.Get("components").Get("staticCollider").Object() == true)
+        {
+            role = SurfaceRole::Blocker;
+        }
+        if (addTrailMesh(mesh, meshToWorld, {reflectance.X, reflectance.Y, reflectance.Z, 1}, role) == false)
+        {
+            std::fprintf(stderr,
+                         "Could not use trail mesh %.*s. Keep the ledge upright with a supported top.\n",
+                         static_cast<int>(id.size()),
+                         id.data());
+            return false;
+        }
+    }
+    if (hasLedge == false)
+    {
+        std::fprintf(stderr, "Restore the Assisted ledge referenced by authoring/trail.runtime.json.\n");
+    }
+    return hasLedge && objectIndex == definition.Objects.GetSize();
+}
+
+bool Room::addTrailMesh(const resources::SceneMesh& mesh,
+                        const math::Affine3& meshToWorld,
+                        math::Vector4 color,
+                        SurfaceRole role) noexcept
+{
+    const bool isLedge = role == SurfaceRole::Ledge;
+    bool hasLedgeSupport = false;
+    for (usize start = 0; start < mesh.Indices.GetSize(); start += TRIANGLE_CORNERS)
+    {
+        Surface surface{.CornerCount = TRIANGLE_CORNERS, .Color = color, .Role = role};
+        for (usize corner = 0; corner < TRIANGLE_CORNERS; ++corner)
+        {
+            surface.CornersWorld[corner] =
+                math::TransformPoint(meshToWorld, mesh.Positions[mesh.Indices[start + corner]]);
+        }
+        if (isLedge == true || role == SurfaceRole::Blocker)
+        {
+            const math::Vector3 firstWorld = surface.CornersWorld[1] - surface.CornersWorld[0];
+            const math::Vector3 secondWorld = surface.CornersWorld[2] - surface.CornersWorld[0];
+            math::Vector3 normalWorld;
+            if (math::TryNormalize(math::Cross(firstWorld, secondWorld), normalWorld) != math::MathStatus::Success)
+            {
+                return false;
+            }
+            const bool isSupport = normalWorld.Y > MIN_SUPPORT_NORMAL_Y;
+            surface.Role = isSupport == true ? SurfaceRole::Support : SurfaceRole::Blocker;
+            hasLedgeSupport = hasLedgeSupport || isSupport == true;
+        }
+        addSurface(surface);
+    }
+    if (isLedge == false)
+    {
+        return true;
+    }
+    math::Affine3 worldToMesh;
+    const math::Vector3 upWorld = meshToWorld.Columns[1];
+    constexpr float32 UPRIGHT_TOLERANCE = 0.0001F;
+    if (hasLedgeSupport == false || math::Abs(upWorld.X) > UPRIGHT_TOLERANCE ||
+        math::Abs(upWorld.Z) > UPRIGHT_TOLERANCE || upWorld.Y <= 0 ||
+        math::TryInverse(meshToWorld, worldToMesh) != math::MathStatus::Success)
+    {
+        return false;
+    }
+    math::Vector3 minimum = mesh.Positions[0];
+    math::Vector3 maximum = minimum;
+    for (math::Vector3 pointMesh : mesh.Positions)
+    {
+        minimum = {math::Min(minimum.X, pointMesh.X),
+                   math::Min(minimum.Y, pointMesh.Y),
+                   math::Min(minimum.Z, pointMesh.Z)};
+        maximum = {math::Max(maximum.X, pointMesh.X),
+                   math::Max(maximum.Y, pointMesh.Y),
+                   math::Max(maximum.Z, pointMesh.Z)};
+    }
+    mLedge = {meshToWorld, worldToMesh, minimum, maximum};
+    return maximum.Z > minimum.Z;
+}
+} // namespace dolomites
