@@ -91,6 +91,8 @@ jobs:
         if: vars.LUDUS_DEVELOPMENT_SDK_URL == '' && vars.LUDUS_DEVELOPMENT_SDK_SHA256 == ''
         working-directory: out/ludus-ci-engine
         run: |
+          # The installed SDK consumer check also uses the pinned shader tooling.
+          ./scripts/shader-probe bootstrap
           ./scripts/install-sdk "$LUDUS_CI_PROFILE"
           echo "LUDUS_CI_SDK_PREFIX=$PWD/out/install/$LUDUS_CI_PROFILE" >> "$GITHUB_ENV"
       - name: Build and test the game
