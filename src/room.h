@@ -1,0 +1,82 @@
+#pragma once
+
+#include <ludus/foundation/base/pointer.hpp>
+#include <ludus/gameplay/camera/control.hpp>
+#include <ludus/physics/collision/triangle_mesh.h>
+
+namespace dolomites
+{
+namespace camera = ludus::gameplay::camera;
+namespace collision = ludus::physics::collision;
+namespace math = ludus::foundation::math;
+using ludus::foundation::float32;
+using ludus::foundation::float64;
+using ludus::foundation::uint32;
+using ludus::foundation::uint8;
+using ludus::foundation::usize;
+
+inline constexpr float64 TICK_SECONDS = 1.0 / 120.0;
+inline constexpr float32 EYE_HEIGHT_METRES = 1.62F;
+inline constexpr math::Vector3d SPAWN_WORLD{0, 0, 3.5};
+inline constexpr math::Vector4 SWITCH_OFF_COLOR{0.93F, 0.39F, 0.09F, 1};
+inline constexpr math::Vector4 SWITCH_ON_COLOR{0.11F, 0.9F, 0.58F, 1};
+
+enum class SurfaceRole : uint8
+{
+    Decoration,
+    Support,
+    Blocker,
+    Switch,
+};
+
+inline constexpr usize CORNERS_PER_QUAD = 4;
+
+struct Surface final
+{
+    math::Vector3 CornersWorld[CORNERS_PER_QUAD]{};
+    uint32 CornerCount = 0;
+    math::Vector4 Color{};
+    SurfaceRole Role = SurfaceRole::Decoration;
+};
+
+struct Controls final
+{
+    math::Vector2 LookDelta{};
+    float32 Forward = 0;
+    float32 Right = 0;
+    bool shouldInteract = false;
+    bool shouldReset = false;
+};
+
+struct Player final
+{
+    math::Vector3d FeetWorld = SPAWN_WORLD;
+    camera::CameraControlView Look{};
+    float64 VerticalSpeed = 0;
+    bool isLookingAtSwitch = false;
+    bool isSwitchOn = false;
+
+    [[nodiscard]] math::Vector3 GetEyeWorld() const noexcept;
+};
+
+class Room final
+{
+public:
+    [[nodiscard]] bool Initialize() noexcept;
+    [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
+    [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
+
+private:
+    [[nodiscard]] bool cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexcept;
+    [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, math::Vector3d& inoutFeetWorld) const noexcept;
+    [[nodiscard]] bool findFloor(Player& inoutPlayer) const noexcept;
+    [[nodiscard]] bool findSwitch(Player& inoutPlayer) const noexcept;
+
+    static constexpr usize MAX_SURFACES = 64;
+    Surface mSurfaces[MAX_SURFACES]{};
+    usize mSurfaceCount = 0;
+    collision::TriangleMesh mSupport;
+    collision::TriangleMesh mBlockers;
+    collision::TriangleMesh mSwitch;
+};
+} // namespace dolomites

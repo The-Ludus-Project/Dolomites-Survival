@@ -1,0 +1,349 @@
+#include "room.h"
+
+#include <ludus/foundation/math/quaternion.hpp>
+#include <ludus/foundation/math/scalar.hpp>
+
+namespace dolomites
+{
+namespace
+{
+constexpr float64 WALK_SPEED_METRES_PER_SECOND = 3.2;
+constexpr float64 GRAVITY_METRES_PER_SECOND_SQUARED = 9.81;
+constexpr float64 PLAYER_HALF_WIDTH_METRES = 0.26;
+constexpr float64 PLAYER_HALF_HEIGHT_METRES = 0.86;
+constexpr float64 FLOOR_CLEARANCE_METRES = 0.015;
+constexpr float64 WALL_CLEARANCE_METRES = 0.002;
+constexpr float64 SUPPORT_PROBE_ABOVE_FEET_METRES = 0.12;
+constexpr float64 SUPPORT_PROBE_RANGE_METRES = 8.0;
+constexpr float64 INTERACTION_RANGE_METRES = 2.0;
+constexpr float32 POINTER_RADIANS_PER_UNIT = 0.0035F;
+
+constexpr float32 ROOM_LEFT = -5.0F;
+constexpr float32 ROOM_RIGHT = 5.0F;
+constexpr float32 ROOM_NEAR = 5.0F;
+constexpr float32 ROOM_FAR = -8.0F;
+constexpr float32 ROOM_HEIGHT = 4.5F;
+constexpr float32 RAMP_LEFT = -4.25F;
+constexpr float32 RAMP_RIGHT = -1.75F;
+constexpr float32 RAMP_BOTTOM = -0.7F;
+constexpr float32 RAMP_TOP = -4.9F;
+constexpr float32 RAMP_RISE = 1.3F;
+constexpr float32 SWITCH_DEPTH = ROOM_FAR + 0.055F;
+constexpr float32 SWITCH_CENTRE_Y = RAMP_RISE + EYE_HEIGHT_METRES;
+constexpr float32 SWITCH_CENTRE_X = -3.0F;
+constexpr float32 OBSTACLE_LEFT = -0.85F;
+constexpr float32 OBSTACLE_RIGHT = 0.85F;
+constexpr float32 OBSTACLE_NEAR = 0.2F;
+constexpr float32 OBSTACLE_FAR = -0.55F;
+constexpr float32 OBSTACLE_HEIGHT = 2.0F;
+
+constexpr uint32 CORNERS_PER_TRIANGLE = 3;
+constexpr uint32 INDICES_PER_QUAD = 6;
+constexpr uint32 QUAD_INDICES[INDICES_PER_QUAD]{0, 1, 2, 0, 2, 3};
+} // namespace
+
+math::Vector3 Player::GetEyeWorld() const noexcept
+{
+    return {static_cast<float32>(FeetWorld.X),
+            static_cast<float32>(FeetWorld.Y) + EYE_HEIGHT_METRES,
+            static_cast<float32>(FeetWorld.Z)};
+}
+
+bool Room::Initialize() noexcept
+{
+    mSurfaceCount = 0;
+    const auto addQuad = [this](math::Vector3 a,
+                                math::Vector3 b,
+                                math::Vector3 c,
+                                math::Vector3 d,
+                                math::Vector4 color,
+                                SurfaceRole role = SurfaceRole::Decoration) noexcept {
+        mSurfaces[mSurfaceCount++] = {{a, b, c, d}, CORNERS_PER_QUAD, color, role};
+    };
+    const auto addTriangle = [this](math::Vector3 a, math::Vector3 b, math::Vector3 c, math::Vector4 color) noexcept {
+        mSurfaces[mSurfaceCount++] = {{a, b, c, {}}, CORNERS_PER_TRIANGLE, color, SurfaceRole::Blocker};
+    };
+    const auto addDeck = [&addQuad](float32 left,
+                                    float32 right,
+                                    float32 near,
+                                    float32 far,
+                                    float32 nearHeight,
+                                    float32 farHeight,
+                                    math::Vector4 color,
+                                    SurfaceRole role) noexcept {
+        addQuad({left, nearHeight, near},
+                {right, nearHeight, near},
+                {right, farHeight, far},
+                {left, farHeight, far},
+                color,
+                role);
+    };
+    const auto addWall = [&addQuad](float32 left,
+                                    float32 right,
+                                    float32 bottom,
+                                    float32 top,
+                                    float32 depth,
+                                    math::Vector4 color,
+                                    SurfaceRole role) noexcept {
+        addQuad({left, bottom, depth}, {right, bottom, depth}, {right, top, depth}, {left, top, depth}, color, role);
+    };
+
+    constexpr SurfaceRole SUPPORT = SurfaceRole::Support;
+    constexpr SurfaceRole BLOCKER = SurfaceRole::Blocker;
+    constexpr SurfaceRole DECORATION = SurfaceRole::Decoration;
+    addDeck(ROOM_LEFT, ROOM_RIGHT, ROOM_NEAR, ROOM_FAR, 0, 0, {0.095F, 0.13F, 0.16F, 1}, SUPPORT);
+    addQuad({ROOM_LEFT, ROOM_HEIGHT, ROOM_FAR},
+            {ROOM_RIGHT, ROOM_HEIGHT, ROOM_FAR},
+            {ROOM_RIGHT, ROOM_HEIGHT, ROOM_NEAR},
+            {ROOM_LEFT, ROOM_HEIGHT, ROOM_NEAR},
+            {0.09F, 0.12F, 0.15F, 1});
+    addWall(ROOM_LEFT, ROOM_RIGHT, 0, ROOM_HEIGHT, ROOM_FAR, {0.22F, 0.27F, 0.32F, 1}, BLOCKER);
+    addWall(ROOM_RIGHT, ROOM_LEFT, 0, ROOM_HEIGHT, ROOM_NEAR, {0.17F, 0.21F, 0.25F, 1}, BLOCKER);
+    addQuad({ROOM_LEFT, 0, ROOM_NEAR},
+            {ROOM_LEFT, 0, ROOM_FAR},
+            {ROOM_LEFT, ROOM_HEIGHT, ROOM_FAR},
+            {ROOM_LEFT, ROOM_HEIGHT, ROOM_NEAR},
+            {0.14F, 0.19F, 0.24F, 1},
+            BLOCKER);
+    addQuad({ROOM_RIGHT, 0, ROOM_FAR},
+            {ROOM_RIGHT, 0, ROOM_NEAR},
+            {ROOM_RIGHT, ROOM_HEIGHT, ROOM_NEAR},
+            {ROOM_RIGHT, ROOM_HEIGHT, ROOM_FAR},
+            {0.17F, 0.22F, 0.26F, 1},
+            BLOCKER);
+
+    addDeck(RAMP_LEFT, RAMP_RIGHT, RAMP_BOTTOM, RAMP_TOP, 0, RAMP_RISE, {0.39F, 0.29F, 0.16F, 1}, SUPPORT);
+    addDeck(RAMP_LEFT, RAMP_RIGHT, RAMP_TOP, ROOM_FAR, RAMP_RISE, RAMP_RISE, {0.32F, 0.24F, 0.14F, 1}, SUPPORT);
+    constexpr math::Vector4 RAMP_EDGE_COLOR{0.21F, 0.15F, 0.10F, 1};
+    addTriangle({RAMP_LEFT, 0, RAMP_BOTTOM},
+                {RAMP_LEFT, RAMP_RISE, RAMP_TOP},
+                {RAMP_LEFT, 0, RAMP_TOP},
+                RAMP_EDGE_COLOR);
+    addTriangle({RAMP_RIGHT, 0, RAMP_BOTTOM},
+                {RAMP_RIGHT, 0, RAMP_TOP},
+                {RAMP_RIGHT, RAMP_RISE, RAMP_TOP},
+                RAMP_EDGE_COLOR);
+    addQuad({RAMP_LEFT, 0, RAMP_TOP},
+            {RAMP_LEFT, RAMP_RISE, RAMP_TOP},
+            {RAMP_LEFT, RAMP_RISE, ROOM_FAR},
+            {RAMP_LEFT, 0, ROOM_FAR},
+            RAMP_EDGE_COLOR,
+            BLOCKER);
+    addQuad({RAMP_RIGHT, 0, ROOM_FAR},
+            {RAMP_RIGHT, RAMP_RISE, ROOM_FAR},
+            {RAMP_RIGHT, RAMP_RISE, RAMP_TOP},
+            {RAMP_RIGHT, 0, RAMP_TOP},
+            RAMP_EDGE_COLOR,
+            BLOCKER);
+
+    addWall(OBSTACLE_LEFT, OBSTACLE_RIGHT, 0, OBSTACLE_HEIGHT, OBSTACLE_NEAR, {0.41F, 0.17F, 0.11F, 1}, BLOCKER);
+    addWall(OBSTACLE_RIGHT, OBSTACLE_LEFT, 0, OBSTACLE_HEIGHT, OBSTACLE_FAR, {0.30F, 0.12F, 0.08F, 1}, BLOCKER);
+    addQuad({OBSTACLE_LEFT, 0, OBSTACLE_FAR},
+            {OBSTACLE_LEFT, 0, OBSTACLE_NEAR},
+            {OBSTACLE_LEFT, OBSTACLE_HEIGHT, OBSTACLE_NEAR},
+            {OBSTACLE_LEFT, OBSTACLE_HEIGHT, OBSTACLE_FAR},
+            {0.34F, 0.135F, 0.09F, 1},
+            BLOCKER);
+    addQuad({OBSTACLE_RIGHT, 0, OBSTACLE_NEAR},
+            {OBSTACLE_RIGHT, 0, OBSTACLE_FAR},
+            {OBSTACLE_RIGHT, OBSTACLE_HEIGHT, OBSTACLE_FAR},
+            {OBSTACLE_RIGHT, OBSTACLE_HEIGHT, OBSTACLE_NEAR},
+            {0.29F, 0.115F, 0.075F, 1},
+            BLOCKER);
+    addDeck(OBSTACLE_LEFT,
+            OBSTACLE_RIGHT,
+            OBSTACLE_NEAR,
+            OBSTACLE_FAR,
+            OBSTACLE_HEIGHT,
+            OBSTACLE_HEIGHT,
+            {0.49F, 0.24F, 0.16F, 1},
+            DECORATION);
+
+    constexpr math::Vector4 GUIDE_COLOR{0.67F, 0.49F, 0.20F, 1};
+    for (float32 edge : {-4.15F, -1.95F})
+    {
+        const float32 stripeWidth = 0.18F;
+        const float32 paintHeight = 0.008F;
+        addDeck(edge, edge + stripeWidth, ROOM_NEAR, RAMP_BOTTOM, paintHeight, paintHeight, GUIDE_COLOR, DECORATION);
+        addDeck(edge,
+                edge + stripeWidth,
+                RAMP_BOTTOM,
+                RAMP_TOP,
+                paintHeight,
+                RAMP_RISE + paintHeight,
+                GUIDE_COLOR,
+                DECORATION);
+        addDeck(edge,
+                edge + stripeWidth,
+                RAMP_TOP,
+                ROOM_FAR,
+                RAMP_RISE + paintHeight,
+                RAMP_RISE + paintHeight,
+                GUIDE_COLOR,
+                DECORATION);
+    }
+    for (float32 x = -4.0F; x <= 4.0F; x += 2.0F)
+    {
+        const float32 seamWidth = 0.025F;
+        addWall(x, x + seamWidth, 0, ROOM_HEIGHT, ROOM_FAR + 0.009F, {0.12F, 0.16F, 0.20F, 1}, DECORATION);
+    }
+    addWall(OBSTACLE_LEFT, OBSTACLE_RIGHT, 1.43F, 1.58F, OBSTACLE_NEAR + 0.01F, {0.92F, 0.54F, 0.16F, 1}, DECORATION);
+    addWall(SWITCH_CENTRE_X - 0.56F,
+            SWITCH_CENTRE_X + 0.56F,
+            SWITCH_CENTRE_Y - 0.45F,
+            SWITCH_CENTRE_Y + 0.45F,
+            SWITCH_DEPTH - 0.02F,
+            {0.045F, 0.062F, 0.073F, 1},
+            DECORATION);
+    addWall(SWITCH_CENTRE_X - 0.31F,
+            SWITCH_CENTRE_X + 0.31F,
+            SWITCH_CENTRE_Y - 0.23F,
+            SWITCH_CENTRE_Y + 0.23F,
+            SWITCH_DEPTH,
+            SWITCH_OFF_COLOR,
+            SurfaceRole::Switch);
+
+    return cook(SUPPORT, mSupport) && cook(BLOCKER, mBlockers) && cook(SurfaceRole::Switch, mSwitch);
+}
+
+ludus::foundation::BorrowedView<const Surface> Room::GetSurfaces() const noexcept
+{
+    return {mSurfaces, mSurfaceCount};
+}
+
+bool Room::cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexcept
+{
+    constexpr usize MAX_POSITIONS = MAX_SURFACES * CORNERS_PER_QUAD;
+    constexpr usize MAX_INDICES = MAX_SURFACES * INDICES_PER_QUAD;
+    math::Vector3 positionsWorld[MAX_POSITIONS]{};
+    uint32 indices[MAX_INDICES]{};
+    uint32 positionCount = 0;
+    uint32 indexCount = 0;
+    for (usize index = 0; index < mSurfaceCount; ++index)
+    {
+        const Surface& surface = mSurfaces[index];
+        if (surface.Role != role)
+        {
+            continue;
+        }
+        const uint32 surfaceIndexCount =
+            surface.CornerCount == CORNERS_PER_QUAD ? INDICES_PER_QUAD : CORNERS_PER_TRIANGLE;
+        for (uint32 corner = 0; corner < surfaceIndexCount; ++corner)
+        {
+            indices[indexCount++] = positionCount + QUAD_INDICES[corner];
+        }
+        for (uint32 corner = 0; corner < surface.CornerCount; ++corner)
+        {
+            positionsWorld[positionCount++] = surface.CornersWorld[corner];
+        }
+    }
+    const collision::TriangleMeshSource source{{positionsWorld, positionCount}, {indices, indexCount}};
+    return collision::TriangleMesh::TryCook(source, {}, outMesh).Result == collision::Status::Success;
+}
+
+bool Room::moveAlong(math::Vector3d displacementWorld, math::Vector3d& inoutFeetWorld) const noexcept
+{
+    collision::BoxCastInput query;
+    query.CenterMesh = inoutFeetWorld + math::Vector3d{0, PLAYER_HALF_HEIGHT_METRES + FLOOR_CLEARANCE_METRES, 0};
+    query.HalfExtentsMesh = {PLAYER_HALF_WIDTH_METRES, PLAYER_HALF_HEIGHT_METRES, PLAYER_HALF_WIDTH_METRES};
+    query.TranslationMesh = displacementWorld;
+    const float64 distance = math::Max(math::Abs(displacementWorld.X), math::Abs(displacementWorld.Z));
+    if (distance == 0)
+    {
+        return true;
+    }
+    collision::BoxCastResult hit;
+    if (mBlockers.CastBoxClosest(query, hit) != collision::Status::Success)
+    {
+        return false;
+    }
+    const float64 fraction = hit.HasHit == true ? math::Max(0.0, hit.Fraction - WALL_CLEARANCE_METRES / distance) : 1.0;
+    inoutFeetWorld = inoutFeetWorld + displacementWorld * fraction;
+    return true;
+}
+
+bool Room::findFloor(Player& inoutPlayer) const noexcept
+{
+    collision::RaycastInput query;
+    query.OriginMesh = inoutPlayer.FeetWorld + math::Vector3d{0, SUPPORT_PROBE_ABOVE_FEET_METRES, 0};
+    query.DirectionMesh = {0, -1, 0};
+    query.MaxDistanceMeters = SUPPORT_PROBE_RANGE_METRES;
+    collision::RaycastResult hit;
+    if (mSupport.RaycastClosest(query, hit) != collision::Status::Success || hit.HasHit == false)
+    {
+        return false;
+    }
+    inoutPlayer.VerticalSpeed -= GRAVITY_METRES_PER_SECOND_SQUARED * TICK_SECONDS;
+    inoutPlayer.FeetWorld.Y += inoutPlayer.VerticalSpeed * TICK_SECONDS;
+    if (inoutPlayer.FeetWorld.Y <= hit.PositionMesh.Y)
+    {
+        inoutPlayer.FeetWorld.Y = hit.PositionMesh.Y;
+        inoutPlayer.VerticalSpeed = 0;
+    }
+    return true;
+}
+
+bool Room::findSwitch(Player& inoutPlayer) const noexcept
+{
+    math::Quaternion orientation;
+    if (camera::TryComputeControlOrientation(inoutPlayer.Look, orientation) != camera::CameraStatus::Success)
+    {
+        return false;
+    }
+    const math::Vector3 eyeWorld = inoutPlayer.GetEyeWorld();
+    const math::Vector3 forwardWorld = math::Rotate(orientation, {0, 0, -1});
+    const collision::RaycastInput query{
+        .OriginMesh = {eyeWorld.X, eyeWorld.Y, eyeWorld.Z},
+        .DirectionMesh = {forwardWorld.X, forwardWorld.Y, forwardWorld.Z},
+        .MaxDistanceMeters = INTERACTION_RANGE_METRES,
+    };
+    collision::RaycastResult candidate;
+    collision::RaycastResult blocker;
+    if (mSwitch.RaycastClosest(query, candidate) != collision::Status::Success ||
+        mBlockers.RaycastClosest(query, blocker) != collision::Status::Success)
+    {
+        return false;
+    }
+    inoutPlayer.isLookingAtSwitch =
+        candidate.HasHit == true && (blocker.HasHit == false || candidate.DistanceMeters < blocker.DistanceMeters);
+    return true;
+}
+
+bool Room::Step(const Controls& controls, Player& inoutPlayer) const noexcept
+{
+    Player next = controls.shouldReset == true ? Player{} : inoutPlayer;
+    if (controls.shouldReset == true)
+    {
+        inoutPlayer = next;
+        return true;
+    }
+    const camera::CameraLookSettings lookSettings{.PointerRadiansPerUnit = POINTER_RADIANS_PER_UNIT};
+    math::Vector3 forwardWorld;
+    if (camera::TryAdvanceControlView(next.Look,
+                                      {.PointerDelta = controls.LookDelta},
+                                      lookSettings,
+                                      TICK_SECONDS,
+                                      next.Look) != camera::CameraStatus::Success ||
+        camera::TryComputeMovementForward(next.Look, forwardWorld) != camera::CameraStatus::Success)
+    {
+        return false;
+    }
+
+    const math::Vector3 rightWorld{-forwardWorld.Z, 0, forwardWorld.X};
+    const math::Vector3 directionWorld = forwardWorld * controls.Forward + rightWorld * controls.Right;
+    const float64 length = math::Sqrt(math::Dot(directionWorld, directionWorld));
+    const float64 distance = TICK_SECONDS * WALK_SPEED_METRES_PER_SECOND / math::Max(1.0, length);
+    if (moveAlong({directionWorld.X * distance, 0, 0}, next.FeetWorld) == false ||
+        moveAlong({0, 0, directionWorld.Z * distance}, next.FeetWorld) == false || findFloor(next) == false ||
+        findSwitch(next) == false)
+    {
+        return false;
+    }
+    if (controls.shouldInteract == true && next.isLookingAtSwitch == true)
+    {
+        next.isSwitchOn = next.isSwitchOn == false;
+    }
+    inoutPlayer = next;
+    return true;
+}
+} // namespace dolomites
