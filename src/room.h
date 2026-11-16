@@ -27,6 +27,8 @@ enum class SurfaceRole : uint8
     Support,
     Blocker,
     Switch,
+    Companion,
+    Bag,
 };
 
 inline constexpr usize CORNERS_PER_QUAD = 4;
@@ -46,6 +48,7 @@ struct Controls final
     float32 Right = 0;
     bool shouldInteract = false;
     bool shouldReset = false;
+    bool shouldToggleCrouch = false;
 };
 
 struct Player final
@@ -55,26 +58,52 @@ struct Player final
     float64 VerticalSpeed = 0;
     bool isLookingAtSwitch = false;
     bool isSwitchOn = false;
+    bool isCrouched = false;
+    bool wasStandBlocked = false;
 
     [[nodiscard]] math::Vector3 GetEyeWorld() const noexcept;
+};
+
+enum class Level : uint8
+{
+    TestRoom,
+    Trail,
+};
+
+enum class StepUpResult : uint8
+{
+    Accepted,
+    ObstructedPath,
+    ObstructedLanding,
+    QueryFailed,
 };
 
 class Room final
 {
 public:
-    [[nodiscard]] bool Initialize() noexcept;
+    static constexpr usize MAX_SURFACES = 192;
+
+    [[nodiscard]] bool Initialize(Level level = Level::TestRoom) noexcept;
     [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
     [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
+    [[nodiscard]] StepUpResult TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept;
+    [[nodiscard]] bool
+    IsAimingAt(const Player& player, math::Vector3d targetWorld, float64 radius, float64 reach) const noexcept;
 
 private:
+    void buildTestRoom() noexcept;
+    void buildTrail() noexcept;
+    void addSurface(const Surface& surface) noexcept;
     [[nodiscard]] bool cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexcept;
-    [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, math::Vector3d& inoutFeetWorld) const noexcept;
+    [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) const noexcept;
+    [[nodiscard]] bool updateStance(bool shouldToggle, Player& inoutPlayer) const noexcept;
     [[nodiscard]] bool findFloor(Player& inoutPlayer) const noexcept;
     [[nodiscard]] bool findSwitch(Player& inoutPlayer) const noexcept;
 
-    static constexpr usize MAX_SURFACES = 64;
     Surface mSurfaces[MAX_SURFACES]{};
     usize mSurfaceCount = 0;
+    bool mHasSurfaceOverflow = false;
+    Level mLevel = Level::TestRoom;
     collision::TriangleMesh mSupport;
     collision::TriangleMesh mBlockers;
     collision::TriangleMesh mSwitch;

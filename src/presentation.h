@@ -1,6 +1,6 @@
 #pragma once
 
-#include "room.h"
+#include "trail.h"
 
 #include <ludus/graphics/renderer/renderer.hpp>
 #include <ludus/graphics/rhi/device.h>
@@ -35,7 +35,11 @@ public:
 
     [[nodiscard]] bool
     Initialize(const rhi::WindowInfo& window, const Room& room, std::span<const uint8> fontBytes) noexcept;
-    [[nodiscard]] FrameResult Draw(const Player& player, PointerState pointer, uint32 width, uint32 height) noexcept;
+    [[nodiscard]] FrameResult Draw(const Player& player,
+                                   const TrailState* trailOrNull,
+                                   PointerState pointer,
+                                   uint32 width,
+                                   uint32 height) noexcept;
 
 private:
     enum class Label : uint8
@@ -48,6 +52,30 @@ private:
         SwitchOn,
         UseOn,
         UseOff,
+        BagWidow,
+        BagCompanion,
+        DaylightInitial,
+        DaylightShort,
+        DaylightLong,
+        RouteShort,
+        RouteLong,
+        RestNeeded,
+        ReadyToHelp,
+        Together,
+        TrailRefuge,
+        TrailFork,
+        TrailGiveBag,
+        TrailTakeBag,
+        TrailShortClimb,
+        TrailStepUp,
+        TrailNeedsFreeHand,
+        TrailStepPathBlocked,
+        TrailLandingBlocked,
+        TrailStandBlocked,
+        TrailContinueRoute,
+        TrailRouteLocked,
+        TrailWaitAtHut,
+        TrailArrived,
         Count,
     };
 
@@ -67,17 +95,25 @@ private:
         PointerState Pointer = PointerState::Free;
         bool isSwitchOn = false;
         bool isLookingAtSwitch = false;
+        bool isTrail = false;
+        bool hasCompletedLeg = false;
+        bool hasArrivedTogether = false;
+        bool doesCompanionNeedRest = false;
+        Route SelectedRoute = Route::Undecided;
+        BagHolder Holder = BagHolder::Widow;
+        TrailHint Hint = TrailHint::Refuge;
 
         [[nodiscard]] bool operator==(const HudState&) const noexcept = default;
     };
 
     [[nodiscard]] bool initializeRoom(const Room& room) noexcept;
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
+    [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
     [[nodiscard]] bool
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
 
-    static constexpr usize MAX_DRAW_ITEMS = 64;
+    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES;
 
     rhi::DeviceHandle mDevice{};
     rhi::SurfaceHandle mSurface{};
@@ -88,6 +124,9 @@ private:
     renderer::PreparedOverlay mOverlay{};
     bool mHasOverlay = false;
     renderer::SceneItem mItems[MAX_DRAW_ITEMS]{};
+    SurfaceRole mRoles[MAX_DRAW_ITEMS]{};
+    math::Vector3d mCompanionWorld{};
+    math::Vector3d mBagWorld{};
     usize mItemCount = 0;
     usize mSwitchItemIndex = 0;
     renderer::Snapshot mRoom{};
