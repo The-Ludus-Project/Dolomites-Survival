@@ -2,6 +2,7 @@
 
 #include "renderer_composite.h"
 #include "renderer_flat.h"
+#include "renderer_material.h"
 #include "renderer_overlay.h"
 
 #include <ludus/foundation/math/projection.hpp>
@@ -129,9 +130,7 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
     const bool hasSurroundings = room.GetSurroundings().Indices.IsEmpty() == false;
     mFarMetres =
         hasSurroundings == true ? LANDSCAPE_FAR_METRES : (hasTerrain == true ? TERRAIN_FAR_METRES : FAR_METRES);
-    const uint32 drawCapacity =
-        static_cast<uint32>(room.GetSurfaces().GetSize() + (hasTerrain == true ? TERRAIN_SHADE_COUNT : 0) +
-                            (hasSurroundings == true ? TERRAIN_SHADE_COUNT : 0));
+    const uint32 drawCapacity = static_cast<uint32>(room.GetSurfaces().GetSize() + LANDSCAPE_DRAW_CAPACITY);
     const renderer::Limits limits{.Meshes = drawCapacity, .Objects = drawCapacity};
     if (IsAccepted(mRenderer.Initialize(mDevice,
                                         shaders::renderer_flat::Vertex(),
@@ -150,7 +149,8 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         std::fprintf(stderr, "Could not initialize room or HUD pipelines.\n");
         return false;
     }
-    return initializeRoom(room) && initializeText(fontBytes);
+    return initializeLandscapeMaterials(room) == true && initializeRoom(room) == true &&
+           initializeText(fontBytes) == true;
 }
 
 bool Presentation::initializeRoom(const Room& room) noexcept
@@ -180,72 +180,97 @@ bool Presentation::initializeRoom(const Room& room) noexcept
         }
         ++mItemCount;
     }
-    return initializeLandscape(room.GetTerrain(), "Heightmap terrain") == true &&
-           initializeLandscape(room.GetSurroundings(), "Lagazuoi surroundings") == true &&
+    return initializeLandscape(room.GetTerrain(), mLandscapeMaterial, "Heightmap terrain") == true &&
+           initializeLandscape(room.GetSurroundings(), mLandscapeMaterial, "Lagazuoi surroundings") == true &&
+           initializeLandscape(room.GetLandscapeDetails(), mLandscapeDetailMaterial, "Lagazuoi trail-side details") ==
+               true &&
            mRenderer.CreateSnapshot(mItems, mItemCount, mRoom) == rhi::RasterStatus::Ready;
 }
 
-bool Presentation::initializeLandscape(const IndexedLandscape& landscape, const char* label) noexcept
+bool Presentation::initializeLandscapeMaterials(const Room& room) noexcept
+{
+    const LandscapeAlbedo& albedo = room.GetLandscapeAlbedo();
+    if (albedo.Pixels.IsEmpty() == true)
+    {
+        return true;
+    }
+    renderer::MaterialProgram program;
+    if (IsAccepted(mRenderer.PrewarmMaterialProgram(shaders::renderer_material::Vertex(),
+                                                    shaders::renderer_material::Fragment(),
+                                                    program)) == false ||
+        WaitForRaster("Landscape material program", [this, program] { return mRenderer.GetStatus(program); }) == false)
+    {
+        return false;
+    }
+    if (createLandscapeMaterial(program, albedo, mLandscapeMaterial) == false)
+    {
+        return false;
+    }
+    const LandscapeAlbedo& detailAlbedo = room.GetLandscapeDetailAlbedo();
+    if (detailAlbedo.Pixels.IsEmpty() == true)
+    {
+        mLandscapeDetailMaterial = mLandscapeMaterial;
+        return true;
+    }
+    return createLandscapeMaterial(program, detailAlbedo, mLandscapeDetailMaterial);
+}
+
+bool Presentation::createLandscapeMaterial(renderer::MaterialProgram program,
+                                           const LandscapeAlbedo& albedo,
+                                           renderer::MaterialVersion& outMaterial) noexcept
+{
+    constexpr usize RGBA_BYTES_PER_TEXEL = 4;
+    // The legacy unlit game pass writes display colours directly to the unorm drawable.
+    // Keep the baked sRGB codes on this path; the editor decodes them before lighting.
+    const rhi::TextureDescription textureDescription{albedo.Width, albedo.Height, rhi::RasterFormat::Rgba8Unorm};
+    const rhi::TextureUpload upload{{albedo.Pixels.GetData(), albedo.Pixels.GetSize()},
+                                    static_cast<usize>(albedo.Width) * RGBA_BYTES_PER_TEXEL};
+    rhi::TextureHandle texture;
+    if (IsAccepted(rhi::CreateTexture(mDevice, textureDescription, upload, texture)) == false)
+    {
+        std::fprintf(stderr, "Could not upload the Lagazuoi landscape texture.\n");
+        return false;
+    }
+    const renderer::MaterialDescription description{.Texture = texture,
+                                                    .Sampler = {.Filter = rhi::RasterFilter::Linear}};
+    const bool hasMaterial =
+        WaitForRaster("Landscape albedo", [this, texture] { return rhi::GetStatus(mDevice, texture); }) == true &&
+        IsAccepted(mRenderer.CreateMaterial(program, description, outMaterial)) == true &&
+        WaitForRaster("Landscape material", [this, &outMaterial] { return mRenderer.GetStatus(outMaterial); }) == true;
+    static_cast<void>(rhi::Destroy(mDevice, texture));
+    return hasMaterial;
+}
+
+bool Presentation::initializeLandscape(const IndexedLandscape& landscape,
+                                       renderer::MaterialVersion material,
+                                       const char* label) noexcept
 {
     if (landscape.Indices.IsEmpty() == true)
     {
         return true;
     }
 
-    // Both landscapes share the slope palette so it stays consistent across the seam.
-    // The flat shader uses one tint per draw, so group faces into indexed draws by shade.
-    constexpr math::Vector3 LIGHT_DIRECTION_WORLD{0.45F, 0.78F, 0.43F};
-    constexpr math::Vector4 PALETTE[TERRAIN_SHADE_COUNT]{
-        {0.19F, 0.23F, 0.26F, 1},
-        {0.28F, 0.32F, 0.35F, 1},
-        {0.40F, 0.43F, 0.45F, 1},
-        {0.53F, 0.55F, 0.55F, 1},
-        {0.67F, 0.67F, 0.64F, 1},
-    };
-    ludus::foundation::Array<uint32> shadedIndices[TERRAIN_SHADE_COUNT];
-    for (usize offset = 0; offset < landscape.Indices.GetSize(); offset += TRIANGLE_INDEX_COUNT)
+    if (landscape.Texcoords.IsEmpty() == false && landscape.Texcoords.GetSize() != landscape.PositionsWorld.GetSize())
     {
-        const uint32 first = landscape.Indices[offset];
-        const uint32 second = landscape.Indices[offset + 1];
-        const uint32 third = landscape.Indices[offset + 2];
-        const math::Vector3 originWorld = landscape.PositionsWorld[first];
-        math::Vector3 normalWorld;
-        if (math::TryNormalize(math::Cross(landscape.PositionsWorld[second] - originWorld,
-                                           landscape.PositionsWorld[third] - originWorld),
-                               normalWorld) != math::MathStatus::Success)
-        {
-            return false;
-        }
-        constexpr float32 LAST_SHADE = TERRAIN_SHADE_COUNT - 1;
-        const float32 light = math::Clamp(math::Dot(normalWorld, LIGHT_DIRECTION_WORLD), 0.0F, 1.0F);
-        const usize shade = static_cast<usize>(light * LAST_SHADE + 0.5F);
-        if (shadedIndices[shade].TryAddRange({landscape.Indices.GetData() + offset, TRIANGLE_INDEX_COUNT}) == false)
-        {
-            return false;
-        }
+        return false;
     }
-    for (usize shade = 0; shade < TERRAIN_SHADE_COUNT; ++shade)
+    renderer::SceneItem& item = mItems[mItemCount];
+    const renderer::MeshDescription mesh{landscape.PositionsWorld.GetData(),
+                                         landscape.PositionsWorld.GetSize(),
+                                         landscape.Indices.GetData(),
+                                         landscape.Indices.GetSize(),
+                                         landscape.Texcoords.GetData()};
+    if (IsAccepted(mRenderer.CreateMesh(mesh, item.Geometry)) == false ||
+        WaitForRaster(label, [this, &item] { return mRenderer.GetStatus(item.Geometry); }) == false)
     {
-        const ludus::foundation::Array<uint32>& indices = shadedIndices[shade];
-        if (indices.GetSize() == 0)
-        {
-            continue;
-        }
-        renderer::SceneItem& item = mItems[mItemCount];
-        const renderer::MeshDescription mesh{landscape.PositionsWorld.GetData(),
-                                             landscape.PositionsWorld.GetSize(),
-                                             indices.GetData(),
-                                             indices.GetSize()};
-        if (IsAccepted(mRenderer.CreateMesh(mesh, item.Geometry)) == false ||
-            WaitForRaster(label, [this, &item] { return mRenderer.GetStatus(item.Geometry); }) == false)
-        {
-            return false;
-        }
-        item.SourceId = mItemCount + 1;
-        item.Material.Color = PALETTE[shade];
-        mRoles[mItemCount] = SurfaceRole::Decoration;
-        ++mItemCount;
+        return false;
     }
+    constexpr math::Vector4 STONE_FALLBACK{0.41F, 0.37F, 0.31F, 1};
+    item.SourceId = mItemCount + 1;
+    item.Material.Color = STONE_FALLBACK;
+    item.Surface = material;
+    mRoles[mItemCount] = SurfaceRole::Decoration;
+    ++mItemCount;
     return true;
 }
 

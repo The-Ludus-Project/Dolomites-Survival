@@ -134,16 +134,25 @@ bool TestTerrain(Playtest& inoutTest) noexcept
 bool TestSurroundings(const Room& level) noexcept
 {
     const IndexedLandscape& surroundings = level.GetSurroundings();
+    const IndexedLandscape& heightmap = level.GetTerrain();
+    const IndexedLandscape& details = level.GetLandscapeDetails();
     constexpr usize SOURCE_VERTEX_COUNT = 96440;
     constexpr usize SOURCE_INDEX_COUNT = 566880;
+    constexpr uint32 ATLAS_EXTENT = 2048;
     if (Require(surroundings.PositionsWorld.GetSize() == SOURCE_VERTEX_COUNT &&
                     surroundings.Indices.GetSize() == SOURCE_INDEX_COUNT,
-                "load the full 18 km indexed landscape within the trail budget") == false)
+                "load the full 18 km indexed landscape within the trail budget") == false ||
+        Require(level.GetLandscapeAlbedo().Width == ATLAS_EXTENT && level.GetLandscapeAlbedo().Height == ATLAS_EXTENT &&
+                    surroundings.Texcoords.GetSize() == surroundings.PositionsWorld.GetSize() &&
+                    heightmap.Texcoords.GetSize() == heightmap.PositionsWorld.GetSize(),
+                "map both landscapes to the winter albedo") == false ||
+        Require(details.Indices.IsEmpty() == false && details.Texcoords.GetSize() == details.PositionsWorld.GetSize() &&
+                    level.GetLandscapeDetailAlbedo().Pixels.IsEmpty() == false,
+                "load the textured trail-side details outside the trail-surface budget") == false)
     {
         return false;
     }
 
-    const IndexedLandscape& heightmap = level.GetTerrain();
     const math::Vector3 northwestWorld = heightmap.PositionsWorld[0];
     const math::Vector3 southeastWorld = heightmap.PositionsWorld[TERRAIN_GRID_SAMPLES - 1];
     constexpr float32 SEAM_TOLERANCE_METRES = 0.001F;
@@ -152,8 +161,9 @@ bool TestSurroundings(const Room& level) noexcept
     usize matchedVertices = 0;
     math::Vector3 sceneryOnlyWorld{};
     bool hasSceneryOnlyPoint = false;
-    for (const math::Vector3 positionWorld : surroundings.PositionsWorld)
+    for (usize index = 0; index < surroundings.PositionsWorld.GetSize(); ++index)
     {
+        const math::Vector3 positionWorld = surroundings.PositionsWorld[index];
         if (positionWorld.X < northwestWorld.X || positionWorld.X > southeastWorld.X ||
             positionWorld.Z < northwestWorld.Z || positionWorld.Z > southeastWorld.Z)
         {
@@ -169,10 +179,14 @@ bool TestSurroundings(const Room& level) noexcept
         const usize z = static_cast<usize>((positionWorld.Z - northwestWorld.Z) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
         const usize vertex = z * TERRAIN_GRID_EDGE + x;
         const math::Vector3 differenceWorld = positionWorld - heightmap.PositionsWorld[vertex];
+        const math::Vector2 differenceUv = surroundings.Texcoords[index] - heightmap.Texcoords[vertex];
+        constexpr float32 SEAM_UV_TOLERANCE = 0.000001F;
         if (Require(x == 0 || x == TERRAIN_GRID_EDGE - 1 || z == 0 || z == TERRAIN_GRID_EDGE - 1,
                     "scenery leaves the playable heightmap interior open") == false ||
             Require(math::Length(differenceWorld) < SEAM_TOLERANCE_METRES,
-                    "surroundings and heightmap meet at their perimeter vertices") == false)
+                    "surroundings and heightmap meet at their perimeter vertices") == false ||
+            Require(math::Length(differenceUv) < SEAM_UV_TOLERANCE,
+                    "surroundings and heightmap sample the same colour at their seam") == false)
         {
             return false;
         }
