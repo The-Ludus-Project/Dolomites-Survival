@@ -339,6 +339,22 @@ int Run(Level level, bool shouldTrace) noexcept
                     frontWorld.X,
                     frontWorld.Y,
                     frontWorld.Z);
+        constexpr usize INDICES_PER_TRIANGLE = 3;
+        const IndexedLandscape& terrain = room.GetTerrain();
+        if (terrain.Indices.IsEmpty() == false)
+        {
+            std::printf("Heightmap loaded with %zu vertices and %zu triangles. Static Collider %s.\n",
+                        terrain.PositionsWorld.GetSize(),
+                        terrain.Indices.GetSize() / INDICES_PER_TRIANGLE,
+                        room.HasTerrainCollider() == true ? "enabled" : "disabled");
+        }
+        const IndexedLandscape& surroundings = room.GetSurroundings();
+        if (surroundings.Indices.IsEmpty() == false)
+        {
+            std::printf("Lagazuoi surroundings loaded with %zu vertices and %zu indexed scenery triangles.\n",
+                        surroundings.PositionsWorld.GetSize(),
+                        surroundings.Indices.GetSize() / INDICES_PER_TRIANGLE);
+        }
         std::fflush(stdout);
     }
     uint64 previous = time::NowTicks();

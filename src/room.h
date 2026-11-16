@@ -1,5 +1,7 @@
 #pragma once
 
+#include "terrain.h"
+
 #include <ludus/foundation/base/pointer.hpp>
 #include <ludus/foundation/math/transform.hpp>
 #include <ludus/gameplay/camera/control.hpp>
@@ -115,6 +117,18 @@ public:
     {
         return mCompanionStartWorld;
     }
+    [[nodiscard]] const IndexedLandscape& GetTerrain() const noexcept
+    {
+        return mTerrain;
+    }
+    [[nodiscard]] const IndexedLandscape& GetSurroundings() const noexcept
+    {
+        return mSurroundings;
+    }
+    [[nodiscard]] bool HasTerrainCollider() const noexcept
+    {
+        return mHasTerrainCollider;
+    }
     [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
     [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
     [[nodiscard]] StepUpResult TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept;
@@ -122,6 +136,13 @@ public:
     IsAimingAt(const Player& player, math::Vector3d targetWorld, float64 radius, float64 reach) const noexcept;
 
 private:
+    enum class GroundingResult : uint8
+    {
+        Supported,
+        Missing,
+        QueryFailed,
+    };
+
     void buildTestRoom() noexcept;
     [[nodiscard]] bool loadTrail(const char* assetRoot) noexcept;
     [[nodiscard]] bool addTrailMesh(const ludus::resources::SceneMesh& mesh,
@@ -132,7 +153,9 @@ private:
     [[nodiscard]] bool cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexcept;
     [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) const noexcept;
     [[nodiscard]] bool updateStance(bool shouldToggle, Player& inoutPlayer) const noexcept;
-    [[nodiscard]] bool findFloor(Player& inoutPlayer) const noexcept;
+    [[nodiscard]] GroundingResult findFloor(Player& inoutPlayer) const noexcept;
+    [[nodiscard]] collision::Status castGround(const collision::RaycastInput& query,
+                                               collision::RaycastResult& outHit) const noexcept;
     [[nodiscard]] bool findSwitch(Player& inoutPlayer) const noexcept;
 
     Surface mSurfaces[MAX_SURFACES]{};
@@ -143,6 +166,10 @@ private:
     math::Vector3d mPlayerStartWorld{};
     math::Vector3d mCompanionStartWorld{};
     math::Vector3d mBagStartWorld{};
+    IndexedLandscape mTerrain;
+    IndexedLandscape mSurroundings;
+    bool mHasTerrainCollider = false;
+    collision::TriangleMesh mTerrainSupport;
     collision::TriangleMesh mSupport;
     collision::TriangleMesh mBlockers;
     collision::TriangleMesh mSwitch;

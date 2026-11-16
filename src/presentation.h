@@ -107,13 +107,15 @@ private:
     };
 
     [[nodiscard]] bool initializeRoom(const Room& room) noexcept;
+    [[nodiscard]] bool initializeLandscape(const IndexedLandscape& landscape, const char* label) noexcept;
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
     [[nodiscard]] bool
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
 
-    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES;
+    static constexpr usize TERRAIN_SHADE_COUNT = 5;
+    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES + 2 * TERRAIN_SHADE_COUNT;
 
     rhi::DeviceHandle mDevice{};
     rhi::SurfaceHandle mSurface{};
@@ -128,6 +130,7 @@ private:
     math::Vector3d mCompanionWorld{};
     math::Vector3d mBagWorld{};
     usize mItemCount = 0;
+    float32 mFarMetres = 0;
     usize mSwitchItemIndex = 0;
     renderer::Snapshot mRoom{};
     bool mIsSwitchOn = false;

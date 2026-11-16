@@ -1,0 +1,11 @@
+Terrain data: Tarquini, S., Isola, I., Favalli, M., Battistini, A., &
+Dotta, G. (2023). TINITALY, a digital elevation model of Italy with a
+10 meters cell size (Version 1.1). Istituto Nazionale di Geofisica e
+Vulcanologia (INGV). https://doi.org/10.13127/tinitaly/1.1
+
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+The terrain data were cropped and converted to a 16-bit heightmap and
+a triangulated mesh. The surrounding mesh was resampled away from the
+playable heightmap and stitched to its perimeter.

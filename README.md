@@ -30,6 +30,12 @@ The viewport and game use the placements from [the saved World](authoring/trail.
 
 The World’s Earth Sun, Moon and Atmosphere use the Rifugio Lagazuoi terrace at 46.52775° N, 12.00897° E and 2,752 m. The starting instant is February 12, 2026 at 10:00 local time in Europe/Rome. The editor uses that physical lighting. The standalone renderer continues to use flat shading. [Lagazuoi terrace survey](https://www.visitdolomites.com/wp-content/uploads/2018/05/PPA_Monte_Lagazuoi_nuova_EN.pdf)
 
+Select **Lagazuoi terrain** in the World to find the imported 61 × 61 heightmap. The 16-bit source image uses a 150 m × 150 m local size, 0 m base elevation and 121.25 m relief. Both axis flips and **Carve rivers** are off. The World scales all axes by four for a 600 m × 600 m footprint with 485 m of relief. The height reference places the DEM surface below the refuge deck. The two authored trail decks support the player along the routes, and the heightmap’s **Static Collider** supplies ground beyond the decks. [Terrain source and attribution](assets/terrain/Lagazuoi%20terrain.md)
+
+**Lagazuoi surroundings** is a cooked scene instance with an 18 × 18 km footprint. Its opening follows the heightmap perimeter at unit scale. It shares the playable heightmap’s position and the game’s slope shading. The game draws its 188,960 triangles as indexed scenery with a 14 km far plane, using separate draw capacity from the trail surfaces. Walking stops at the edge of the playable heightmap. [Surroundings source and placement](assets/terrain/Lagazuoi%20surroundings.md)
+
+The pinned SDK exposes triangle rendering and collision but has no public terrain recipe loader. The game reads the saved version 2 Heightmap and its World transform, then shares the generated triangles between drawing and ground collision. The game reports unsupported procedural terrain, sculpting and river carving at launch.
+
 ## Controls and walkthrough
 
 - Click the game window to capture the pointer. Use the mouse to look, **WASD** to move, and **C** to crouch or stand. The low shelf inside the refuge is a place to try standing clearance.
@@ -43,7 +49,7 @@ The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.
 
 ## Verification
 
-`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the Milestone 1 trail tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests cover crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting.
+`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the Milestone 1 trail tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests check heightmap dimensions, landing and walking on the imported slope, all 240 perimeter vertices, render-only surroundings, crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting.
 
 In the native macOS Metal playtest, the short route finished with two daylight units and the companion needing a rest. The long route with the widow carrying the bag finished with one daylight unit and the companion ready to help. The game showed the free-hand prompt when attempting the short ledge with the bag. Restart restored the refuge, bag holder and daylight.
 

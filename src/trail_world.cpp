@@ -1,6 +1,7 @@
 #include "room.h"
 
 #include <ludus/content/scene_cook/scene_assets.h>
+#include <ludus/foundation/base/core.h>
 #include <ludus/foundation/math/scalar.hpp>
 #include <ludus/foundation/parsing/json.hpp>
 #include <ludus/runtime/resources/scene.h>
@@ -91,6 +92,41 @@ constexpr usize BASIS_VALUES = 9;
            Number(value.At(1), outVector.Y) && Number(value.At(2), outVector.Z);
 }
 
+[[nodiscard]] bool ReadRotation(math::Vector3 angles, math::Quaternion& outRotation) noexcept
+{
+    math::Quaternion pitch;
+    math::Quaternion yaw;
+    math::Quaternion roll;
+    if (math::TryFromAxisAngle({1, 0, 0}, math::DegreesToRadians(angles.X), pitch) != math::MathStatus::Success ||
+        math::TryFromAxisAngle({0, 1, 0}, math::DegreesToRadians(angles.Y), yaw) != math::MathStatus::Success ||
+        math::TryFromAxisAngle({0, 0, 1}, math::DegreesToRadians(angles.Z), roll) != math::MathStatus::Success ||
+        math::TryNormalize(roll * yaw * pitch, outRotation) != math::MathStatus::Success)
+    {
+        return false;
+    }
+    return true;
+}
+
+[[nodiscard]] bool ReadTerrainTransform(JsonValue transform, math::Affine3& outTerrainToWorld) noexcept
+{
+    math::TransformTRS terrain;
+    math::Vector3 angles;
+    if (Number(transform.Get("x"), terrain.Translation.X) == false ||
+        Number(transform.Get("y"), terrain.Translation.Y) == false ||
+        Number(transform.Get("z"), terrain.Translation.Z) == false || Number(transform.Get("rx"), angles.X) == false ||
+        Number(transform.Get("ry"), angles.Y) == false || Number(transform.Get("rz"), angles.Z) == false ||
+        Number(transform.Get("sx"), terrain.Scale.X) == false ||
+        Number(transform.Get("sy"), terrain.Scale.Y) == false ||
+        Number(transform.Get("sz"), terrain.Scale.Z) == false || terrain.Scale.X < MIN_SCALE ||
+        terrain.Scale.Y < MIN_SCALE || terrain.Scale.Z < MIN_SCALE || terrain.Scale.X > MAX_SCALE ||
+        terrain.Scale.Y > MAX_SCALE || terrain.Scale.Z > MAX_SCALE || ReadRotation(angles, terrain.Rotation) == false)
+    {
+        return false;
+    }
+    outTerrainToWorld = math::ToAffine3(terrain);
+    return true;
+}
+
 [[nodiscard]] bool ReadPlacement(JsonValue placement, math::Affine3& outMeshToParent) noexcept
 {
     const JsonValue basis = placement.Get("basis");
@@ -116,13 +152,7 @@ constexpr usize BASIS_VALUES = 9;
             return false;
         }
     }
-    math::Quaternion pitch;
-    math::Quaternion yaw;
-    math::Quaternion roll;
-    if (math::TryFromAxisAngle({1, 0, 0}, math::DegreesToRadians(angles.X), pitch) != math::MathStatus::Success ||
-        math::TryFromAxisAngle({0, 1, 0}, math::DegreesToRadians(angles.Y), yaw) != math::MathStatus::Success ||
-        math::TryFromAxisAngle({0, 0, 1}, math::DegreesToRadians(angles.Z), roll) != math::MathStatus::Success ||
-        math::TryNormalize(roll * yaw * pitch, adjustment.Rotation) != math::MathStatus::Success)
+    if (ReadRotation(angles, adjustment.Rotation) == false)
     {
         return false;
     }
@@ -361,6 +391,24 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
                  key.data());
     return false;
 }
+
+[[nodiscard]] bool CopyLandscapeMesh(const resources::SceneMesh& mesh,
+                                     const math::Affine3& meshToWorld,
+                                     IndexedLandscape& outLandscape) noexcept
+{
+    IndexedLandscape landscape;
+    if (landscape.PositionsWorld.TryResize(mesh.Positions.GetSize()) == false ||
+        landscape.Indices.TryAddRange({mesh.Indices.GetData(), mesh.Indices.GetSize()}) == false)
+    {
+        return false;
+    }
+    for (usize vertex = 0; vertex < mesh.Positions.GetSize(); ++vertex)
+    {
+        landscape.PositionsWorld[vertex] = math::TransformPoint(meshToWorld, mesh.Positions[vertex]);
+    }
+    outLandscape = ludus::foundation::Move(landscape);
+    return true;
+}
 } // namespace
 
 math::Vector3d TrailLedge::GetFrontWorld() const noexcept
@@ -406,15 +454,19 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     std::string_view playerId;
     std::string_view companionId;
     std::string_view bagId;
+    std::string_view surroundingsId;
     const JsonValue companionParts = bindings.Root().Get("companion_parts");
     const JsonValue bagParts = bindings.Root().Get("bag_parts");
+    const JsonValue surroundings = bindings.Root().Get("surroundings");
     if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
         world.Root().Get("schema").String(worldSchema) == false || worldSchema != WORLD_SCHEMA ||
         bindings.Root().Get("ledge").String(ledgeId) == false ||
         bindings.Root().Get("player_start").String(playerId) == false ||
         bindings.Root().Get("companion_start").String(companionId) == false ||
         bindings.Root().Get("bag_start").String(bagId) == false || companionParts.Array() == false ||
-        bagParts.Array() == false)
+        bagParts.Array() == false ||
+        (surroundings.Valid() == true &&
+         (surroundings.String(surroundingsId) == false || surroundingsId.empty() == true)))
     {
         std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
         return false;
@@ -457,6 +509,22 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     for (usize index = 0; index < entities.Count(); ++index)
     {
         const JsonValue entity = entities.At(index);
+        const JsonValue components = entity.Get("components");
+        const JsonValue terrain = components.Get("terrain");
+        if (terrain.Valid() == true)
+        {
+            math::Affine3 terrainToWorld;
+            if (mTerrain.Indices.GetSize() != 0 ||
+                ReadTerrainTransform(components.Get("transform"), terrainToWorld) == false ||
+                BuildTerrainHeightmap(terrain, terrainToWorld, mTerrain) == false)
+            {
+                std::fprintf(stderr,
+                             "Dolomites Run supports one v2 Heightmap with a valid Transform. "
+                             "Use the imported heightmap with Carve rivers off and no sculpt strokes.\n");
+                return false;
+            }
+            mHasTerrainCollider = components.Get("staticCollider").Object();
+        }
         if (entity.Get("scene").Valid() == false)
         {
             continue;
@@ -468,6 +536,16 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         }
         const resources::SceneObject& object = definition.Objects[objectIndex++];
         const resources::SceneMesh& mesh = definition.Meshes[object.Mesh];
+        if (id == surroundingsId)
+        {
+            if (components.Get("staticCollider").Valid() == true ||
+                CopyLandscapeMesh(mesh, object.Transform, mSurroundings) == false)
+            {
+                std::fprintf(stderr, "The Lagazuoi surroundings need a render-only mesh with no Static Collider.\n");
+                return false;
+            }
+            continue;
+        }
         const resources::SceneMaterial& material = definition.Materials[object.Material];
         const math::Vector3 reflectance = ComputeFlatReflectance(definition, material);
         math::Affine3 meshToWorld = object.Transform;
@@ -504,7 +582,12 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     {
         std::fprintf(stderr, "Restore the Assisted ledge referenced by authoring/trail.runtime.json.\n");
     }
-    return hasLedge && objectIndex == definition.Objects.GetSize();
+    if (surroundingsId.empty() == false && mSurroundings.Indices.IsEmpty() == true)
+    {
+        std::fprintf(stderr, "Restore the surroundings mesh referenced by authoring/trail.runtime.json.\n");
+        return false;
+    }
+    return hasLedge == true && objectIndex == definition.Objects.GetSize();
 }
 
 bool Room::addTrailMesh(const resources::SceneMesh& mesh,
