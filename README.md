@@ -1,6 +1,6 @@
 # Dolomites Survival
 
-Dolomites Survival is a standalone first-person prototype for Apple silicon macOS. Milestone 1 starts in the refuge, follows one of two trails to the maintenance hut, and tests how handing off the bag changes traversal and arrival. The installed Ludus SDK supplies the window, keyboard actions, camera math, collision queries, Metal renderer and text overlays.
+Dolomites Survival is a standalone first-person prototype for Apple silicon macOS. The prototype starts with a shutter encounter in the refuge, then follows one of two trails to the maintenance hut. The shutter outcome determines the fuel carried into the hut, and handing off the bag changes traversal and companion fatigue. The installed Ludus SDK supplies the window, keyboard actions, camera math, collision queries, Metal renderer and text overlays.
 
 ## Build and launch
 
@@ -26,7 +26,7 @@ out/build/macos-clang-development/Dolomites_Survival.app/Contents/MacOS/Dolomite
 2. Search for **Assisted ledge** and select it. In Properties, edit **Position Z** in the scene instance section. Try moving it from −6.1 m to −5.5 m.
 3. Apply the edit, save the World, and click **Run**. With the bag still in hand, walk into the timber riser on the orange trail. It should stop you 0.6 m earlier. Hand the bag to the companion to try the assisted step at the moved ledge.
 
-The viewport and game use the placements from [the saved World](authoring/trail.world.json) and the same cooked assets. The standalone app bundles a copy for launches outside the project. `trail.runtime.json` binds the special game roles to stable World entity IDs. The game owns route and companion logic, with the short route’s step and companion climb following the authored ledge.
+The viewport and game use the placements from [the saved World](authoring/trail.world.json) and the same cooked assets. The standalone app bundles a copy for launches outside the project. `trail.runtime.json` binds the special game roles to stable World entity IDs. The game owns route, companion and shutter logic. The short route’s step and companion climb follow the authored ledge. The shutter and spare repair cord have their own World placements. Keep the shutter aligned with the window opening when editing the refuge.
 
 The World’s Earth Sun, Moon and Atmosphere use the Rifugio Lagazuoi terrace at 46.52775° N, 12.00897° E and 2,752 m. The starting instant is February 12, 2026 at 10:00 local time in Europe/Rome. The editor uses that physical lighting. The standalone game uses baked landscape color and a fixed clear sky. [Lagazuoi terrace survey](https://www.visitdolomites.com/wp-content/uploads/2018/05/PPA_Monte_Lagazuoi_nuova_EN.pdf)
 
@@ -39,19 +39,28 @@ The pinned SDK exposes triangle rendering and collision but has no public terrai
 ## Controls and walkthrough
 
 - Click the game window to capture the pointer. Use the mouse to look, **WASD** to move, and **C** to crouch or stand. The low shelf inside the refuge is a place to try standing clearance.
+- Take the spare repair cord from the shelf on the left with **E**. Approach the wooden shutter beside the door. A wind gust, swinging panel and draft mark the brace window.
+- Aim at the shutter and press **E** to brace it. You can still look around. Press **E** to ask the companion to take over, then aim back at the shutter and press **E** to tie it shut. Repair uses the cord and preserves both fuel units. Let the gust expire, walk out the refuge door, or step away while bracing to spend one fuel warming up before departure.
 - Follow the companion outside. Aim at him and press **E** to hand him the bag or take it back while the route is undecided.
 - The orange trail on the left has a ledge. With a free hand, press **E** at the ledge to step up. Completing the short trail costs one daylight unit.
 - The blue trail on the right accepts either bag holder. Completing it costs two daylight units.
-- Enter the hut and wait for the companion. The arrival panel shows the route, remaining daylight, and whether he needs a rest from carrying the bag.
-- Press **R** to restart with three daylight units and the bag back in the widow’s hands. **Esc** releases the pointer. **Cmd+Q** closes the game.
+- Enter the hut and wait for the companion. The arrival panel shows the route, bag holder, remaining daylight and fuel, and whether the companion needs a rest.
+- Press **R** to restore the cord to the shelf, reset the shutter, and start with two fuel, three daylight units, and the bag in the widow’s hands. **Esc** releases the pointer. **Cmd+Q** closes the game.
 
 The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. Companion route waypoints and route checkpoints live in `src/trail_layout.h`.
 
 ## Verification
 
-`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the Milestone 1 trail tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests check heightmap dimensions, landing and walking on the imported slope, all 240 perimeter vertices, render-only surroundings, crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting.
+`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the trail and shutter tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests check heightmap dimensions, landing and walking on the imported slope, all 240 perimeter vertices, render-only surroundings, crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting. They also cover cord use, view movement while bracing, stepping clear, the gust timeout, and a single fuel charge across repeated interactions and arrival.
 
-In the native macOS Metal playtest, the short route finished with two daylight units and the companion needing a rest. The long route with the widow carrying the bag finished with one daylight unit and the companion ready to help. The game showed the free-hand prompt when attempting the short ledge with the bag. Restart restored the refuge, bag holder and daylight.
+In the native macOS Metal game launched by Editor Run, both players reached the hut in all four cases.
+
+| Shutter outcome | Short route fuel | Long route fuel |
+| --- | --- | --- |
+| Repaired | 2 | 2 |
+| Skipped | 1 | 1 |
+
+The short route used the companion bag handoff and finished with two daylight units. The long route kept the bag with the widow and finished with one daylight unit. Restart restored the cord, shutter and fuel between runs. The shutter test exercised look deltas while bracing. The editor’s Qt accessibility crash required invoking the same Build and Run action from an isolated editor harness.
 
 ## Pinned SDK integration
 

@@ -357,6 +357,20 @@ int Run(Level level, bool shouldTrace) noexcept
         }
         std::fflush(stdout);
     }
+    NSSound* gustSoundOrNull = nil;
+    if (isTrail == true)
+    {
+        NSURL* gustUrlOrNull = [NSBundle.mainBundle URLForResource:@"shutter-gust" withExtension:@"wav"];
+        if (gustUrlOrNull != nil)
+        {
+            gustSoundOrNull = [[NSSound alloc] initWithContentsOfURL:gustUrlOrNull byReference:NO];
+        }
+        if (gustSoundOrNull == nil)
+        {
+            std::fprintf(stderr, "The shutter gust audio is unavailable. Rebuild the game bundle to restore it.\n");
+        }
+    }
+    ShutterPhase previousShutter = ShutterPhase::Idle;
     uint64 previous = time::NowTicks();
     uint64 step = 0;
     float64 accumulator = 0;
@@ -387,23 +401,37 @@ int Run(Level level, bool shouldTrace) noexcept
                                  static_cast<unsigned long long>(step));
                     return 1;
                 }
+                const TrailState& state = trail.GetState();
+                const bool hasShutterChanged = state.Shutter != previousShutter;
+                if (hasShutterChanged == true && state.Shutter == ShutterPhase::Gust)
+                {
+                    [gustSoundOrNull play];
+                }
+                else if (controls.shouldReset == true)
+                {
+                    [gustSoundOrNull stop];
+                }
+                previousShutter = state.Shutter;
                 if (shouldTrace == true)
                 {
                     TraceStep(step, controls, player);
                     if (isTrail == true && (controls.shouldInteract == true || controls.shouldReset == true ||
-                                            controls.shouldToggleCrouch == true || step % TRACE_STEP_INTERVAL == 0))
+                                            controls.shouldToggleCrouch == true || hasShutterChanged == true ||
+                                            step % TRACE_STEP_INTERVAL == 0))
                     {
-                        const TrailState& state = trail.GetState();
-                        std::printf(
-                            "trail tick=%llu route=%u holder=%u daylight=%u hint=%u crouched=%d together=%d rest=%d\n",
-                            static_cast<unsigned long long>(step),
-                            static_cast<unsigned>(state.SelectedRoute),
-                            static_cast<unsigned>(state.Holder),
-                            state.Daylight,
-                            static_cast<unsigned>(state.Hint),
-                            player.isCrouched,
-                            state.hasArrivedTogether,
-                            state.DoesCompanionNeedRest());
+                        std::printf("trail tick=%llu route=%u holder=%u daylight=%u fuel=%u shutter=%u cord=%u hint=%u "
+                                    "crouched=%d together=%d rest=%d\n",
+                                    static_cast<unsigned long long>(step),
+                                    static_cast<unsigned>(state.SelectedRoute),
+                                    static_cast<unsigned>(state.Holder),
+                                    state.Daylight,
+                                    state.Fuel,
+                                    static_cast<unsigned>(state.Shutter),
+                                    static_cast<unsigned>(state.Cord),
+                                    static_cast<unsigned>(state.Hint),
+                                    player.isCrouched,
+                                    state.hasArrivedTogether,
+                                    state.DoesCompanionNeedRest());
                         std::fflush(stdout);
                     }
                 }

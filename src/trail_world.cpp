@@ -491,6 +491,8 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     std::string_view bagId;
     std::string_view surroundingsId;
     std::string_view detailsId;
+    std::string_view shutterId;
+    std::string_view repairCordId;
     const JsonValue companionParts = bindings.Root().Get("companion_parts");
     const JsonValue bagParts = bindings.Root().Get("bag_parts");
     if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
@@ -499,7 +501,9 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         bindings.Root().Get("player_start").String(playerId) == false ||
         bindings.Root().Get("companion_start").String(companionId) == false ||
         bindings.Root().Get("bag_start").String(bagId) == false || companionParts.Array() == false ||
-        bagParts.Array() == false || ReadOptionalBinding(bindings.Root(), "surroundings", surroundingsId) == false ||
+        bagParts.Array() == false || bindings.Root().Get("shutter").String(shutterId) == false ||
+        bindings.Root().Get("repair_cord").String(repairCordId) == false || shutterId.empty() == true ||
+        repairCordId.empty() == true || ReadOptionalBinding(bindings.Root(), "surroundings", surroundingsId) == false ||
         ReadOptionalBinding(bindings.Root(), "landscape_details", detailsId) == false)
     {
         std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
@@ -540,6 +544,8 @@ bool Room::loadTrail(const char* assetRoot) noexcept
 
     usize objectIndex = 0;
     bool hasLedge = false;
+    bool hasShutter = false;
+    bool hasRepairCord = false;
     math::Affine3 sceneryToWorld;
     uint32 albedoIndex = ~uint32{0};
     uint32 detailAlbedoIndex = ~uint32{0};
@@ -613,6 +619,21 @@ bool Room::loadTrail(const char* assetRoot) noexcept
             role = SurfaceRole::Bag;
             meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mBagStartWorld);
         }
+        else if (id == shutterId)
+        {
+            role = SurfaceRole::Shutter;
+            hasShutter = true;
+            // The shutter is a centered box. Rotate its render mesh about the left edge.
+            mShutterHingeWorld = math::TransformPoint(meshToWorld, {-0.5F, 0, 0});
+            mShutterCenterWorld = {meshToWorld.Translation.X, meshToWorld.Translation.Y, meshToWorld.Translation.Z};
+            meshToWorld.Translation = meshToWorld.Translation - mShutterHingeWorld;
+        }
+        else if (id == repairCordId)
+        {
+            role = SurfaceRole::RepairCord;
+            hasRepairCord = true;
+            mRepairCordWorld = {meshToWorld.Translation.X, meshToWorld.Translation.Y, meshToWorld.Translation.Z};
+        }
         else if (entity.Get("components").Get("staticCollider").Object() == true)
         {
             role = SurfaceRole::Blocker;
@@ -654,7 +675,31 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     {
         return false;
     }
+    if (hasShutter == false || hasRepairCord == false)
+    {
+        std::fprintf(stderr,
+                     "Restore the storm shutter and the repair cord referenced by authoring/trail.runtime.json.\n");
+        return false;
+    }
+    addShutterDraft();
     return hasLedge == true && objectIndex == definition.Objects.GetSize();
+}
+
+void Room::addShutterDraft() noexcept
+{
+    constexpr math::Vector4 DRAFT_COLOR{0.67F, 0.80F, 0.88F, 1};
+    constexpr math::Vector3 DRAFT_STARTS[]{{0.30F, -0.30F, 0.50F}, {0.45F, 0, 0.61F}, {0.37F, 0.23F, 0.46F}};
+    constexpr math::Vector3 DRAFT_LENGTH{0.55F, 0.05F, 0.48F};
+    constexpr math::Vector3 DRAFT_THICKNESS{0, 0.023F, 0};
+    for (math::Vector3 startLocal : DRAFT_STARTS)
+    {
+        const math::Vector3 startWorld = mShutterHingeWorld + startLocal;
+        const math::Vector3 endWorld = startWorld + DRAFT_LENGTH;
+        addSurface({.CornersWorld = {startWorld, endWorld, endWorld + DRAFT_THICKNESS, startWorld + DRAFT_THICKNESS},
+                    .CornerCount = CORNERS_PER_QUAD,
+                    .Color = DRAFT_COLOR,
+                    .Role = SurfaceRole::Draft});
+    }
 }
 
 bool Room::addTrailMesh(const resources::SceneMesh& mesh,

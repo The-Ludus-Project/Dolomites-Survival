@@ -3,6 +3,7 @@
 
 #include <ludus/foundation/math/scalar.hpp>
 
+#include <cmath>
 #include <cstdio>
 
 namespace
@@ -33,6 +34,19 @@ struct Playtest final
         return true;
     }
 
+    bool AimAt(math::Vector3d targetWorld) noexcept
+    {
+        constexpr float64 POINTER_RADIANS_PER_UNIT = 0.0035;
+        const math::Vector3 eyeWorld = View.GetEyeWorld();
+        const float64 x = targetWorld.X - eyeWorld.X;
+        const float64 y = targetWorld.Y - eyeWorld.Y;
+        const float64 z = targetWorld.Z - eyeWorld.Z;
+        const float64 yaw = std::atan2(-x, -z);
+        const float64 pitch = std::atan2(y, std::hypot(x, z));
+        return Tick({.LookDelta = {static_cast<float32>((View.Look.Yaw - yaw) / POINTER_RADIANS_PER_UNIT),
+                                   static_cast<float32>((View.Look.Pitch - pitch) / POINTER_RADIANS_PER_UNIT)}});
+    }
+
     bool WalkTo(float64 targetX, float64 targetZ) noexcept
     {
         constexpr int MAX_TICKS = 600;
@@ -46,8 +60,10 @@ struct Playtest final
             {
                 return true;
             }
-            if (Tick({.Forward = static_cast<float32>(-z / distance), .Right = static_cast<float32>(x / distance)}) ==
-                false)
+            math::Vector3 forwardWorld;
+            if (camera::TryComputeMovementForward(View.Look, forwardWorld) != camera::CameraStatus::Success ||
+                Tick({.Forward = static_cast<float32>((forwardWorld.X * x + forwardWorld.Z * z) / distance),
+                      .Right = static_cast<float32>((-forwardWorld.Z * x + forwardWorld.X * z) / distance)}) == false)
             {
                 break;
             }
@@ -78,7 +94,8 @@ bool IsReset(const Playtest& test) noexcept
     return test.View.FeetWorld == test.Level.GetPlayerStartWorld() && test.View.Look.Yaw == 0 &&
            test.View.isCrouched == false && state.CompanionFeetWorld == test.Level.GetCompanionStartWorld() &&
            state.Holder == BagHolder::Widow && state.SelectedRoute == Route::Undecided &&
-           state.Daylight == DAYLIGHT_RULES.Initial && state.Hint == TrailHint::Refuge &&
+           state.Daylight == DAYLIGHT_RULES.Initial && state.Hint == TrailHint::Refuge && state.Fuel == INITIAL_FUEL &&
+           state.Shutter == ShutterPhase::Idle && state.Cord == RepairCord::OnShelf && state.HasDraft() == false &&
            state.hasCompletedLeg == false && state.hasCompanionArrived == false && state.hasArrivedTogether == false &&
            state.DoesCompanionNeedRest() == false;
 }
@@ -239,6 +256,82 @@ bool TestCrouch(Playtest& inoutTest) noexcept
                    "stand again outside the shelf") &&
            Require(test.Tick({.LookDelta = {80, -20}}) && test.View.Look.Yaw < 0 && test.View.Look.Pitch > 0,
                    "mouse-look uses the traversal controller");
+}
+
+bool TestShutterRepair(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    const math::Vector3d cordWorld = test.Level.GetRepairCordWorld();
+    const math::Vector3d shutterWorld = test.Level.GetShutterCenterWorld();
+    constexpr float64 SHELF_APPROACH_Z = 7.3;
+    constexpr float64 SHUTTER_APPROACH_X = 1.55;
+    constexpr float64 SHUTTER_APPROACH_Z = 4.9;
+    constexpr int COMPANION_BRACE_TICKS = 100;
+    constexpr math::Vector2 BRACED_LOOK_DELTA{40, 12};
+    return Require(test.WalkTo(cordWorld.X, SHELF_APPROACH_Z) && test.AimAt(cordWorld) &&
+                       state.Hint == TrailHint::CollectCord && test.Tick({.shouldInteract = true}) &&
+                       state.Cord == RepairCord::Carried && state.Fuel == INITIAL_FUEL,
+                   "take one cord off the shelf") &&
+           Require(test.WalkTo(SHUTTER_APPROACH_X, SHELF_APPROACH_Z) &&
+                       test.WalkTo(SHUTTER_APPROACH_X, SHUTTER_APPROACH_Z) && test.AimAt(shutterWorld) &&
+                       state.Shutter == ShutterPhase::Gust && state.Hint == TrailHint::BraceShutter && state.HasDraft(),
+                   "approach and aim at the shutter during the gust") &&
+           Require(test.Tick({.shouldInteract = true}) && state.Shutter == ShutterPhase::PlayerBracing,
+                   "brace the shutter") &&
+           Require(test.Tick({.LookDelta = BRACED_LOOK_DELTA}) && test.View.Look.Pitch < 0 &&
+                       state.Shutter == ShutterPhase::PlayerBracing,
+                   "turn the view while bracing") &&
+           Require(test.Tick({.shouldInteract = true}) && state.Shutter == ShutterPhase::CompanionApproaching &&
+                       test.Wait(COMPANION_BRACE_TICKS) && state.Shutter == ShutterPhase::CompanionBracing,
+                   "the companion moves in and takes over") &&
+           Require(test.AimAt(shutterWorld) && test.Tick({.shouldInteract = true}) &&
+                       state.Shutter == ShutterPhase::Repaired && state.Cord == RepairCord::Used &&
+                       state.Fuel == INITIAL_FUEL && state.HasDraft() == false,
+                   "tie the shutter, use one cord, and stop the draft without spending fuel") &&
+           Require(test.Tick({.shouldInteract = true}) && test.Wait(COMPANION_ARRIVAL_TICKS) &&
+                       state.Fuel == INITIAL_FUEL && state.Shutter == ShutterPhase::Repaired,
+                   "repair resolves once") &&
+           Require(test.WalkTo(0, SHUTTER_APPROACH_Z) && test.AimAt({0, EYE_HEIGHT_METRES, 0}), "face the trail again");
+}
+
+bool TestMissedShutter(Playtest& inoutTest, bool shouldStepClear) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    const math::Vector3d shutterWorld = test.Level.GetShutterCenterWorld();
+    constexpr float64 SHUTTER_APPROACH_X = 1.55;
+    constexpr float64 SHUTTER_APPROACH_Z = 4.9;
+    constexpr float64 STEP_CLEAR_Z = 5.8;
+    if (Require(test.WalkTo(SHUTTER_APPROACH_X, SHUTTER_APPROACH_Z) && test.AimAt(shutterWorld) &&
+                    state.Shutter == ShutterPhase::Gust && state.Fuel == INITIAL_FUEL,
+                "begin the gust with full fuel") == false)
+    {
+        return false;
+    }
+    if (shouldStepClear == true)
+    {
+        if (Require(test.Tick({.shouldInteract = true}) && state.Shutter == ShutterPhase::PlayerBracing &&
+                        test.WalkTo(SHUTTER_APPROACH_X, STEP_CLEAR_Z),
+                    "step clear while bracing") == false)
+        {
+            return false;
+        }
+    }
+    else if (Require(test.Wait(COMPANION_ARRIVAL_TICKS), "let the gust window expire") == false)
+    {
+        return false;
+    }
+
+    return Require(state.Shutter == ShutterPhase::FuelSpent && state.Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST &&
+                       state.Cord == RepairCord::OnShelf && state.HasDraft(),
+                   "the missed gust leaves a draft and charges one fuel") &&
+           Require(test.Tick({.shouldInteract = true}) && test.Wait(COMPANION_ARRIVAL_TICKS) &&
+                       state.Shutter == ShutterPhase::FuelSpent &&
+                       state.Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
+                   "the missed gust resolves once") &&
+           Require(test.WalkTo(0, SHUTTER_APPROACH_Z) && test.AimAt({0, EYE_HEIGHT_METRES, 0}),
+                   "face the trail from the refuge doorway");
 }
 
 bool TestLong(Playtest& inoutTest, bool shouldGiveBag) noexcept
@@ -408,15 +501,23 @@ int main(int argumentCount, const char* arguments[])
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "start at the refuge") == false ||
         TestCrouch(test) == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after crouching and looking") == false ||
-        TestShort(test) == false ||
+        TestShutterRepair(test) == false || TestShort(test) == false ||
+        Require(test.Game.GetState().Fuel == INITIAL_FUEL, "short route preserves two fuel after repair") == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after short-route arrival") == false ||
-        TestLong(test, false) == false ||
+        TestShutterRepair(test) == false || TestLong(test, false) == false ||
+        Require(test.Game.GetState().Fuel == INITIAL_FUEL, "long route preserves two fuel after repair") == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after long-route arrival") == false ||
-        TestLong(test, true) == false)
+        TestMissedShutter(test, true) == false || TestShort(test) == false ||
+        Require(test.Game.GetState().Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
+                "short route carries one fuel after stepping clear") == false ||
+        Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after spending fuel") == false ||
+        TestMissedShutter(test, false) == false || TestLong(test, true) == false ||
+        Require(test.Game.GetState().Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
+                "long route carries one fuel after timing out") == false)
     {
         return 1;
     }
     std::puts("Passed terrain collision, crouch clearance, bag handoff, both routes, daylight, arrival, companion "
-              "rest, and restart.");
+              "rest, shutter outcomes, fuel on both routes, and restart.");
     return 0;
 }

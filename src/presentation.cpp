@@ -39,6 +39,37 @@ constexpr uint32 TRIANGLE_INDEX_COUNT = 3;
 constexpr uint32 QUAD_INDEX_COUNT = 6;
 constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
 
+[[nodiscard]] math::Affine3 GetShutterTransform(ShutterPhase phase, math::Vector3 hingeWorld) noexcept
+{
+    constexpr float32 IDLE_RADIANS = 0.11F;
+    constexpr float32 GUST_RADIANS = 0.97F;
+    constexpr float32 BRACED_RADIANS = 0.21F;
+    constexpr float32 MISSED_RADIANS = 1.32F;
+    float32 angle = 0;
+    switch (phase)
+    {
+        case ShutterPhase::Idle:
+            angle = IDLE_RADIANS;
+            break;
+        case ShutterPhase::Gust:
+            angle = GUST_RADIANS;
+            break;
+        case ShutterPhase::PlayerBracing:
+        case ShutterPhase::CompanionApproaching:
+        case ShutterPhase::CompanionBracing:
+            angle = BRACED_RADIANS;
+            break;
+        case ShutterPhase::FuelSpent:
+            angle = MISSED_RADIANS;
+            break;
+        case ShutterPhase::Repaired:
+            break;
+    }
+    const float32 cosine = math::Cos(angle);
+    const float32 sine = math::Sin(angle);
+    return {.Columns = {{cosine, 0, sine}, {0, 1, 0}, {-sine, 0, cosine}}, .Translation = hingeWorld};
+}
+
 [[nodiscard]] bool IsAccepted(rhi::RasterStatus status) noexcept
 {
     return status == rhi::RasterStatus::Ready || status == rhi::RasterStatus::Pending;
@@ -155,6 +186,7 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
 
 bool Presentation::initializeRoom(const Room& room) noexcept
 {
+    mShutterHingeWorld = room.GetShutterHingeWorld();
     const ludus::foundation::BorrowedView<const Surface> surfaces = room.GetSurfaces();
     for (const Surface& surface : surfaces)
     {
@@ -174,17 +206,32 @@ bool Presentation::initializeRoom(const Room& room) noexcept
         item.SourceId = mItemCount + 1;
         item.Material.Color = surface.Color;
         mRoles[mItemCount] = surface.Role;
+        if (surface.Role == SurfaceRole::Shutter)
+        {
+            item.Transform = GetShutterTransform(ShutterPhase::Idle, mShutterHingeWorld);
+        }
         if (surface.Role == SurfaceRole::Switch)
         {
             mSwitchItemIndex = mItemCount;
         }
         ++mItemCount;
     }
-    return initializeLandscape(room.GetTerrain(), mLandscapeMaterial, "Heightmap terrain") == true &&
-           initializeLandscape(room.GetSurroundings(), mLandscapeMaterial, "Lagazuoi surroundings") == true &&
-           initializeLandscape(room.GetLandscapeDetails(), mLandscapeDetailMaterial, "Lagazuoi trail-side details") ==
-               true &&
-           mRenderer.CreateSnapshot(mItems, mItemCount, mRoom) == rhi::RasterStatus::Ready;
+    if (initializeLandscape(room.GetTerrain(), mLandscapeMaterial, "Heightmap terrain") == true &&
+        initializeLandscape(room.GetSurroundings(), mLandscapeMaterial, "Lagazuoi surroundings") == true &&
+        initializeLandscape(room.GetLandscapeDetails(), mLandscapeDetailMaterial, "Lagazuoi trail-side details") ==
+            true)
+    {
+        usize visibleCount = 0;
+        for (usize index = 0; index < mItemCount; ++index)
+        {
+            if (mRoles[index] != SurfaceRole::Draft)
+            {
+                mVisibleItems[visibleCount++] = mItems[index];
+            }
+        }
+        return mRenderer.CreateSnapshot(mVisibleItems, visibleCount, mRoom) == rhi::RasterStatus::Ready;
+    }
+    return false;
 }
 
 bool Presentation::initializeLandscapeMaterials(const Room& room) noexcept
@@ -276,13 +323,17 @@ bool Presentation::initializeLandscape(const IndexedLandscape& landscape,
 
 bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
 {
-    constexpr usize DAYLIGHT_TEXT_BYTES = 32;
-    char initial[DAYLIGHT_TEXT_BYTES]{};
-    char shortRoute[DAYLIGHT_TEXT_BYTES]{};
-    char longRoute[DAYLIGHT_TEXT_BYTES]{};
+    constexpr usize STATUS_TEXT_BYTES = 32;
+    char initial[STATUS_TEXT_BYTES]{};
+    char shortRoute[STATUS_TEXT_BYTES]{};
+    char longRoute[STATUS_TEXT_BYTES]{};
+    char fullFuel[STATUS_TEXT_BYTES]{};
+    char spentFuel[STATUS_TEXT_BYTES]{};
     std::snprintf(initial, sizeof(initial), "Daylight: %u", DAYLIGHT_RULES.Initial);
     std::snprintf(shortRoute, sizeof(shortRoute), "Daylight: %u", DAYLIGHT_RULES.Initial - DAYLIGHT_RULES.ShortCost);
     std::snprintf(longRoute, sizeof(longRoute), "Daylight: %u", DAYLIGHT_RULES.Initial - DAYLIGHT_RULES.LongCost);
+    std::snprintf(fullFuel, sizeof(fullFuel), "Fuel: %u", INITIAL_FUEL);
+    std::snprintf(spentFuel, sizeof(spentFuel), "Fuel: %u", INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST);
     const std::string_view labels[]{
         "Click the room to capture the mouse",
         "Mouse capture failed. Click the room to retry.",
@@ -297,6 +348,8 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         initial,
         shortRoute,
         longRoute,
+        fullFuel,
+        spentFuel,
         "Route: Short",
         "Route: Long",
         "Companion needs a rest",
@@ -316,10 +369,21 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Your route is set. Return to your chosen trail.",
         "Wait inside for your companion.",
         "R  Start again",
+        "Look on the left shelf for the spare cord.",
+        "E  Take the spare repair cord",
+        "Cord packed. Check the shutter beside the door.",
+        "Wind gust! Aim at the shutter, or step outside.",
+        "Wind gust! E  Brace the shutter",
+        "Bracing. E  Ask your companion to take over",
+        "Your companion is moving to the shutter.",
+        "Companion holding. Aim at the shutter and press E to tie.",
+        "The shutter needs the spare cord from the shelf.",
+        "Shutter tied shut. The draft stopped.",
+        "Shutter left open. Spent one fuel to warm up.",
     };
     static_assert(sizeof(labels) / sizeof(labels[0]) == LABEL_COUNT);
-    static_assert(static_cast<usize>(Label::TrailArrived) - static_cast<usize>(Label::TrailRefuge) ==
-                  static_cast<usize>(TrailHint::Arrived));
+    static_assert(static_cast<usize>(Label::TrailShutterMissed) - static_cast<usize>(Label::TrailRefuge) ==
+                  static_cast<usize>(TrailHint::ShutterMissed));
     graphics_text::CoverageAtlas atlas;
     text::FontSystem* fontSystemOrNull = nullptr;
     if (atlas.Initialize() != rhi::RasterStatus::Ready ||
@@ -444,8 +508,15 @@ bool Presentation::updateHud(const HudState& hud) noexcept
             }
             top += BANNER_HEIGHT;
         }
-        const Label status[]{bag, daylight, route, rest};
-        const usize statusCount = hud.hasArrivedTogether == true ? 4 : (hud.SelectedRoute == Route::Undecided ? 2 : 3);
+        const Label fuel = hud.Fuel == INITIAL_FUEL ? Label::FuelFull : Label::FuelSpent;
+        const Label status[]{bag, daylight, fuel, route, rest};
+        constexpr usize REFUGE_STATUS_COUNT = 3;
+        constexpr usize ROUTE_STATUS_COUNT = 4;
+        constexpr usize ARRIVAL_STATUS_COUNT = sizeof(status) / sizeof(status[0]);
+        const usize statusCount =
+            hud.hasArrivedTogether == true
+                ? ARRIVAL_STATUS_COUNT
+                : (hud.SelectedRoute == Route::Undecided ? REFUGE_STATUS_COUNT : ROUTE_STATUS_COUNT);
         for (usize index = 0; index < statusCount; ++index)
         {
             if (addBanner(status[index], SCREEN_PADDING, top, TEXT) == false)
@@ -480,8 +551,9 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     }
     if (hud.Pointer == PointerState::Captured)
     {
-        const bool canInteract =
-            hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag || hud.Hint == TrailHint::StepUp;
+        const bool canInteract = hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag ||
+                                 hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::CollectCord ||
+                                 hud.Hint == TrailHint::BraceShutter || hud.Hint == TrailHint::AskCompanionToBrace;
         const math::Vector4 aim =
             canInteract == true ? SWITCH_ON_COLOR : (hud.isLookingAtSwitch == true ? switchColor : TEXT);
         if (addPanel({centerX - CROSSHAIR_RADIUS,
@@ -526,26 +598,42 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
 
     const math::Vector3d companionWorld = trailOrNull->CompanionFeetWorld;
     const math::Vector3d bagWorld = trailOrNull->GetBagPosition(player);
-    if (companionWorld == mCompanionWorld && bagWorld == mBagWorld)
+    if (companionWorld == mCompanionWorld && bagWorld == mBagWorld && trailOrNull->Shutter == mShutter &&
+        trailOrNull->Cord == mCord)
     {
         return rhi::RasterStatus::Ready;
     }
+    const math::Affine3 shutterToWorld = GetShutterTransform(trailOrNull->Shutter, mShutterHingeWorld);
+    usize visibleCount = 0;
     for (usize index = 0; index < mItemCount; ++index)
     {
         const SurfaceRole role = mRoles[index];
-        if (role == SurfaceRole::Companion || role == SurfaceRole::Bag)
+        if ((role == SurfaceRole::Draft && trailOrNull->HasDraft() == false) ||
+            (role == SurfaceRole::RepairCord && trailOrNull->Cord != RepairCord::OnShelf))
+        {
+            continue;
+        }
+        renderer::SceneItem& item = mVisibleItems[visibleCount++];
+        item = mItems[index];
+        if (role == SurfaceRole::Shutter)
+        {
+            item.Transform = shutterToWorld;
+        }
+        else if (role == SurfaceRole::Companion || role == SurfaceRole::Bag)
         {
             const math::Vector3d world = role == SurfaceRole::Companion ? companionWorld : bagWorld;
-            mItems[index].Transform.Translation = {static_cast<float32>(world.X),
-                                                   static_cast<float32>(world.Y),
-                                                   static_cast<float32>(world.Z)};
+            item.Transform.Translation = {static_cast<float32>(world.X),
+                                          static_cast<float32>(world.Y),
+                                          static_cast<float32>(world.Z)};
         }
     }
-    const rhi::RasterStatus status = mRenderer.ReplaceSnapshot(mItems, mItemCount, mRoom);
+    const rhi::RasterStatus status = mRenderer.ReplaceSnapshot(mVisibleItems, visibleCount, mRoom);
     if (status == rhi::RasterStatus::Ready)
     {
         mCompanionWorld = companionWorld;
         mBagWorld = bagWorld;
+        mShutter = trailOrNull->Shutter;
+        mCord = trailOrNull->Cord;
     }
     return status;
 }
@@ -582,6 +670,7 @@ FrameResult Presentation::Draw(const Player& player,
         hud.doesCompanionNeedRest = trailOrNull->DoesCompanionNeedRest();
         hud.SelectedRoute = trailOrNull->SelectedRoute;
         hud.Holder = trailOrNull->Holder;
+        hud.Fuel = trailOrNull->Fuel;
         hud.Hint = trailOrNull->Hint;
     }
     renderer::ViewDescription viewDescription;
