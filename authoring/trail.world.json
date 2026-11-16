@@ -22,7 +22,8 @@
     },
     "id": "0af8f783-3bec-4ffb-bbb9-874074a0c89d",
     "imports": [
-      "scene/3a5eb866-3514-45f2-9fd6-411a48d3ba06"
+      "scene/3a5eb866-3514-45f2-9fd6-411a48d3ba06",
+      "scene/857e4b27-232d-4948-8144-4d28bb8b8152"
     ],
     "name": "Lagazuoi Trail",
     "profile": "resident-reference-v1",
@@ -2944,6 +2945,42 @@
       },
       "id": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
       "name": "Lagazuoi terrain"
+    },
+    {
+      "id": "0d13d1e3-04e7-4850-80a5-da8542c55463",
+      "name": "Lagazuoi surroundings",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/cfc0bda1-ef76-5997-a697-52217812dc9b",
+        "material": "material/0fdaffc3-d463-5bb1-8865-3234acee9a1d",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          28,
+          -464.8,
+          2.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
     }
   ]
 }

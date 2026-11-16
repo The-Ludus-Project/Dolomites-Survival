@@ -85,14 +85,15 @@ bool IsReset(const Playtest& test) noexcept
 
 constexpr float64 FORK_TEST_Z = 1.70;
 constexpr int COMPANION_ARRIVAL_TICKS = 1800;
+constexpr usize TERRAIN_GRID_EDGE = 61;
+constexpr usize TERRAIN_GRID_SAMPLES = TERRAIN_GRID_EDGE * TERRAIN_GRID_EDGE;
+constexpr float64 TERRAIN_SAMPLE_SPACING_METRES = 10;
 
 bool TestTerrain(Playtest& inoutTest) noexcept
 {
-    const TerrainGeometry& terrain = inoutTest.Level.GetTerrain();
-    constexpr usize GRID_EDGE = 61;
-    constexpr usize INDEX_COUNT = (GRID_EDGE - 1) * (GRID_EDGE - 1) * 6;
+    const IndexedLandscape& terrain = inoutTest.Level.GetTerrain();
+    constexpr usize INDEX_COUNT = (TERRAIN_GRID_EDGE - 1) * (TERRAIN_GRID_EDGE - 1) * 6;
     constexpr float64 FOOTPRINT_METRES = 600;
-    constexpr float64 SAMPLE_SPACING_METRES = 10;
     constexpr float64 START_X = 18;
     constexpr float64 START_Z = 2.6;
     constexpr float64 START_ELEVATION = -4.007446;
@@ -101,13 +102,14 @@ bool TestTerrain(Playtest& inoutTest) noexcept
     constexpr float64 WALK_DISTANCE = 5;
     constexpr float64 DROP_DISTANCE = 0.25;
     constexpr int SETTLE_TICKS = 120;
-    if (Require(terrain.hasCollider && terrain.PositionsWorld.GetSize() == GRID_EDGE * GRID_EDGE &&
+    if (Require(inoutTest.Level.HasTerrainCollider() == true &&
+                    terrain.PositionsWorld.GetSize() == TERRAIN_GRID_SAMPLES &&
                     terrain.Indices.GetSize() == INDEX_COUNT,
                 "load the complete authored terrain with a collider") == false)
     {
         return false;
     }
-    const math::Vector3 footprint = terrain.PositionsWorld[GRID_EDGE * GRID_EDGE - 1] - terrain.PositionsWorld[0];
+    const math::Vector3 footprint = terrain.PositionsWorld[TERRAIN_GRID_SAMPLES - 1] - terrain.PositionsWorld[0];
     if (Require(footprint.X == FOOTPRINT_METRES && footprint.Z == FOOTPRINT_METRES,
                 "apply the World scale to the terrain mesh") == false)
     {
@@ -123,10 +125,87 @@ bool TestTerrain(Playtest& inoutTest) noexcept
     {
         return false;
     }
-    const float64 progress = (inoutTest.View.FeetWorld.X - START_X) / SAMPLE_SPACING_METRES;
+    const float64 progress = (inoutTest.View.FeetWorld.X - START_X) / TERRAIN_SAMPLE_SPACING_METRES;
     const float64 expectedElevation = START_ELEVATION + progress * (EAST_ELEVATION - START_ELEVATION);
     return Require(math::Abs(inoutTest.View.FeetWorld.Y - expectedElevation) < HEIGHT_TOLERANCE,
                    "walking height follows the interpolated heightmap triangle");
+}
+
+bool TestSurroundings(const Room& level) noexcept
+{
+    const IndexedLandscape& surroundings = level.GetSurroundings();
+    constexpr usize SOURCE_VERTEX_COUNT = 96440;
+    constexpr usize SOURCE_INDEX_COUNT = 566880;
+    if (Require(surroundings.PositionsWorld.GetSize() == SOURCE_VERTEX_COUNT &&
+                    surroundings.Indices.GetSize() == SOURCE_INDEX_COUNT,
+                "load the full 18 km indexed landscape within the trail budget") == false)
+    {
+        return false;
+    }
+
+    const IndexedLandscape& heightmap = level.GetTerrain();
+    const math::Vector3 northwestWorld = heightmap.PositionsWorld[0];
+    const math::Vector3 southeastWorld = heightmap.PositionsWorld[TERRAIN_GRID_SAMPLES - 1];
+    constexpr float32 SEAM_TOLERANCE_METRES = 0.001F;
+    constexpr usize PERIMETER_VERTICES = 4 * (TERRAIN_GRID_EDGE - 1);
+    bool hasMatch[TERRAIN_GRID_SAMPLES]{};
+    usize matchedVertices = 0;
+    math::Vector3 sceneryOnlyWorld{};
+    bool hasSceneryOnlyPoint = false;
+    for (const math::Vector3 positionWorld : surroundings.PositionsWorld)
+    {
+        if (positionWorld.X < northwestWorld.X || positionWorld.X > southeastWorld.X ||
+            positionWorld.Z < northwestWorld.Z || positionWorld.Z > southeastWorld.Z)
+        {
+            if (positionWorld.X > southeastWorld.X && positionWorld.Z > northwestWorld.Z &&
+                positionWorld.Z < southeastWorld.Z)
+            {
+                sceneryOnlyWorld = positionWorld;
+                hasSceneryOnlyPoint = true;
+            }
+            continue;
+        }
+        const usize x = static_cast<usize>((positionWorld.X - northwestWorld.X) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
+        const usize z = static_cast<usize>((positionWorld.Z - northwestWorld.Z) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
+        const usize vertex = z * TERRAIN_GRID_EDGE + x;
+        const math::Vector3 differenceWorld = positionWorld - heightmap.PositionsWorld[vertex];
+        if (Require(x == 0 || x == TERRAIN_GRID_EDGE - 1 || z == 0 || z == TERRAIN_GRID_EDGE - 1,
+                    "scenery leaves the playable heightmap interior open") == false ||
+            Require(math::Length(differenceWorld) < SEAM_TOLERANCE_METRES,
+                    "surroundings and heightmap meet at their perimeter vertices") == false)
+        {
+            return false;
+        }
+        if (hasMatch[vertex] == false)
+        {
+            hasMatch[vertex] = true;
+            ++matchedVertices;
+        }
+    }
+    constexpr float64 COLLISION_PROBE_START_METRES = 0.25;
+    Player probe{
+        .FeetWorld = {sceneryOnlyWorld.X, sceneryOnlyWorld.Y + COLLISION_PROBE_START_METRES, sceneryOnlyWorld.Z}};
+    if (Require(matchedVertices == PERIMETER_VERTICES, "match all 240 perimeter vertices") == false ||
+        Require(hasSceneryOnlyPoint == true && level.Step({}, probe) == false,
+                "surrounding scenery supplies no ground collision") == false)
+    {
+        return false;
+    }
+
+    constexpr usize APPROACH_COLUMN = 27;
+    const math::Vector3 approachWorld = heightmap.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
+    Player walker{.FeetWorld = {approachWorld.X, approachWorld.Y + COLLISION_PROBE_START_METRES, approachWorld.Z}};
+    constexpr int WALK_TICKS = 500;
+    for (int tick = 0; tick < WALK_TICKS; ++tick)
+    {
+        if (Require(level.Step({.Forward = 1}, walker), "stay in the simulation when reaching the scenery") == false)
+        {
+            return false;
+        }
+    }
+    constexpr float64 EDGE_TOLERANCE_METRES = 0.3;
+    return Require(math::Abs(walker.FeetWorld.Z - northwestWorld.Z) < EDGE_TOLERANCE_METRES,
+                   "walking stops at the playable edge");
 }
 
 bool TestCrouch(Playtest& inoutTest) noexcept
@@ -311,7 +390,7 @@ int main(int argumentCount, const char* arguments[])
     }
     Playtest test;
     if (Require(test.Level.Initialize(Level::Trail, arguments[1]), "cook the traversal scene") == false ||
-        TestTerrain(test) == false ||
+        TestTerrain(test) == false || TestSurroundings(test.Level) == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "start at the refuge") == false ||
         TestCrouch(test) == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after crouching and looking") == false ||

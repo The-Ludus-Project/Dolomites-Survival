@@ -10,16 +10,14 @@ struct JsonValue;
 
 namespace dolomites
 {
-/// One saved heightmap's world-space triangles, shared by presentation and ground collision.
-struct TerrainGeometry final
+/// Indexed world-space triangles for the playable heightmap or surrounding landscape.
+struct IndexedLandscape final
 {
     ludus::foundation::Array<ludus::foundation::math::Vector3> PositionsWorld;
     ludus::foundation::Array<ludus::foundation::uint32> Indices;
-    bool hasCollider = false;
 };
 
 [[nodiscard]] bool BuildTerrainHeightmap(ludus::foundation::parsing::JsonValue recipe,
                                          const ludus::foundation::math::Affine3& terrainToWorld,
-                                         bool hasCollider,
-                                         TerrainGeometry& outGeometry) noexcept;
+                                         IndexedLandscape& outGeometry) noexcept;
 } // namespace dolomites

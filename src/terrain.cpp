@@ -39,8 +39,7 @@ constexpr float64 MAX_ELEVATION_METRES = 128;
 
 bool BuildTerrainHeightmap(JsonValue recipe,
                            const math::Affine3& terrainToWorld,
-                           bool hasCollider,
-                           TerrainGeometry& outGeometry) noexcept
+                           IndexedLandscape& outGeometry) noexcept
 {
     uint64 version = 0;
     std::string_view shape;
@@ -78,7 +77,7 @@ bool BuildTerrainHeightmap(JsonValue recipe,
         return false;
     }
 
-    TerrainGeometry geometry;
+    IndexedLandscape geometry;
     const usize cellsX = columnCount - 1;
     const usize cellsZ = rowCount - 1;
     if (geometry.PositionsWorld.TryResize(rowCount * columnCount) == false ||
@@ -86,7 +85,6 @@ bool BuildTerrainHeightmap(JsonValue recipe,
     {
         return false;
     }
-    geometry.hasCollider = hasCollider;
     usize nextIndex = 0;
     for (usize z = 0; z < rowCount; ++z)
     {

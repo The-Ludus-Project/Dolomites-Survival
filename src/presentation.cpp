@@ -31,6 +31,7 @@ constexpr float32 FIELD_OF_VIEW = 1.13F;
 constexpr float32 NEAR_METRES = 0.06F;
 constexpr float32 FAR_METRES = 40.0F;
 constexpr float32 TERRAIN_FAR_METRES = 900.0F;
+constexpr float32 LANDSCAPE_FAR_METRES = 14000.0F;
 constexpr uint32 FONT_PIXEL_HEIGHT = 26;
 constexpr uint64 FONT_VERSION = 1;
 constexpr uint32 TRIANGLE_INDEX_COUNT = 3;
@@ -124,9 +125,13 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         std::fprintf(stderr, "The room requires a native Metal device.\n");
         return false;
     }
-    mHasTerrain = room.GetTerrain().Indices.GetSize() != 0;
+    const bool hasTerrain = room.GetTerrain().Indices.IsEmpty() == false;
+    const bool hasSurroundings = room.GetSurroundings().Indices.IsEmpty() == false;
+    mFarMetres =
+        hasSurroundings == true ? LANDSCAPE_FAR_METRES : (hasTerrain == true ? TERRAIN_FAR_METRES : FAR_METRES);
     const uint32 drawCapacity =
-        static_cast<uint32>(room.GetSurfaces().GetSize() + (mHasTerrain == true ? TERRAIN_SHADE_COUNT : 0));
+        static_cast<uint32>(room.GetSurfaces().GetSize() + (hasTerrain == true ? TERRAIN_SHADE_COUNT : 0) +
+                            (hasSurroundings == true ? TERRAIN_SHADE_COUNT : 0));
     const renderer::Limits limits{.Meshes = drawCapacity, .Objects = drawCapacity};
     if (IsAccepted(mRenderer.Initialize(mDevice,
                                         shaders::renderer_flat::Vertex(),
@@ -151,11 +156,6 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
 bool Presentation::initializeRoom(const Room& room) noexcept
 {
     const ludus::foundation::BorrowedView<const Surface> surfaces = room.GetSurfaces();
-    if (surfaces.GetSize() > MAX_DRAW_ITEMS)
-    {
-        std::fprintf(stderr, "The room exceeds its draw item capacity.\n");
-        return false;
-    }
     for (const Surface& surface : surfaces)
     {
         renderer::SceneItem& item = mItems[mItemCount];
@@ -180,19 +180,20 @@ bool Presentation::initializeRoom(const Room& room) noexcept
         }
         ++mItemCount;
     }
-    return initializeTerrain(room.GetTerrain()) &&
+    return initializeLandscape(room.GetTerrain(), "Heightmap terrain") == true &&
+           initializeLandscape(room.GetSurroundings(), "Lagazuoi surroundings") == true &&
            mRenderer.CreateSnapshot(mItems, mItemCount, mRoom) == rhi::RasterStatus::Ready;
 }
 
-bool Presentation::initializeTerrain(const TerrainGeometry& terrain) noexcept
+bool Presentation::initializeLandscape(const IndexedLandscape& landscape, const char* label) noexcept
 {
-    if (mHasTerrain == false)
+    if (landscape.Indices.IsEmpty() == true)
     {
         return true;
     }
 
-    // The flat shader uses one tint per draw. Group faces by slope lighting while
-    // keeping every rendered triangle in the same geometry used for collision.
+    // Both landscapes share the slope palette so it stays consistent across the seam.
+    // The flat shader uses one tint per draw, so group faces into indexed draws by shade.
     constexpr math::Vector3 LIGHT_DIRECTION_WORLD{0.45F, 0.78F, 0.43F};
     constexpr math::Vector4 PALETTE[TERRAIN_SHADE_COUNT]{
         {0.19F, 0.23F, 0.26F, 1},
@@ -202,23 +203,23 @@ bool Presentation::initializeTerrain(const TerrainGeometry& terrain) noexcept
         {0.67F, 0.67F, 0.64F, 1},
     };
     ludus::foundation::Array<uint32> shadedIndices[TERRAIN_SHADE_COUNT];
-    for (usize offset = 0; offset < terrain.Indices.GetSize(); offset += TRIANGLE_INDEX_COUNT)
+    for (usize offset = 0; offset < landscape.Indices.GetSize(); offset += TRIANGLE_INDEX_COUNT)
     {
-        const uint32 first = terrain.Indices[offset];
-        const uint32 second = terrain.Indices[offset + 1];
-        const uint32 third = terrain.Indices[offset + 2];
-        const math::Vector3 originWorld = terrain.PositionsWorld[first];
+        const uint32 first = landscape.Indices[offset];
+        const uint32 second = landscape.Indices[offset + 1];
+        const uint32 third = landscape.Indices[offset + 2];
+        const math::Vector3 originWorld = landscape.PositionsWorld[first];
         math::Vector3 normalWorld;
-        if (math::TryNormalize(
-                math::Cross(terrain.PositionsWorld[second] - originWorld, terrain.PositionsWorld[third] - originWorld),
-                normalWorld) != math::MathStatus::Success)
+        if (math::TryNormalize(math::Cross(landscape.PositionsWorld[second] - originWorld,
+                                           landscape.PositionsWorld[third] - originWorld),
+                               normalWorld) != math::MathStatus::Success)
         {
             return false;
         }
         constexpr float32 LAST_SHADE = TERRAIN_SHADE_COUNT - 1;
         const float32 light = math::Clamp(math::Dot(normalWorld, LIGHT_DIRECTION_WORLD), 0.0F, 1.0F);
         const usize shade = static_cast<usize>(light * LAST_SHADE + 0.5F);
-        if (shadedIndices[shade].TryAddRange({terrain.Indices.GetData() + offset, TRIANGLE_INDEX_COUNT}) == false)
+        if (shadedIndices[shade].TryAddRange({landscape.Indices.GetData() + offset, TRIANGLE_INDEX_COUNT}) == false)
         {
             return false;
         }
@@ -231,12 +232,12 @@ bool Presentation::initializeTerrain(const TerrainGeometry& terrain) noexcept
             continue;
         }
         renderer::SceneItem& item = mItems[mItemCount];
-        const renderer::MeshDescription mesh{terrain.PositionsWorld.GetData(),
-                                             terrain.PositionsWorld.GetSize(),
+        const renderer::MeshDescription mesh{landscape.PositionsWorld.GetData(),
+                                             landscape.PositionsWorld.GetSize(),
                                              indices.GetData(),
                                              indices.GetSize()};
         if (IsAccepted(mRenderer.CreateMesh(mesh, item.Geometry)) == false ||
-            WaitForRaster("Heightmap terrain", [this, &item] { return mRenderer.GetStatus(item.Geometry); }) == false)
+            WaitForRaster(label, [this, &item] { return mRenderer.GetStatus(item.Geometry); }) == false)
         {
             return false;
         }
@@ -559,9 +560,7 @@ FrameResult Presentation::Draw(const Player& player,
         hud.Hint = trailOrNull->Hint;
     }
     renderer::ViewDescription viewDescription;
-    if (ComputeView(player, width, height, mHasTerrain == true ? TERRAIN_FAR_METRES : FAR_METRES, viewDescription) ==
-            false ||
-        updateHud(hud) == false)
+    if (ComputeView(player, width, height, mFarMetres, viewDescription) == false || updateHud(hud) == false)
     {
         return FrameResult::Failed;
     }

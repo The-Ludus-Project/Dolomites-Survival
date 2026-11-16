@@ -79,6 +79,8 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mHasSurfaceOverflow = false;
     mLevel = level;
     mTerrain = {};
+    mSurroundings = {};
+    mHasTerrainCollider = false;
     if (level == Level::Trail)
     {
         if (assetRootOrNull == nullptr || loadTrail(assetRootOrNull) == false)
@@ -90,7 +92,7 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     {
         buildTestRoom();
     }
-    if (mTerrain.hasCollider == true)
+    if (mHasTerrainCollider == true)
     {
         const collision::TriangleMeshSource source{
             {mTerrain.PositionsWorld.GetData(), mTerrain.PositionsWorld.GetSize()},
@@ -269,11 +271,6 @@ void Room::buildTestRoom() noexcept
             SurfaceRole::Switch);
 }
 
-const TerrainGeometry& Room::GetTerrain() const noexcept
-{
-    return mTerrain;
-}
-
 ludus::foundation::BorrowedView<const Surface> Room::GetSurfaces() const noexcept
 {
     return {mSurfaces, mSurfaceCount};
@@ -332,7 +329,7 @@ collision::Status Room::castGround(const collision::RaycastInput& query,
                                    collision::RaycastResult& outHit) const noexcept
 {
     const collision::Status support = mSupport.RaycastClosest(query, outHit);
-    if (support != collision::Status::Success || mTerrain.hasCollider == false)
+    if (support != collision::Status::Success || mHasTerrainCollider == false)
     {
         return support;
     }
@@ -346,12 +343,12 @@ collision::Status Room::castGround(const collision::RaycastInput& query,
     return terrain;
 }
 
-bool Room::findFloor(Player& inoutPlayer) const noexcept
+Room::GroundingResult Room::findFloor(Player& inoutPlayer) const noexcept
 {
     collision::RaycastResult hit;
     if (castGround(MakeSupportRay(inoutPlayer.FeetWorld), hit) != collision::Status::Success)
     {
-        return false;
+        return GroundingResult::QueryFailed;
     }
     if (mLevel == Level::Trail &&
         (hit.HasHit == false || inoutPlayer.FeetWorld.Y - hit.PositionMesh.Y > SUPPORT_PROBE_ABOVE_FEET_METRES))
@@ -366,7 +363,7 @@ bool Room::findFloor(Player& inoutPlayer) const noexcept
                 const math::Vector3d cornerWorld = inoutPlayer.FeetWorld + math::Vector3d{x, 0, z};
                 if (castGround(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
                 {
-                    return false;
+                    return GroundingResult::QueryFailed;
                 }
                 if (corner.HasHit == true &&
                     math::Abs(corner.PositionMesh.Y - inoutPlayer.FeetWorld.Y) < SUPPORT_PROBE_ABOVE_FEET_METRES &&
@@ -379,7 +376,7 @@ bool Room::findFloor(Player& inoutPlayer) const noexcept
     }
     if (hit.HasHit == false)
     {
-        return false;
+        return GroundingResult::Missing;
     }
     inoutPlayer.VerticalSpeed -= GRAVITY_METRES_PER_SECOND_SQUARED * TICK_SECONDS;
     inoutPlayer.FeetWorld.Y += inoutPlayer.VerticalSpeed * TICK_SECONDS;
@@ -388,7 +385,7 @@ bool Room::findFloor(Player& inoutPlayer) const noexcept
         inoutPlayer.FeetWorld.Y = hit.PositionMesh.Y;
         inoutPlayer.VerticalSpeed = 0;
     }
-    return true;
+    return GroundingResult::Supported;
 }
 
 bool Room::updateStance(bool shouldToggle, Player& inoutPlayer) const noexcept
@@ -538,8 +535,18 @@ bool Room::Step(const Controls& controls, Player& inoutPlayer) const noexcept
     const float64 speed = next.isCrouched == true ? CROUCHED_SPEED_METRES_PER_SECOND : WALK_SPEED_METRES_PER_SECOND;
     const float64 distance = TICK_SECONDS * speed / math::Max(1.0, length);
     if (moveAlong({directionWorld.X * distance, 0, 0}, next) == false ||
-        moveAlong({0, 0, directionWorld.Z * distance}, next) == false || findFloor(next) == false ||
-        (mLevel == Level::TestRoom && findSwitch(next) == false))
+        moveAlong({0, 0, directionWorld.Z * distance}, next) == false)
+    {
+        return false;
+    }
+    GroundingResult ground = findFloor(next);
+    if (ground == GroundingResult::Missing && mHasTerrainCollider == true && next.FeetWorld != inoutPlayer.FeetWorld)
+    {
+        // Stop at the playable edge when a move has no ground beyond it.
+        next.FeetWorld = inoutPlayer.FeetWorld;
+        ground = findFloor(next);
+    }
+    if (ground != GroundingResult::Supported || (mLevel == Level::TestRoom && findSwitch(next) == false))
     {
         return false;
     }
