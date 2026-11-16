@@ -20,7 +20,15 @@ out/build/macos-clang-development/Dolomites_Survival.app/Contents/MacOS/Dolomite
 out/build/macos-clang-development/Dolomites_Survival.app/Contents/MacOS/Dolomites_Survival --test-room
 ```
 
-In Ludus Editor, **Run** launches the configured macOS target. The World tab opens authored World documents. This prototype builds its render and collision geometry in C++ at startup. The editor-to-runtime World preparation and Play workflow are tracked in [Ludus #1602](https://github.com/The-Ludus-Project/Ludus/issues/1602) and [Ludus #1605](https://github.com/The-Ludus-Project/Ludus/issues/1605).
+## Edit the Lagazuoi trail
+
+1. Open the project in Ludus Editor, then double-click **Worlds → trail** in Project Explorer.
+2. Search for **Assisted ledge** and select it. In Properties, edit **Position Z** in the scene instance section. Try moving it from −6.1 m to −5.5 m.
+3. Apply the edit, save the World, and click **Run**. With the bag still in hand, walk into the timber riser on the orange trail. It should stop you 0.6 m earlier. Hand the bag to the companion to try the assisted step at the moved ledge.
+
+The viewport and game use the placements from [the saved World](authoring/trail.world.json) and the same cooked assets. The standalone app bundles a copy for launches outside the project. `trail.runtime.json` binds the special game roles to stable World entity IDs. The game owns route and companion logic, with the short route’s step and companion climb following the authored ledge.
+
+The World’s Earth Sun, Moon and Atmosphere use the Rifugio Lagazuoi terrace at 46.52775° N, 12.00897° E and 2,752 m. The starting instant is February 12, 2026 at 10:00 local time in Europe/Rome. The editor uses that physical lighting. The standalone renderer continues to use flat shading. [Lagazuoi terrace survey](https://www.visitdolomites.com/wp-content/uploads/2018/05/PPA_Monte_Lagazuoi_nuova_EN.pdf)
 
 ## Controls and walkthrough
 
@@ -31,11 +39,11 @@ In Ludus Editor, **Run** launches the configured macOS target. The World tab ope
 - Enter the hut and wait for the companion. The arrival panel shows the route, remaining daylight, and whether he needs a rest from carrying the bag.
 - Press **R** to restart with three daylight units and the bag back in the widow’s hands. **Esc** releases the pointer. **Cmd+Q** closes the game.
 
-The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. The trail geometry and companion waypoints live in `src/trail_map.cpp` and `src/trail_layout.h`.
+The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. Companion route waypoints and route checkpoints live in `src/trail_layout.h`.
 
 ## Verification
 
-`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests and the Milestone 1 trail tests. The trail tests cover crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting.
+`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the Milestone 1 trail tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests cover crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting.
 
 In the native macOS Metal playtest, the short route finished with two daylight units and the companion needing a rest. The long route with the widow carrying the bag finished with one daylight unit and the companion ready to help. The game showed the free-hand prompt when attempting the short ledge with the bag. Restart restored the refuge, bag holder and daylight.
 

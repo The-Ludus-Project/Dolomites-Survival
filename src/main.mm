@@ -1,5 +1,4 @@
 #include "presentation.h"
-#include "trail_layout.h"
 
 #include <ludus/foundation/math/scalar.hpp>
 #include <ludus/foundation/time/time.hpp>
@@ -277,7 +276,16 @@ void InstallQuitMenu(const platform::NativeWindowInfo& native) noexcept
 int Run(Level level, bool shouldTrace) noexcept
 {
     Room room;
-    if (room.Initialize(level) == false)
+    const bool isTrail = level == Level::Trail;
+    // Editor Run sets the project directory as the working directory. Finder launches the bundled copy.
+    NSString* assetRootOrNull = nil;
+    if (isTrail == true)
+    {
+        assetRootOrNull = [NSFileManager.defaultManager fileExistsAtPath:@"ludus.project.json"]
+                              ? NSFileManager.defaultManager.currentDirectoryPath
+                              : NSBundle.mainBundle.resourcePath;
+    }
+    if (room.Initialize(level, assetRootOrNull.fileSystemRepresentation) == false)
     {
         std::fprintf(stderr, "Could not cook the room collision geometry.\n");
         return 1;
@@ -322,10 +330,16 @@ int Run(Level level, bool shouldTrace) noexcept
 
     Player player;
     Trail trail;
-    const bool isTrail = level == Level::Trail;
     if (isTrail == true)
     {
-        player.FeetWorld = trail_layout::PLAYER_SPAWN_WORLD;
+        trail.Reset(room, player);
+        const math::Vector3d frontWorld = room.GetLedge().GetFrontWorld();
+        std::printf("Trail World %s/authoring/trail.world.json. Assisted ledge front at (%.3f, %.3f, %.3f).\n",
+                    assetRootOrNull.fileSystemRepresentation,
+                    frontWorld.X,
+                    frontWorld.Y,
+                    frontWorld.Z);
+        std::fflush(stdout);
     }
     uint64 previous = time::NowTicks();
     uint64 step = 0;

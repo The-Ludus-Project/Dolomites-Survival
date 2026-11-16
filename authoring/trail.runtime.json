@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "ledge": "3347b71b-ff11-493d-8f41-a515001c46fe",
+  "companion_parts": [
+    "f81dc332-3bfa-4930-b2b2-18e2c1a3023d",
+    "7b5090df-57c7-4005-be8c-6fe8654796a7",
+    "658fb8bd-5114-4c3b-80cc-aa932363fe15",
+    "b4d9cb56-b56e-41bb-ab98-643639fbfa41"
+  ],
+  "bag_parts": [
+    "61df01fa-fc40-416e-8420-4be732044075"
+  ],
+  "player_start": "238adfed-8e0f-5694-bc33-a001b77c0b7b",
+  "companion_start": "1f983c83-6754-5c72-a66b-6fb33395ea5c",
+  "bag_start": "f38f2c0c-242e-5b63-84f9-91192f5f9261"
+}

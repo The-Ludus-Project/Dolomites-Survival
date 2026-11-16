@@ -75,11 +75,12 @@ bool Require(bool isTrue, const char* scenario) noexcept
 bool IsReset(const Playtest& test) noexcept
 {
     const TrailState& state = test.Game.GetState();
-    return test.View.FeetWorld == PLAYER_SPAWN_WORLD && test.View.Look.Yaw == 0 && test.View.isCrouched == false &&
-           state.CompanionFeetWorld == COMPANION_SPAWN_WORLD && state.Holder == BagHolder::Widow &&
-           state.SelectedRoute == Route::Undecided && state.Daylight == DAYLIGHT_RULES.Initial &&
-           state.Hint == TrailHint::Refuge && state.hasCompletedLeg == false && state.hasCompanionArrived == false &&
-           state.hasArrivedTogether == false && state.DoesCompanionNeedRest() == false;
+    return test.View.FeetWorld == test.Level.GetPlayerStartWorld() && test.View.Look.Yaw == 0 &&
+           test.View.isCrouched == false && state.CompanionFeetWorld == test.Level.GetCompanionStartWorld() &&
+           state.Holder == BagHolder::Widow && state.SelectedRoute == Route::Undecided &&
+           state.Daylight == DAYLIGHT_RULES.Initial && state.Hint == TrailHint::Refuge &&
+           state.hasCompletedLeg == false && state.hasCompanionArrived == false && state.hasArrivedTogether == false &&
+           state.DoesCompanionNeedRest() == false;
 }
 
 constexpr float64 FORK_TEST_Z = 1.70;
@@ -152,9 +153,11 @@ bool TestShort(Playtest& inoutTest) noexcept
 {
     Playtest& test = inoutTest;
     const TrailState& state = test.Game.GetState();
-    constexpr float64 STEP_APPROACH_Z = STEP_Z + 0.34;
+    const float64 stepFrontZ = test.Level.GetLedge().GetFrontWorld().Z;
+    const float64 stepTopY = test.Level.GetLedge().GetTopWorld(0).Y;
+    const float64 stepApproachZ = stepFrontZ + 0.34;
     if (Require(test.WalkTo(0, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) &&
-                    test.WalkTo(SHORT_CENTER_X, STEP_APPROACH_Z),
+                    test.WalkTo(SHORT_CENTER_X, stepApproachZ),
                 "carry the bag to the short-route ledge") == false ||
         Require(test.Tick({.shouldInteract = true}) && state.Hint == TrailHint::NeedsFreeHand &&
                     state.SelectedRoute == Route::Undecided && state.Daylight == DAYLIGHT_RULES.Initial,
@@ -162,11 +165,11 @@ bool TestShort(Playtest& inoutTest) noexcept
         Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(0, FORK_TEST_Z) &&
                     test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Companion,
                 "return from the ledge and hand off the bag") == false ||
-        Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, STEP_APPROACH_Z) &&
+        Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, stepApproachZ) &&
                     state.Hint == TrailHint::StepUp,
                 "free hands expose the assisted step") == false ||
         Require(test.Tick({.shouldInteract = true}) && state.SelectedRoute == Route::Short &&
-                    test.View.FeetWorld.Z < STEP_Z && math::Abs(test.View.FeetWorld.Y - STEP_TOP_Y) < 0.01,
+                    test.View.FeetWorld.Z < stepFrontZ && math::Abs(test.View.FeetWorld.Y - stepTopY) < 0.01,
                 "clear the ledge and land on the upper trail") == false)
     {
         return false;
@@ -182,12 +185,89 @@ bool TestShort(Playtest& inoutTest) noexcept
                        state.hasArrivedTogether == true && state.DoesCompanionNeedRest() == true,
                    "the companion reaches the hut and needs rest after carrying the bag");
 }
-} // namespace
-
-int main()
+bool MeasureLedge(const char* source, float64& outFrontZ, float64& outStopZ) noexcept
 {
     Playtest test;
-    if (Require(test.Level.Initialize(Level::Trail), "cook the traversal scene") == false ||
+    if (test.Level.Initialize(Level::Trail, source) == false || test.Tick({.shouldReset = true}) == false ||
+        test.WalkTo(0, FORK_TEST_Z) == false || test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) == false)
+    {
+        return false;
+    }
+    outFrontZ = test.Level.GetLedge().GetFrontWorld().Z;
+    constexpr float64 POSITION_TOLERANCE = 0.002;
+    usize frontTriangles = 0;
+    for (const Surface& surface : test.Level.GetSurfaces())
+    {
+        // Presentation draws every accepted surface. Check the riser triangles in those inputs.
+        if (surface.Role == SurfaceRole::Blocker && surface.CornerCount == 3 &&
+            math::Abs(surface.CornersWorld[0].Z - outFrontZ) < POSITION_TOLERANCE &&
+            math::Abs(surface.CornersWorld[1].Z - outFrontZ) < POSITION_TOLERANCE &&
+            math::Abs(surface.CornersWorld[2].Z - outFrontZ) < POSITION_TOLERANCE)
+        {
+            if (Require(surface.Color.X > surface.Color.Y && surface.Color.Y > surface.Color.Z,
+                        "the cooked ledge has its authored timber color") == false)
+            {
+                return false;
+            }
+            ++frontTriangles;
+        }
+    }
+    if (Require(frontTriangles == 2, "the visible riser triangles use the World position") == false)
+    {
+        return false;
+    }
+    constexpr int WALK_TICKS = 450;
+    for (int tick = 0; tick < WALK_TICKS; ++tick)
+    {
+        if (test.Tick({.Forward = 1}) == false)
+        {
+            return false;
+        }
+    }
+    outStopZ = test.View.FeetWorld.Z;
+    constexpr float64 BODY_CLEARANCE_METRES = 0.262;
+    return Require(math::Abs(outStopZ - outFrontZ - BODY_CLEARANCE_METRES) < POSITION_TOLERANCE,
+                   "walking stops one body clearance before the drawn ledge") &&
+           Require(test.Tick({.shouldReset = true}) && TestShort(test),
+                   "bag denial, assisted step and short-route arrival follow this World");
+}
+
+bool TestMovedLedge(const char* original, const char* edited) noexcept
+{
+    float64 originalFrontZ = 0;
+    float64 originalStopZ = 0;
+    float64 editedFrontZ = 0;
+    float64 editedStopZ = 0;
+    if (MeasureLedge(original, originalFrontZ, originalStopZ) == false ||
+        MeasureLedge(edited, editedFrontZ, editedStopZ) == false)
+    {
+        return false;
+    }
+    std::printf("Saved World edit: riser Z %.3f to %.3f, walking stop Z %.3f to %.3f.\n",
+                originalFrontZ,
+                editedFrontZ,
+                originalStopZ,
+                editedStopZ);
+    constexpr float64 EDIT_DISTANCE_METRES = 0.6;
+    constexpr float64 POSITION_TOLERANCE = 0.002;
+    return Require(math::Abs(editedFrontZ - originalFrontZ - EDIT_DISTANCE_METRES) < POSITION_TOLERANCE &&
+                       math::Abs(editedStopZ - originalStopZ - EDIT_DISTANCE_METRES) < POSITION_TOLERANCE,
+                   "rendered ledge and collision stop move the same distance");
+}
+} // namespace
+
+int main(int argumentCount, const char* arguments[])
+{
+    if (argumentCount == 3)
+    {
+        return TestMovedLedge(arguments[1], arguments[2]) == true ? 0 : 1;
+    }
+    if (argumentCount != 2)
+    {
+        return 2;
+    }
+    Playtest test;
+    if (Require(test.Level.Initialize(Level::Trail, arguments[1]), "cook the traversal scene") == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "start at the refuge") == false ||
         TestCrouch(test) == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after crouching and looking") == false ||

@@ -73,14 +73,17 @@ math::Vector3 Player::GetEyeWorld() const noexcept
             static_cast<float32>(FeetWorld.Z)};
 }
 
-bool Room::Initialize(Level level) noexcept
+bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
 {
     mSurfaceCount = 0;
     mHasSurfaceOverflow = false;
     mLevel = level;
     if (level == Level::Trail)
     {
-        buildTrail();
+        if (assetRootOrNull == nullptr || loadTrail(assetRootOrNull) == false)
+        {
+            return false;
+        }
     }
     else
     {
@@ -311,8 +314,35 @@ bool Room::moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) cons
 bool Room::findFloor(Player& inoutPlayer) const noexcept
 {
     collision::RaycastResult hit;
-    if (mSupport.RaycastClosest(MakeSupportRay(inoutPlayer.FeetWorld), hit) != collision::Status::Success ||
-        hit.HasHit == false)
+    if (mSupport.RaycastClosest(MakeSupportRay(inoutPlayer.FeetWorld), hit) != collision::Status::Success)
+    {
+        return false;
+    }
+    if (mLevel == Level::Trail &&
+        (hit.HasHit == false || inoutPlayer.FeetWorld.Y - hit.PositionMesh.Y > SUPPORT_PROBE_ABOVE_FEET_METRES))
+    {
+        // Keep the feet above a platform while a corner of the body still overlaps its top.
+        // Otherwise the body drops into the side wall before it can clear the edge.
+        for (const float64 x : {-PLAYER_HALF_WIDTH_METRES, PLAYER_HALF_WIDTH_METRES})
+        {
+            for (const float64 z : {-PLAYER_HALF_WIDTH_METRES, PLAYER_HALF_WIDTH_METRES})
+            {
+                collision::RaycastResult corner;
+                const math::Vector3d cornerWorld = inoutPlayer.FeetWorld + math::Vector3d{x, 0, z};
+                if (mSupport.RaycastClosest(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
+                {
+                    return false;
+                }
+                if (corner.HasHit == true &&
+                    math::Abs(corner.PositionMesh.Y - inoutPlayer.FeetWorld.Y) < SUPPORT_PROBE_ABOVE_FEET_METRES &&
+                    (hit.HasHit == false || corner.PositionMesh.Y > hit.PositionMesh.Y))
+                {
+                    hit = corner;
+                }
+            }
+        }
+    }
+    if (hit.HasHit == false)
     {
         return false;
     }

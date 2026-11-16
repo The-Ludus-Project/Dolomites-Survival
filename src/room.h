@@ -1,8 +1,14 @@
 #pragma once
 
 #include <ludus/foundation/base/pointer.hpp>
+#include <ludus/foundation/math/transform.hpp>
 #include <ludus/gameplay/camera/control.hpp>
 #include <ludus/physics/collision/triangle_mesh.h>
+
+namespace ludus::resources
+{
+struct SceneMesh;
+}
 
 namespace dolomites
 {
@@ -29,6 +35,7 @@ enum class SurfaceRole : uint8
     Switch,
     Companion,
     Bag,
+    Ledge,
 };
 
 inline constexpr usize CORNERS_PER_QUAD = 4;
@@ -78,12 +85,36 @@ enum class StepUpResult : uint8
     QueryFailed,
 };
 
+struct TrailLedge final
+{
+    math::Affine3 MeshToWorld;
+    math::Affine3 WorldToMesh;
+    math::Vector3 MinimumMesh;
+    math::Vector3 MaximumMesh;
+
+    [[nodiscard]] math::Vector3d GetFrontWorld() const noexcept;
+    [[nodiscard]] math::Vector3d GetTopWorld(float32 depthFraction) const noexcept;
+    [[nodiscard]] bool TryGetLanding(math::Vector3d feetWorld, math::Vector3d& outLandingWorld) const noexcept;
+};
+
 class Room final
 {
 public:
-    static constexpr usize MAX_SURFACES = 192;
+    static constexpr usize MAX_SURFACES = 384;
 
-    [[nodiscard]] bool Initialize(Level level = Level::TestRoom) noexcept;
+    [[nodiscard]] bool Initialize(Level level = Level::TestRoom, const char* assetRootOrNull = nullptr) noexcept;
+    [[nodiscard]] const TrailLedge& GetLedge() const noexcept
+    {
+        return mLedge;
+    }
+    [[nodiscard]] math::Vector3d GetPlayerStartWorld() const noexcept
+    {
+        return mPlayerStartWorld;
+    }
+    [[nodiscard]] math::Vector3d GetCompanionStartWorld() const noexcept
+    {
+        return mCompanionStartWorld;
+    }
     [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
     [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
     [[nodiscard]] StepUpResult TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept;
@@ -92,7 +123,11 @@ public:
 
 private:
     void buildTestRoom() noexcept;
-    void buildTrail() noexcept;
+    [[nodiscard]] bool loadTrail(const char* assetRoot) noexcept;
+    [[nodiscard]] bool addTrailMesh(const ludus::resources::SceneMesh& mesh,
+                                    const math::Affine3& meshToWorld,
+                                    math::Vector4 color,
+                                    SurfaceRole role) noexcept;
     void addSurface(const Surface& surface) noexcept;
     [[nodiscard]] bool cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexcept;
     [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) const noexcept;
@@ -104,6 +139,10 @@ private:
     usize mSurfaceCount = 0;
     bool mHasSurfaceOverflow = false;
     Level mLevel = Level::TestRoom;
+    TrailLedge mLedge{};
+    math::Vector3d mPlayerStartWorld{};
+    math::Vector3d mCompanionStartWorld{};
+    math::Vector3d mBagStartWorld{};
     collision::TriangleMesh mSupport;
     collision::TriangleMesh mBlockers;
     collision::TriangleMesh mSwitch;

@@ -15,7 +15,7 @@ set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 set(CMAKE_OBJCXX_EXTENSIONS OFF)
 
 find_package(Ludus 0.1.0 EXACT CONFIG REQUIRED COMPONENTS
-    FoundationTime GameplayCamera GraphicsRenderer GraphicsText Input PhysicsCollision Platform Text)
+    FoundationParsingJson FoundationTime GameplayCamera GraphicsRenderer GraphicsText Input PhysicsCollision Platform Resources SceneCook Text)
 set(dolomites_ludus_revision "cbd847a7cf90e3301be169186d75d43cba7572ec")
 if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
    OR NOT Ludus_BUILD_FLAVOR STREQUAL "Development"
@@ -25,14 +25,22 @@ if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
         "Found ${Ludus_SOURCE_REVISION} (${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}).")
 endif()
 
-add_library(dolomites_room STATIC src/room.cpp src/trail.cpp src/trail_map.cpp)
-target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::PhysicsCollision)
+add_library(dolomites_room STATIC src/room.cpp src/trail.cpp src/trail_world.cpp)
+target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::PhysicsCollision
+    PRIVATE Ludus::FoundationParsingJson Ludus::Resources Ludus::SceneCook)
 target_compile_options(dolomites_room PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
 
 add_executable(Dolomites_Survival MACOSX_BUNDLE src/main.mm src/presentation.cpp)
 set_target_properties(Dolomites_Survival PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Dolomites Survival"
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.ludus.dolomites-survival")
+set(trail_world_files authoring/trail.world.json authoring/trail.runtime.json)
+set(trail_catalog assets/catalog.json)
+file(GLOB trail_artifacts CONFIGURE_DEPENDS assets/objects/*.bin)
+set_source_files_properties(${trail_world_files} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/authoring")
+set_source_files_properties(${trail_catalog} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets")
+set_source_files_properties(${trail_artifacts} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets/objects")
+target_sources(Dolomites_Survival PRIVATE ${trail_world_files} ${trail_catalog} ${trail_artifacts})
 target_link_libraries(Dolomites_Survival PRIVATE dolomites_room
     Ludus::FoundationTime Ludus::GraphicsRenderer Ludus::GraphicsText Ludus::Input Ludus::Platform Ludus::Text
     "-framework AppKit" "-framework CoreGraphics")
@@ -50,5 +58,11 @@ if(BUILD_TESTING)
     add_executable(dolomites_trail_tests tests/trail_tests.cpp)
     target_link_libraries(dolomites_trail_tests PRIVATE dolomites_room)
     target_compile_options(dolomites_trail_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
-    add_test(NAME dolomites_trail COMMAND dolomites_trail_tests)
+    add_test(NAME dolomites_trail COMMAND dolomites_trail_tests "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_world_ledge
+        COMMAND "${CMAKE_COMMAND}"
+            "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-Dfixture=${CMAKE_CURRENT_BINARY_DIR}/moved-trail-fixture"
+            "-Dtest=$<TARGET_FILE:dolomites_trail_tests>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/move_ledge.cmake")
 endif()

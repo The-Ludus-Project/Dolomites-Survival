@@ -15,9 +15,6 @@ constexpr float64 LOADED_COMPANION_SPEED_METRES_PER_SECOND = 1.9;
 constexpr float64 COMPANION_REACH_METRES = 2.4;
 constexpr float64 COMPANION_AIM_RADIUS_METRES = 0.63;
 constexpr float64 COMPANION_AIM_HEIGHT_METRES = 1.26;
-constexpr float64 STEP_REACH_METRES = 0.95;
-constexpr float64 STEP_SIDE_CLEARANCE_METRES = 0.34;
-constexpr float64 STEP_LANDING_DEPTH_METRES = 0.55;
 
 [[nodiscard]] bool IsInHut(math::Vector3d feetWorld) noexcept
 {
@@ -31,14 +28,6 @@ constexpr float64 STEP_LANDING_DEPTH_METRES = 0.55;
         return Route::Undecided;
     }
     return feetWorld.X < 0 ? Route::Short : Route::Long;
-}
-
-[[nodiscard]] bool CanReachStep(const Player& player) noexcept
-{
-    const math::Vector3d feetWorld = player.FeetWorld;
-    const float64 span = ROUTE_HALF_WIDTH - STEP_SIDE_CLEARANCE_METRES;
-    return math::Abs(feetWorld.X - SHORT_CENTER_X) < span && feetWorld.Z >= STEP_Z &&
-           feetWorld.Z <= STEP_Z + STEP_REACH_METRES;
 }
 
 [[nodiscard]] bool FollowWaypoints(ludus::foundation::BorrowedView<const math::Vector3d> waypoints,
@@ -85,15 +74,10 @@ math::Vector3d TrailState::GetBagPosition(const Player& player) const noexcept
     return player.FeetWorld + rightWorld * 0.42 + forward * 0.26 + math::Vector3d{0, carryHeight, 0};
 }
 
-Trail::Trail() noexcept
+void Trail::Reset(const Room& room, Player& outPlayer) noexcept
 {
-    mState.CompanionFeetWorld = COMPANION_SPAWN_WORLD;
-}
-
-void Trail::reset(Player& outPlayer) noexcept
-{
-    outPlayer = Player{.FeetWorld = PLAYER_SPAWN_WORLD};
-    mState = TrailState{.CompanionFeetWorld = COMPANION_SPAWN_WORLD};
+    outPlayer = Player{.FeetWorld = room.GetPlayerStartWorld()};
+    mState = TrailState{.CompanionFeetWorld = room.GetCompanionStartWorld()};
     mApproachWaypoint = 0;
     mRouteWaypoint = 0;
     mLastStepResult = StepUpResult::Accepted;
@@ -104,7 +88,7 @@ const TrailState& Trail::GetState() const noexcept
     return mState;
 }
 
-void Trail::advanceCompanion() noexcept
+void Trail::advanceCompanion(const TrailLedge& ledge) noexcept
 {
     const float64 speed = mState.Holder == BagHolder::Companion ? LOADED_COMPANION_SPEED_METRES_PER_SECOND
                                                                 : COMPANION_SPEED_METRES_PER_SECOND;
@@ -114,10 +98,23 @@ void Trail::advanceCompanion() noexcept
     {
         return;
     }
-    const ludus::foundation::BorrowedView<const math::Vector3d> waypoints =
-        mState.SelectedRoute == Route::Short ? ludus::foundation::BorrowedView<const math::Vector3d>{SHORT_WAYPOINTS}
-                                             : ludus::foundation::BorrowedView<const math::Vector3d>{LONG_WAYPOINTS};
-    mState.hasCompanionArrived = FollowWaypoints(waypoints, step, mRouteWaypoint, mState.CompanionFeetWorld);
+    if (mState.SelectedRoute == Route::Short)
+    {
+        const math::Vector3d shortWaypoints[]{
+            {SHORT_CENTER_X, 0, FORK_EXIT_Z},
+            ledge.GetFrontWorld(),
+            ledge.GetTopWorld(0),
+            ledge.GetTopWorld(1),
+            {SHORT_CENTER_X, MERGE_Y, MERGE_Z},
+            {0.9, MERGE_Y, -16.5},
+            {0.9, MERGE_Y, -19.5},
+        };
+        mState.hasCompanionArrived = FollowWaypoints(shortWaypoints, step, mRouteWaypoint, mState.CompanionFeetWorld);
+    }
+    else
+    {
+        mState.hasCompanionArrived = FollowWaypoints(LONG_WAYPOINTS, step, mRouteWaypoint, mState.CompanionFeetWorld);
+    }
 }
 
 void Trail::applyArrival(const Player& player) noexcept
@@ -143,7 +140,7 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
 {
     if (controls.shouldReset == true)
     {
-        reset(inoutPlayer);
+        Reset(room, inoutPlayer);
         return true;
     }
     if (mState.hasArrivedTogether == true)
@@ -170,7 +167,9 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
     }
 
     mState.Hint = TrailHint::ContinueRoute;
-    const bool isAtStep = mState.SelectedRoute == Route::Undecided && CanReachStep(inoutPlayer) == true;
+    math::Vector3d landingWorld;
+    const bool isAtStep = mState.SelectedRoute == Route::Undecided &&
+                          room.GetLedge().TryGetLanding(inoutPlayer.FeetWorld, landingWorld) == true;
     if (isAtStep == false)
     {
         mLastStepResult = StepUpResult::Accepted;
@@ -183,7 +182,6 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
     {
         if (controls.shouldInteract == true)
         {
-            const math::Vector3d landingWorld{inoutPlayer.FeetWorld.X, STEP_TOP_Y, STEP_Z - STEP_LANDING_DEPTH_METRES};
             mLastStepResult = room.TryStepUp(landingWorld, inoutPlayer);
             if (mLastStepResult == StepUpResult::QueryFailed)
             {
@@ -244,7 +242,7 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
     {
         mState.Hint = TrailHint::StandBlocked;
     }
-    advanceCompanion();
+    advanceCompanion(room.GetLedge());
     applyArrival(inoutPlayer);
     return true;
 }

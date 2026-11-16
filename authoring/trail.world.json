@@ -1,0 +1,3208 @@
+{
+  "version": 1,
+  "schema": "ludus.world.default.v1",
+  "scene": {
+    "camera": {
+      "eye": [
+        14,
+        19,
+        19
+      ],
+      "target": [
+        0.5,
+        0,
+        -6.5
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "fov": 0.93
+    },
+    "id": "0af8f783-3bec-4ffb-bbb9-874074a0c89d",
+    "imports": [
+      "scene/3a5eb866-3514-45f2-9fd6-411a48d3ba06"
+    ],
+    "name": "Lagazuoi Trail",
+    "profile": "resident-reference-v1",
+    "version": 1
+  },
+  "earth_observer": {
+    "celestialLatitude": 46.52775,
+    "celestialLongitude": 12.008972222222223,
+    "celestialTime": 9538.875,
+    "celestialTimeZone": "Europe/Rome"
+  },
+  "entities": [
+    {
+      "id": "1fa639a4-44fa-4e1a-a098-8f442dff8682",
+      "name": "Long trail walkway",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a3f27e8b-644d-5703-add6-8c9617525478",
+        "material": "material/be0491c3-ae8d-52e8-9850-50c64bec2a4b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          5.75,
+          0.3,
+          -7.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "3347b71b-ff11-493d-8f41-a515001c46fe",
+      "name": "Assisted ledge",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/b763d024-cf0f-5e14-bbf7-5c55fe2df576",
+        "material": "material/0990716b-17a9-5ad5-ac7d-4d92a79660d1",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.5,
+          1.4,
+          -6.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "aba8e2c0-a8a4-46e3-842a-c88d4d2d9819",
+      "name": "Long trail rails",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/764797fa-90f2-51c8-a506-81b574d6eb1a",
+        "material": "material/1fab9872-cf76-5f7f-ad7e-31030ef80728",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          5.75,
+          0.54,
+          -7.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5a1de6e8-c5a4-4df4-8ad4-9da02182c13c",
+      "name": "Shelf · timber blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bff75b41-3658-5041-8e50-d992278900a7",
+        "material": "material/270bbd6d-a86b-5e60-9747-e279014e7553",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -2.45,
+          1.395,
+          5.85
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.7,
+          0.27,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "1a251a5a-4031-4507-b116-59f25cdac054",
+      "name": "Shelf · dark stone blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f91c52ed-c6c5-504e-972c-1fc5ef39c58d",
+        "material": "material/f6dff983-3867-5696-9533-ad1469429275",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.24,
+          0.63,
+          5.85
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.12,
+          1.26,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "af2074f5-54c7-470a-94d1-0e9a31a43cfb",
+      "name": "Stove · dark stone blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a466fd54-6d5f-52b3-a74f-2fa2185a87df",
+        "material": "material/56d6399c-c823-5818-ad96-f0878703477c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          2.775,
+          0.5,
+          5.625
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.85,
+          1.0,
+          0.95
+        ]
+      }
+    },
+    {
+      "id": "34ccc742-f1fa-4891-af67-55c1b3bd2993",
+      "name": "Stove · dark stone decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/a0f9bf7b-30a1-58e2-9b93-076493a1a2bf",
+        "material": "material/2773f22d-3d90-5db9-bb73-5e7004e4251a",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          2.775,
+          2.1,
+          5.465
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.21,
+          2.2,
+          0.21
+        ]
+      }
+    },
+    {
+      "id": "e7a72b42-f22f-42a3-b401-952298184a1d",
+      "name": "Fork signs · orange decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/fcd73deb-8a98-59a0-8774-b8768869a583",
+        "material": "material/605aba2c-d909-5b2d-bbd2-2419bc7f6525",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.99,
+          0.85,
+          -1.56
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.22,
+          1.7,
+          0.16
+        ]
+      }
+    },
+    {
+      "id": "93652752-8304-4eb0-82e2-b70f2779c4e6",
+      "name": "Fork signs · blue decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/c65d25c1-5e9b-55f6-a376-0a2a9fd5a19f",
+        "material": "material/dd8bf2d7-17ba-5ada-b91b-216a911e2df2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.99,
+          0.85,
+          -1.56
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.22,
+          1.7,
+          0.16
+        ]
+      }
+    },
+    {
+      "id": "f81dc332-3bfa-4930-b2b2-18e2c1a3023d",
+      "name": "Companion · dark stone companion 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/c7f9742d-805b-5823-8660-b5f7ddf117b8",
+        "material": "material/c4c746a1-2e55-5a5d-9a25-2d9400c25686",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.8,
+          0.335,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.46,
+          0.67,
+          0.28
+        ]
+      }
+    },
+    {
+      "id": "7b5090df-57c7-4005-be8c-6fe8654796a7",
+      "name": "Companion · coat companion 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.8,
+          1.02,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.6,
+          0.76,
+          0.32
+        ]
+      }
+    },
+    {
+      "id": "658fb8bd-5114-4c3b-80cc-aa932363fe15",
+      "name": "Companion · face companion 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/b4deb325-5acc-5652-9b3f-9f59dd9e7a2a",
+        "material": "material/715630ce-70f7-52b2-8557-f8baaebc16ca",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.8,
+          1.55,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.28,
+          0.32,
+          0.26
+        ]
+      }
+    },
+    {
+      "id": "b4d9cb56-b56e-41bb-ab98-643639fbfa41",
+      "name": "Companion · dark stone companion 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/43e25a5e-2ce0-56cb-a222-c6038858986d",
+        "material": "material/fdf5a616-c62b-5144-8cef-dabd509a80d4",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.8,
+          1.72,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.3,
+          0.16,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": "61df01fa-fc40-416e-8420-4be732044075",
+      "name": "Bag · canvas bag 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/12618a54-1384-5953-9295-20f0f808afdf",
+        "material": "material/3e99c0d9-79d8-591d-93d7-63d5798e8da8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.42,
+          0.9,
+          7.94
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.26,
+          0.38,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "95f35779-f668-4daf-a724-83cf7866c291",
+      "name": "Refuge · timber support 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d46562a8-39a0-56ad-9739-b8c3120a9feb",
+        "material": "material/7d1cc745-f371-5deb-a2a3-78dd614a1917",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.8,
+          0,
+          10.0
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          7.6,
+          6.8,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1815b1bd-ffda-4aa5-b3f0-cd8223a3d51b",
+      "name": "Refuge · plaster blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/cb123ba9-d9a3-5c4d-87ee-507f12b0daf6",
+        "material": "material/5845ced8-12b3-5d73-93b0-6143179f0b8c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          3.8,
+          0,
+          10.0
+        ],
+        "rotation": [
+          180.0,
+          0,
+          180.0
+        ],
+        "scale": [
+          7.6,
+          3.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "e14db0ac-d979-4bcb-975f-bb7bd1fc9035",
+      "name": "Refuge · plaster blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d9f45eda-bb06-54c8-bda7-af78ce0ab2ff",
+        "material": "material/7ec754f9-a1b1-5682-9f0f-5cd644fe77f6",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.8,
+          0,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.5,
+          3.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "0754f86a-cd59-41e2-8fa2-c48a2c82a400",
+      "name": "Refuge · plaster blocker 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f4ee10b3-26b6-5961-a105-e0ed6b34ac3e",
+        "material": "material/76cebaa2-caa6-514d-82bf-f0d51951486e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          1.3,
+          0,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.5,
+          3.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "2b7531b9-00cf-47f9-a6d8-65baafd5f4ad",
+      "name": "Refuge · timber blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/5e975b75-5f37-5592-98ad-21a7b9628084",
+        "material": "material/c02eee6d-479c-5336-9485-b7aceecdc882",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.3,
+          2.35,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.6,
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7d844a41-1631-421b-992c-c1e304e7d856",
+      "name": "Refuge · stone blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/5b3d66af-2e01-5301-90fe-b94f790447b0",
+        "material": "material/72184b4e-c887-5c02-b8de-38372a181d6e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.8,
+          0,
+          10.0
+        ],
+        "rotation": [
+          0,
+          90.0,
+          0
+        ],
+        "scale": [
+          6.8,
+          3.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "efa9d5b8-4211-465d-84fb-65d6848517d3",
+      "name": "Refuge · stone blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/05e27fa2-419b-57e0-8268-31ac41fe3cca",
+        "material": "material/2550899c-e768-5fd2-af57-ae5e70c1aeb1",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          3.8,
+          0,
+          3.2
+        ],
+        "rotation": [
+          0,
+          -90.0,
+          0
+        ],
+        "scale": [
+          6.8,
+          3.2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "db808b00-e572-499d-a9aa-cef4eb84c1de",
+      "name": "Refuge · timber blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/6514724e-1c73-54ae-8ff5-cc09d22db914",
+        "material": "material/0f17920a-8338-5483-b380-7c7349671d0a",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.8,
+          3.2,
+          3.2
+        ],
+        "rotation": [
+          90.0,
+          0,
+          0
+        ],
+        "scale": [
+          7.6,
+          6.8,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5c8e1b2c-31b1-4040-9db4-c6ab9f71bdd3",
+      "name": "Fork · snow support 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d42fedb2-a123-53e1-a9af-1ba65d08d3e8",
+        "material": "material/8f1e3011-afd3-5876-bb1d-88e5da99fb7e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0,
+          3.2
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          13.2,
+          4.8,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d3d3ecbb-9a36-4e70-bcb0-2cee7c0eae82",
+      "name": "Fork · stone blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/b10ddf5e-767e-5fc5-a806-24a982b52268",
+        "material": "material/ae935848-1086-526b-a040-0fad93fd03f6",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.8,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1df5ea5a-fd9f-47f4-b04c-308ef64c9276",
+      "name": "Fork · stone blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/ff621ff9-4464-5afb-a5eb-b86ba2fe5394",
+        "material": "material/80ad9a52-3bae-57fd-9e18-959d0cb54027",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          3.8,
+          0,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.8,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7f2e2eb4-2f90-4e56-8e39-fa5d7d19bf3a",
+      "name": "Fork · stone blocker 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/ea872d0f-070d-5128-8a69-226c801f4dce",
+        "material": "material/a94fb5b9-1117-5e35-8a81-4c9b68bf9522",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0,
+          3.2
+        ],
+        "rotation": [
+          0,
+          90.0,
+          0
+        ],
+        "scale": [
+          4.8,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "adb04964-6bbc-42f0-b143-d267d596a3f1",
+      "name": "Fork · stone blocker 4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8145c169-4b58-552a-95ec-7fd2773c19da",
+        "material": "material/2ac16586-f090-5fea-bce1-85b70f543b4a",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          6.6,
+          0,
+          -1.6
+        ],
+        "rotation": [
+          0,
+          -90.0,
+          0
+        ],
+        "scale": [
+          4.8,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "9d88018a-d04e-4dbd-b072-14184a7fdebb",
+      "name": "Fork · stone blocker 5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0b6ef1c3-5ef6-5e2b-b7c0-a7ab696ef6ee",
+        "material": "material/8e3a8d51-5f5a-532d-a945-1e2e669f4e24",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0,
+          -1.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.6,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "118f9100-55e4-4cc2-9af7-6d0cc2403784",
+      "name": "Fork · stone blocker 6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/68972f63-5bc8-5747-a61d-84f9c7754c0c",
+        "material": "material/061721db-fcff-5d89-b922-31eae503de1c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          0,
+          -1.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.0,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "a7514dae-ef7e-4a82-b5e2-ae3b59f75eb8",
+      "name": "Fork · stone blocker 7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/e0c28810-7edb-5db2-ae69-43335975b1d7",
+        "material": "material/60bbbdae-f2a4-5f2c-987a-aae71045654b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          6.0,
+          0,
+          -1.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.6,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "9a6c2f6f-7a2f-4fd8-8543-bf4585389e34",
+      "name": "Short trail · snow support 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/46b793e6-c560-5537-9242-7f4c50883ea4",
+        "material": "material/d5fc517c-8d79-5272-949d-e93f4b718154",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          0,
+          -1.6
+        ],
+        "rotation": [
+          -68.198590514,
+          0,
+          0
+        ],
+        "scale": [
+          5.0,
+          3.769615365,
+          1
+        ]
+      }
+    },
+    {
+      "id": "914b3e53-61c7-411f-b2f0-acd14a2455fb",
+      "name": "Short trail · snow support 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d4da60ce-4fad-5e5f-87a2-72ac479398aa",
+        "material": "material/b26ee332-78c3-5854-a5d7-57b60842ea64",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          1.4,
+          -5.1
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          5.0,
+          2.3,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d97339d2-bea7-46e4-8cb6-e61c31fca042",
+      "name": "Short trail · orange blocker 9",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/b356ffb4-8023-5d06-b130-f8a04498c080",
+        "material": "material/e5670e56-63d6-5d5f-8608-d59f74574bd0",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          1.4,
+          -5.1
+        ],
+        "rotation": [
+          0,
+          90.0,
+          0
+        ],
+        "scale": [
+          2.3,
+          1.08,
+          1
+        ]
+      }
+    },
+    {
+      "id": "276db80f-5782-4283-8177-99faa8179109",
+      "name": "Short trail · orange blocker 10",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bd0e8c0c-02c7-5c16-ae26-e2a1c96a3e6c",
+        "material": "material/6cf84c08-bf02-582b-bc5c-b5635ef6e88d",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          1.4,
+          -7.4
+        ],
+        "rotation": [
+          0,
+          -90.0,
+          0
+        ],
+        "scale": [
+          2.3,
+          1.08,
+          1
+        ]
+      }
+    },
+    {
+      "id": "769cddf7-8b07-40de-ba09-547cdde72caa",
+      "name": "Short trail · snow support 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/2b1d2a98-1f9f-5ebb-8afd-6bdaada73392",
+        "material": "material/d5e73c5a-435f-59b1-b998-bba67d2fba09",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          1.4,
+          -7.4
+        ],
+        "rotation": [
+          -97.35237936,
+          0,
+          0
+        ],
+        "scale": [
+          5.0,
+          6.251399843,
+          1
+        ]
+      }
+    },
+    {
+      "id": "4d359010-6a64-41b8-a4c2-499d4423edc8",
+      "name": "Hut apron · snow support 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0.6,
+          -13.6
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          13.2,
+          4.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "44888bb7-d917-4545-b524-02b1fc6b8c9a",
+      "name": "Hut apron · stone blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/55983350-6269-568a-aecd-691dd3554c55",
+        "material": "material/1267556e-04af-5129-8b69-2b5c2f878664",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0.6,
+          -13.6
+        ],
+        "rotation": [
+          0,
+          90.0,
+          0
+        ],
+        "scale": [
+          4.0,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5d1eac24-3ac1-450e-ad0c-9ac386be31fc",
+      "name": "Hut apron · stone blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bbdc1c62-7f6c-502b-ba04-9f107331b533",
+        "material": "material/e5c4cc92-cd29-55dc-bf96-e2b29fe4342b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          6.6,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          -90.0,
+          0
+        ],
+        "scale": [
+          4.0,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "02f1bee9-2638-472e-8f33-4a1cff65377c",
+      "name": "Hut apron · stone blocker 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/67a1e062-0449-5ee3-a4d6-7a7c1d656f20",
+        "material": "material/39d09ce3-57b2-5244-ac7e-d0a47eb01cc0",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          0.6,
+          -13.6
+        ],
+        "rotation": [
+          180.0,
+          0,
+          180.0
+        ],
+        "scale": [
+          0.6,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "9cd198c4-b146-40cc-9f37-7f4960c0122b",
+      "name": "Hut apron · stone blocker 4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/083a686e-d615-5432-b5fe-dfe4a5075db3",
+        "material": "material/5394cdd3-5338-5e36-8668-d568f77e67d1",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          1.0,
+          0.6,
+          -13.6
+        ],
+        "rotation": [
+          180.0,
+          0,
+          180.0
+        ],
+        "scale": [
+          2.0,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "21352fcb-2e62-4df3-81d4-1481c6ba883c",
+      "name": "Hut apron · stone blocker 5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bd894a46-ed88-54c2-bff3-bb8de3902547",
+        "material": "material/e6077663-02b9-5429-9f09-bb7e58d39f64",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          6.6,
+          0.6,
+          -13.6
+        ],
+        "rotation": [
+          180.0,
+          0,
+          180.0
+        ],
+        "scale": [
+          0.6,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "aa7ccacf-9411-42a8-b140-6942aa96b277",
+      "name": "Hut apron · stone blocker 6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bde90855-ad17-5b0d-bbb8-0e3a6d490885",
+        "material": "material/9ab5bda6-aa86-5475-9ff2-a095e3886d4b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.6,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          3.6,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "170628dd-9930-4f47-9fbd-631d42cca06f",
+      "name": "Hut apron · stone blocker 7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8448980a-076e-5491-97f3-a130eef44da3",
+        "material": "material/d4515970-3292-5424-b95a-bb72f1790ded",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          3.0,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          3.6,
+          0.48,
+          1
+        ]
+      }
+    },
+    {
+      "id": "4f76b920-b9bf-4913-b30f-b1f03c8f3f31",
+      "name": "Hut · timber support 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a75848e5-f0f1-58db-858f-d716b3037d83",
+        "material": "material/efde5a4d-e69d-54c0-bcb2-fb72a2348b2e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.0,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          6.0,
+          3.4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "9e21b8ba-d581-4e8b-b6b6-38602b349d16",
+      "name": "Hut · red blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/9c651731-cf4c-50c5-b245-5616d2dd7b47",
+        "material": "material/36f10e93-6ae5-505c-a6dd-ffe7a5d0b4e5",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.0,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.6,
+          2.9,
+          1
+        ]
+      }
+    },
+    {
+      "id": "550e2618-d13f-40aa-bb79-2428383d4305",
+      "name": "Hut · red blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/89f2de94-ebba-5012-a0a0-f9997baa9500",
+        "material": "material/b6e2d2a4-c6a6-5cf2-9228-ca78fbc26b91",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          1.4,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.6,
+          2.9,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ddd208e3-5990-4622-8607-3391cca63729",
+      "name": "Hut · red blocker 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d413c3d8-70b6-5101-a97b-32c52b9bcfa7",
+        "material": "material/eeb9b453-db17-5776-81d8-2b8c72b2401c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.4,
+          2.8,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.8,
+          0.7,
+          1
+        ]
+      }
+    },
+    {
+      "id": "31a1b4fe-f43f-45f4-b198-52ac9045a272",
+      "name": "Hut · timber blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8b28597e-71da-503f-93ff-476b2b4a78b1",
+        "material": "material/55404200-8b6b-5ea4-b676-9b4f6acdd47b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.0,
+          0.6,
+          -21.0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          6.0,
+          2.9,
+          1
+        ]
+      }
+    },
+    {
+      "id": "26f893b9-05a8-4711-9357-105cf001a933",
+      "name": "Hut · timber blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/59f885c3-b79d-5d1e-8c1b-1c903982016f",
+        "material": "material/77ca91e4-19d1-5481-8439-8ff4bc6e0299",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.0,
+          0.6,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          90.0,
+          0
+        ],
+        "scale": [
+          3.4,
+          2.9,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6122b67e-26a8-4ef2-9de9-22fdca8312cd",
+      "name": "Hut · timber blocker 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c03799a9-688b-5bc9-baad-893ee2b8f90d",
+        "material": "material/ca5a59e0-69d4-55e7-a718-e9295dfb533b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          3.0,
+          0.6,
+          -21.0
+        ],
+        "rotation": [
+          0,
+          -90.0,
+          0
+        ],
+        "scale": [
+          3.4,
+          2.9,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d1230a9f-4c7d-40ab-ac23-7cd1494e3b4b",
+      "name": "Hut · snow decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/36e1e796-e483-5fce-8f07-cdc434096952",
+        "material": "material/fe0d7bb1-5472-528c-9456-ec2f950e6d7a",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.0,
+          3.5,
+          -17.6
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          25.016893478
+        ],
+        "scale": [
+          3.310589071,
+          3.4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "92c9354d-8d24-4ef9-86f9-9a08b2fec56a",
+      "name": "Hut · snow decoration 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/28dce035-32cc-51fe-9e6a-6487fa59e9b0",
+        "material": "material/03a2d382-556a-5999-bc4e-0237f4dfb3e4",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          4.9,
+          -17.6
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          -25.016893478
+        ],
+        "scale": [
+          3.310589071,
+          3.4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "65663e8d-aa07-4a61-a322-ee395c852b6b",
+      "name": "Hut · orange decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0aff3e09-4509-5f24-9c36-349dae30ebe7",
+        "material": "material/383b0df9-aaa1-54b1-b4d2-72eb7392c5dc",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.24,
+          0.612,
+          -17.6
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          0.48,
+          0.8,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d6f6b66c-943d-49b0-b6c2-c234d9d49080",
+      "name": "Short trail · orange blocker 1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/79a013d0-ddcf-5c88-896f-8127666c5386",
+        "material": "material/b506ba71-1bd5-56bb-85d1-35c5f004560c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          2.119006109,
+          -4.590532815
+        ],
+        "rotation": [
+          -90.0,
+          35.320296474,
+          -90.0
+        ],
+        "scale": [
+          0.881207465,
+          0.624398433,
+          1
+        ]
+      }
+    },
+    {
+      "id": "76e6bb16-f434-49d8-bdeb-fd3a5cfbd397",
+      "name": "Short trail · orange blocker 2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/691f077f-6327-5920-ad64-ab2668c5071b",
+        "material": "material/fe7d81c8-7346-55cb-a5f1-ffc53136cbd3",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          2.119006109,
+          -4.590532815
+        ],
+        "rotation": [
+          -90.0,
+          -54.679703526,
+          -90.0
+        ],
+        "scale": [
+          3.66517031,
+          0.881207465,
+          1
+        ]
+      }
+    },
+    {
+      "id": "b14d43ae-3df7-40ab-a459-127e05067591",
+      "name": "Short trail · orange blocker 3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/68591dd6-9005-552a-8a05-5ae151ba72ee",
+        "material": "material/339c0ddb-0653-5a8d-9dee-1a5825cd44ea",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          0.360993891,
+          -2.109467185
+        ],
+        "rotation": [
+          90.0,
+          -35.320296474,
+          90.0
+        ],
+        "scale": [
+          0.881207465,
+          0.624398433,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5fd4b9c3-11fb-418b-949c-890158f8e95c",
+      "name": "Short trail · orange blocker 4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/74369f25-a995-55ae-b4fb-3db956ff80a9",
+        "material": "material/90c97016-fc2e-5d87-abb0-6feddf0a031e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          0.360993891,
+          -2.109467185
+        ],
+        "rotation": [
+          90.0,
+          54.679703526,
+          90.0
+        ],
+        "scale": [
+          3.66517031,
+          0.881207465,
+          1
+        ]
+      }
+    },
+    {
+      "id": "e6b0f13b-54df-4c15-823b-627043c50f96",
+      "name": "Short trail · orange blocker 5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/4ba61fb8-31ec-55e3-b78b-9fded862206c",
+        "material": "material/7f5ceb04-f360-5f99-b822-af09015f0b6c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          0.148965517,
+          -1.972413793
+        ],
+        "rotation": [
+          -90.0,
+          -21.801409486,
+          90.0
+        ],
+        "scale": [
+          1.002754826,
+          3.368513435,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6917457e-3ad2-4835-99e7-b03efeebadb5",
+      "name": "Short trail · orange blocker 6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1d30138c-ec37-561c-a2ff-5cb9cb4b246e",
+        "material": "material/cf9bd0c4-6a62-53d8-ad0f-423ee2ce7964",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          0.148965517,
+          -1.972413793
+        ],
+        "rotation": [
+          90.0,
+          -68.198590514,
+          -90.0
+        ],
+        "scale": [
+          0.40110193,
+          1.002754826,
+          1
+        ]
+      }
+    },
+    {
+      "id": "de3ac78b-0075-4a47-bec9-fe30d8d1014b",
+      "name": "Short trail · orange blocker 7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/254b074c-2f22-5cfa-8186-1f22d480e630",
+        "material": "material/d1b89537-11fd-55b6-9b2c-cf46e24ed29d",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          2.331034483,
+          -4.727586207
+        ],
+        "rotation": [
+          90.0,
+          21.801409486,
+          -90.0
+        ],
+        "scale": [
+          1.002754826,
+          3.368513435,
+          1
+        ]
+      }
+    },
+    {
+      "id": "cf88d996-e502-4619-9c4f-528670baf932",
+      "name": "Short trail · orange blocker 8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/7c0df261-a37f-5330-bf13-ebbd83bc81e5",
+        "material": "material/a16c5694-eb65-5371-898c-946b3a041fa1",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          2.331034483,
+          -4.727586207
+        ],
+        "rotation": [
+          -90.0,
+          68.198590514,
+          90.0
+        ],
+        "scale": [
+          0.40110193,
+          1.002754826,
+          1
+        ]
+      }
+    },
+    {
+      "id": "24b62ca2-4c98-48b4-a73f-5ba2a6d26407",
+      "name": "Short trail · orange blocker 11",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/832c4372-1f5b-52ab-b7ef-a135c7a6bb87",
+        "material": "material/3f810bb3-6899-5073-bded-bdcb4ca047b8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          0.617686796,
+          -13.462927329
+        ],
+        "rotation": [
+          90.0,
+          7.35237936,
+          90.0
+        ],
+        "scale": [
+          1.071120096,
+          6.113190799,
+          1
+        ]
+      }
+    },
+    {
+      "id": "8e2e8247-2c72-4203-b1e0-7a94d7fc8025",
+      "name": "Short trail · orange blocker 12",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/de0ef75a-c365-5d15-87ea-00cf6f916492",
+        "material": "material/4b20387e-cf92-55e9-b042-2912663279f2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          0.617686796,
+          -13.462927329
+        ],
+        "rotation": [
+          -90.0,
+          82.64762064,
+          -90.0
+        ],
+        "scale": [
+          0.138209045,
+          1.071120096,
+          1
+        ]
+      }
+    },
+    {
+      "id": "a2d1521c-588c-4b15-a8a4-05cc3d6b4f6b",
+      "name": "Short trail · orange blocker 13",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/9f05a3bc-3033-5be7-b854-46d5447bdd95",
+        "material": "material/3ea99090-0aa2-5005-9ea9-824a0aaf99e9",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          2.462313204,
+          -7.537072671
+        ],
+        "rotation": [
+          -90.0,
+          -7.35237936,
+          -90.0
+        ],
+        "scale": [
+          1.071120096,
+          6.113190799,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5c7c92c3-633d-4075-baec-c8fcd3d95e74",
+      "name": "Short trail · orange blocker 14",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c2af4aeb-0bd7-51a6-90e4-8bd1cf21acd6",
+        "material": "material/031dbc47-4f7d-5695-ab57-c4a1ec2421cb",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -6.0,
+          2.462313204,
+          -7.537072671
+        ],
+        "rotation": [
+          90.0,
+          -82.64762064,
+          90.0
+        ],
+        "scale": [
+          0.138209045,
+          1.071120096,
+          1
+        ]
+      }
+    },
+    {
+      "id": "bbe02eee-88c5-47b6-838a-2b2023bee582",
+      "name": "Short trail · orange blocker 15",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0b83fa39-b6f6-57d2-aaf7-eeb6e7ad26a7",
+        "material": "material/9a1e6351-0ae4-5346-a6e1-c8bf5f10d6c2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          2.389059998,
+          -7.699908516
+        ],
+        "rotation": [
+          90.0,
+          -16.868657636,
+          -90.0
+        ],
+        "scale": [
+          1.03353026,
+          0.313393047,
+          1
+        ]
+      }
+    },
+    {
+      "id": "742ef91b-2eef-48f1-a9d5-e5ae0fff9ee3",
+      "name": "Short trail · orange blocker 16",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a7fcdc95-da80-519c-8efa-048169a97b9e",
+        "material": "material/c8e4bb95-9b2e-5907-b796-bea151a268bc",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          2.389059998,
+          -7.699908516
+        ],
+        "rotation": [
+          90.0,
+          73.131342364,
+          -90.0
+        ],
+        "scale": [
+          6.165372268,
+          1.03353026,
+          1
+        ]
+      }
+    },
+    {
+      "id": "bb2f9257-2b66-4ceb-b778-0883a36456db",
+      "name": "Short trail · orange blocker 17",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a62b110c-835e-5dfb-90f6-0dd257137a21",
+        "material": "material/d1910bbe-c62f-57db-8c1e-27d9f8218d6e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          0.690940002,
+          -13.300091484
+        ],
+        "rotation": [
+          -90.0,
+          16.868657636,
+          90.0
+        ],
+        "scale": [
+          1.03353026,
+          0.313393047,
+          1
+        ]
+      }
+    },
+    {
+      "id": "e178dabe-8617-4d3c-a88f-429ea8c1042b",
+      "name": "Short trail · orange blocker 18",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/dadd12d2-f54d-5348-be5f-dd59ebf744cf",
+        "material": "material/0d2929c7-56c8-549b-b9fe-973f652ec0bb",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.0,
+          0.690940002,
+          -13.300091484
+        ],
+        "rotation": [
+          -90.0,
+          -73.131342364,
+          90.0
+        ],
+        "scale": [
+          6.165372268,
+          1.03353026,
+          1
+        ]
+      }
+    },
+    {
+      "id": "96246949-2d5c-44c4-8eba-8dc35de71fda",
+      "name": "Hut · red decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/5b4108a5-056c-5551-a0ab-f69bbd417945",
+        "material": "material/821a66f8-e663-5ca6-9a30-0edfcc2e25d2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          3.5,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          90.0
+        ],
+        "scale": [
+          1.4,
+          3.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5859ebf6-67f5-42e6-ae10-0243a5927937",
+      "name": "Hut · red decoration 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/62202a09-0455-52e6-b260-cd2414abd0be",
+        "material": "material/bc115091-baa2-577b-b6a6-834d845736e2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          3.5,
+          -17.6
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          3.0,
+          1.4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "26febee4-72e3-466d-bf8a-2022def2d1cc",
+      "name": "Mountains · rock decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/e4dcb2fd-6a19-5fec-9c4c-cca02dd12f2d",
+        "material": "material/fa6c4090-6ebc-529f-948f-16dfb95bc39e",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -15.0,
+          -6.0,
+          -34.0
+        ],
+        "rotation": [
+          0,
+          0,
+          90.0
+        ],
+        "scale": [
+          18.0,
+          16.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5d83292d-5030-4d2a-bf50-7c73bb12b720",
+      "name": "Mountains · rock decoration 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/fb45d322-00cb-5a4b-a373-9d3db72e95eb",
+        "material": "material/af6c471c-4265-5c8c-9f7f-f2b3751781f7",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -15.0,
+          -6.0,
+          -34.0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          13.0,
+          18.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "3b1f0bf3-479c-4d3f-a6f0-0866071fbb07",
+      "name": "Mountains · snowcap decoration 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/b9109998-6c57-56ae-b1ea-ee7424468b16",
+        "material": "material/5c5e62a3-e6f4-5820-914f-f376fa68e953",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -15.0,
+          5.0,
+          -33.95
+        ],
+        "rotation": [
+          0,
+          0,
+          90.0
+        ],
+        "scale": [
+          7.0,
+          5.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "11c85857-b7f4-4f3d-aadc-146ff93d5c14",
+      "name": "Mountains · snowcap decoration 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/c0f4a6c4-dddb-5065-8c5a-476e4eb1bef9",
+        "material": "material/e78bb742-3a76-5cfc-9119-3c50c834a178",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -15.0,
+          5.0,
+          -33.95
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          6.0,
+          7.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d024f4c4-6b50-496c-96e2-ec98dd0d5f70",
+      "name": "Mountains · snowcap decoration 3",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/2437d799-a540-5a58-8d41-db1a50556dea",
+        "material": "material/b6a3469a-93d5-5c3c-8838-383a0949ecf8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          4.0,
+          -6.0,
+          -36.0
+        ],
+        "rotation": [
+          0,
+          0,
+          90.0
+        ],
+        "scale": [
+          16.0,
+          14.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1303370d-da25-419f-8c18-44727c2ae5f9",
+      "name": "Mountains · snowcap decoration 4",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/a2ae74e8-5444-56d6-ba5e-5418b7be3528",
+        "material": "material/7b71716a-5b91-55d1-b698-d21ae5c28a92",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          4.0,
+          -6.0,
+          -36.0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          11.0,
+          16.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "fde67aab-a865-47a6-9c56-bddc679b602d",
+      "name": "Mountains · rock decoration 3",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/bd2e87a7-2876-58a6-b3df-58164653586e",
+        "material": "material/5f80b1f0-9774-5f38-a9f0-c1b8c0d5b884",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          17.0,
+          -6.0,
+          -31.0
+        ],
+        "rotation": [
+          0,
+          0,
+          90.0
+        ],
+        "scale": [
+          17.0,
+          15.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7d16237e-8db1-4fa7-ab39-6260e2e0823d",
+      "name": "Mountains · rock decoration 4",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/ca4c093a-dbd3-59ab-9ce3-23a7615017ab",
+        "material": "material/1dc8d289-9123-5606-830c-13d617d594a1",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          17.0,
+          -6.0,
+          -31.0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          16.0,
+          17.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ec3ea25a-b60a-4a39-a7c5-a0e8bae59995",
+      "name": "Mountains · snowcap decoration 5",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/6d38293a-4d1b-513e-905a-2ac04a982473",
+        "material": "material/911fa3dc-d283-52c6-be81-bf20357d93eb",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          17.0,
+          5.0,
+          -30.95
+        ],
+        "rotation": [
+          0,
+          0,
+          90.0
+        ],
+        "scale": [
+          6.0,
+          5.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "425ec960-eca4-4e84-ac1c-1068f03b3ea9",
+      "name": "Mountains · snowcap decoration 6",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/3c2f41aa-2e5a-5cf9-922c-cd27f4631462",
+        "material": "material/b90d1cfa-ae70-5881-b7d2-9bef77343837",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          17.0,
+          5.0,
+          -30.95
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          5.0,
+          6.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "238adfed-8e0f-5694-bc33-a001b77c0b7b",
+      "name": "Player spawn",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0,
+          "z": 8.2,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "1f983c83-6754-5c72-a66b-6fb33395ea5c",
+      "name": "Companion spawn",
+      "components": {
+        "transform": {
+          "x": 0.8,
+          "y": 0,
+          "z": 5.1,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "f38f2c0c-242e-5b63-84f9-91192f5f9261",
+      "name": "Bag mesh anchor",
+      "components": {
+        "transform": {
+          "x": 0.42,
+          "y": 0.9,
+          "z": 7.94,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "3b0565a3-3813-5195-b0e7-f5817582a0a4",
+      "name": "Sun",
+      "components": {
+        "transform": {
+          "x": 5,
+          "y": 7,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        },
+        "light": {
+          "kind": "directional",
+          "enabled": true,
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "range": 100,
+          "innerAngle": 25,
+          "outerAngle": 30,
+          "celestialRole": "Dynamic Celestial",
+          "celestialManualPhotometry": false,
+          "celestialDriver": "Earth Sun",
+          "intensity": 100000
+        }
+      }
+    },
+    {
+      "id": "4ee04abb-a0c4-5344-b1ca-862917c3b68b",
+      "name": "Moon",
+      "components": {
+        "transform": {
+          "x": -5,
+          "y": 7,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        },
+        "light": {
+          "kind": "directional",
+          "enabled": true,
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "range": 100,
+          "innerAngle": 25,
+          "outerAngle": 30,
+          "celestialRole": "Dynamic Celestial",
+          "celestialManualPhotometry": false,
+          "celestialDriver": "Earth Moon",
+          "intensity": 0.318
+        }
+      }
+    },
+    {
+      "id": "d23e2533-4c02-5e4d-ba6b-82766888561b",
+      "name": "Atmosphere",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": -2752,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        },
+        "atmosphere": {
+          "preset": "Earth clear sky",
+          "sun": "3b0565a3-3813-5195-b0e7-f5817582a0a4",
+          "moon": "4ee04abb-a0c4-5344-b1ca-862917c3b68b",
+          "stars": true,
+          "solarRadius": 0.26786
+        }
+      }
+    }
+  ]
+}

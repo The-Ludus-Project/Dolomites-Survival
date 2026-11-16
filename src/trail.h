@@ -63,14 +63,13 @@ struct TrailState final
 class Trail final
 {
 public:
-    Trail() noexcept;
+    void Reset(const Room& room, Player& outPlayer) noexcept;
 
     [[nodiscard]] bool Step(const Room& room, const Controls& controls, Player& inoutPlayer) noexcept;
     [[nodiscard]] const TrailState& GetState() const noexcept;
 
 private:
-    void reset(Player& outPlayer) noexcept;
-    void advanceCompanion() noexcept;
+    void advanceCompanion(const TrailLedge& ledge) noexcept;
     void applyArrival(const Player& player) noexcept;
 
     TrailState mState;
