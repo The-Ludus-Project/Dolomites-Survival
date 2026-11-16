@@ -1,0 +1,388 @@
+#include "presentation.h"
+
+#include <ludus/foundation/math/scalar.hpp>
+#include <ludus/foundation/time/time.hpp>
+#include <ludus/input/keyboard.h>
+#include <ludus/platform/base/window.h>
+
+#import <AppKit/AppKit.h>
+#import <CoreGraphics/CoreGraphics.h>
+
+#include <chrono>
+#include <cstdio>
+#include <string_view>
+#include <thread>
+
+namespace dolomites
+{
+namespace
+{
+namespace input = ludus::input;
+namespace platform = ludus::platform;
+namespace time = ludus::foundation::time;
+using ludus::foundation::uint64;
+
+constexpr uint32 WINDOW_WIDTH = 960;
+constexpr uint32 WINDOW_HEIGHT = 600;
+constexpr float64 MAX_CATCH_UP_SECONDS = 0.10;
+constexpr std::chrono::milliseconds IDLE_WAIT{2};
+constexpr uint64 TRACE_STEP_INTERVAL = 30;
+
+enum class Action : input::ActionId
+{
+    Forward,
+    Right,
+    Interact,
+    Reset,
+    Release,
+};
+
+constexpr input::Binding BINDINGS[]{
+    {.Action = static_cast<input::ActionId>(Action::Forward),
+     .Kind = input::ActionKind::Axis1D,
+     .PhysicalKey = input::Key::KeyW},
+    {.Action = static_cast<input::ActionId>(Action::Forward),
+     .Kind = input::ActionKind::Axis1D,
+     .Direction = input::AxisDirection::Negative,
+     .PhysicalKey = input::Key::KeyS},
+    {.Action = static_cast<input::ActionId>(Action::Right),
+     .Kind = input::ActionKind::Axis1D,
+     .PhysicalKey = input::Key::KeyD},
+    {.Action = static_cast<input::ActionId>(Action::Right),
+     .Kind = input::ActionKind::Axis1D,
+     .Direction = input::AxisDirection::Negative,
+     .PhysicalKey = input::Key::KeyA},
+    {.Action = static_cast<input::ActionId>(Action::Interact), .PhysicalKey = input::Key::KeyE},
+    {.Action = static_cast<input::ActionId>(Action::Reset), .PhysicalKey = input::Key::KeyR},
+    {.Action = static_cast<input::ActionId>(Action::Release), .PhysicalKey = input::Key::Escape},
+};
+
+class CocoaInput final
+{
+public:
+    ~CocoaInput()
+    {
+        releasePointer();
+        if (mMonitorOrNull != nil)
+        {
+            [NSEvent removeMonitor:mMonitorOrNull];
+        }
+        if (mWindowOrNull != nullptr)
+        {
+            mWindowOrNull->DetachKeyboardSink();
+        }
+    }
+
+    [[nodiscard]] bool Attach(platform::WindowBase& inoutWindow) noexcept
+    {
+        if (mKeyboard.IsValid() == false || mKeyboard.ReplaceBindings({BINDINGS}) != input::BindingStatus::Ok)
+        {
+            return false;
+        }
+        const platform::NativeWindowInfo native = inoutWindow.GetNativeWindowInfo();
+        if (native.System != platform::WindowSystem::Cocoa || native.CocoaWindow == nullptr)
+        {
+            return false;
+        }
+        mWindowOrNull = &inoutWindow;
+        mNativeOrNull = (__bridge NSWindow*)native.CocoaWindow;
+        mNativeOrNull.acceptsMouseMovedEvents = YES;
+        inoutWindow.AttachKeyboardSink({.OnRecord = Record, .OnReset = Reset, .UserData = this});
+
+        // The pinned SDK owns the window and keyboard. Its native window has no relative pointer
+        // API, so the game attaches an AppKit monitor scoped to that window.
+        constexpr NSEventMask POINTER_EVENTS = NSEventMaskLeftMouseDown | NSEventMaskMouseMoved |
+                                               NSEventMaskLeftMouseDragged | NSEventMaskRightMouseDragged |
+                                               NSEventMaskOtherMouseDragged;
+        mMonitorOrNull = [NSEvent
+            addLocalMonitorForEventsMatchingMask:POINTER_EVENTS
+                                         handler:^NSEvent*(NSEvent* event) {
+                                           if (event.window == mNativeOrNull && mNativeOrNull.isKeyWindow == YES &&
+                                               mNativeOrNull.isMainWindow == YES)
+                                           {
+                                               if (event.type == NSEventTypeLeftMouseDown)
+                                               {
+                                                   capturePointer();
+                                               }
+                                               else if (mPointer == PointerState::Captured)
+                                               {
+                                                   mDelta.X += static_cast<float32>(event.deltaX);
+                                                   mDelta.Y += static_cast<float32>(event.deltaY);
+                                               }
+                                           }
+                                           return event;
+                                         }];
+        return mMonitorOrNull != nil;
+    }
+
+    void RefreshFocus() noexcept
+    {
+        if (mNativeOrNull.isKeyWindow == NO || NSApp.isActive == NO)
+        {
+            releasePointer();
+        }
+    }
+
+    [[nodiscard]] PointerState GetPointerState() const noexcept
+    {
+        return mPointer;
+    }
+
+    [[nodiscard]] bool Consume(uint64 step, Controls& outControls) noexcept
+    {
+        outControls = {};
+        if (mKeyboard.ConsumeStep(step) != input::StepStatus::Ok)
+        {
+            return false;
+        }
+        if (mPointer != PointerState::Captured)
+        {
+            return true;
+        }
+        if (getAction(Action::Release).Pressed == true)
+        {
+            releasePointer();
+            // Cancel held actions on explicit release as well as on window focus loss.
+            mKeyboard.RequestReset(input::ResetReason::ExplicitLive, {.Focused = true});
+            return true;
+        }
+        outControls = {
+            .LookDelta = mDelta,
+            .Forward = getAction(Action::Forward).Value,
+            .Right = getAction(Action::Right).Value,
+            .shouldInteract = getAction(Action::Interact).Pressed,
+            .shouldReset = getAction(Action::Reset).Pressed,
+        };
+        mDelta = {};
+        return true;
+    }
+
+private:
+    static void Record(void* context, const input::KeyboardRecord& record) noexcept
+    {
+        (void)static_cast<CocoaInput*>(context)->mKeyboard.Ingest(record);
+    }
+
+    static void Reset(void* context, input::ResetReason reason, const input::FocusBaseline& baseline) noexcept
+    {
+        CocoaInput& bridge = *static_cast<CocoaInput*>(context);
+        bridge.mKeyboard.RequestReset(reason, baseline);
+        if (baseline.Focused == false)
+        {
+            bridge.releasePointer();
+        }
+    }
+
+    [[nodiscard]] input::ActionState getAction(Action action) const noexcept
+    {
+        input::ActionState result;
+        (void)mKeyboard.GetAction(static_cast<input::ActionId>(action), result);
+        return result;
+    }
+
+    void capturePointer() noexcept
+    {
+        if (mPointer == PointerState::Captured)
+        {
+            return;
+        }
+        mDelta = {};
+        const CGError error = CGAssociateMouseAndMouseCursorPosition(false);
+        if (error != kCGErrorSuccess)
+        {
+            mPointer = PointerState::Failed;
+            std::fprintf(stderr, "AppKit mouse capture failed (%d). Click the game window to retry.\n", error);
+            return;
+        }
+        [NSCursor hide];
+        mPointer = PointerState::Captured;
+    }
+
+    void releasePointer() noexcept
+    {
+        if (mPointer == PointerState::Captured)
+        {
+            (void)CGAssociateMouseAndMouseCursorPosition(true);
+            [NSCursor unhide];
+        }
+        mDelta = {};
+        mPointer = PointerState::Free;
+    }
+
+    input::InputSystem mKeyboard;
+    platform::WindowBase* mWindowOrNull = nullptr;
+    NSWindow* __weak mNativeOrNull = nil;
+    id mMonitorOrNull = nil;
+    math::Vector2 mDelta{};
+    PointerState mPointer = PointerState::Free;
+};
+
+void TraceStep(uint64 step, const Controls& controls, const Player& player) noexcept
+{
+    const bool hasLooked = controls.LookDelta.X != 0 || controls.LookDelta.Y != 0;
+    const bool hasMoved = controls.Forward != 0 || controls.Right != 0;
+    if (controls.shouldInteract == true || controls.shouldReset == true ||
+        (step % TRACE_STEP_INTERVAL == 0 && hasMoved == true) || hasLooked == true)
+    {
+        std::printf("tick=%llu feet=(%.3f, %.3f, %.3f) yaw=%.3f pitch=%.3f aimed=%d interact=%d switch=%s\n",
+                    static_cast<unsigned long long>(step),
+                    player.FeetWorld.X,
+                    player.FeetWorld.Y,
+                    player.FeetWorld.Z,
+                    static_cast<double>(player.Look.Yaw),
+                    static_cast<double>(player.Look.Pitch),
+                    player.isLookingAtSwitch,
+                    controls.shouldInteract,
+                    player.isSwitchOn == true ? "on" : "off");
+        std::fflush(stdout);
+    }
+}
+
+[[nodiscard]] bool StartApplication() noexcept
+{
+    // A Launch Services bundle may already be a regular AppKit app. Let the game
+    // own that lifecycle so the pinned Platform attaches to the existing NSApp.
+    NSApplication* application = [NSApplication sharedApplication];
+    if (application == nil || NSScreen.screens.count == 0 ||
+        (application.activationPolicy != NSApplicationActivationPolicyRegular &&
+         [application setActivationPolicy:NSApplicationActivationPolicyRegular] == NO))
+    {
+        return false;
+    }
+    [application finishLaunching];
+    return true;
+}
+
+void InstallQuitMenu(const platform::NativeWindowInfo& native) noexcept
+{
+    NSMenu* bar = [[NSMenu alloc] initWithTitle:@"Dolomites Survival"];
+    NSMenuItem* applicationItem = [[NSMenuItem alloc] initWithTitle:@"Dolomites Survival"
+                                                             action:nullptr
+                                                      keyEquivalent:@""];
+    NSMenu* menu = [[NSMenu alloc] initWithTitle:@"Dolomites Survival"];
+    NSMenuItem* quit = [[NSMenuItem alloc] initWithTitle:@"Quit Dolomites Survival"
+                                                  action:@selector(performClose:)
+                                           keyEquivalent:@"q"];
+    quit.target = (__bridge NSWindow*)native.CocoaWindow;
+    [menu addItem:quit];
+    applicationItem.submenu = menu;
+    [bar addItem:applicationItem];
+    NSApp.mainMenu = bar;
+}
+
+int Run(bool shouldTrace) noexcept
+{
+    Room room;
+    if (room.Initialize() == false)
+    {
+        std::fprintf(stderr, "Could not cook the room collision geometry.\n");
+        return 1;
+    }
+    platform::WindowManager manager;
+    ludus::foundation::UniquePtr<platform::Window> window;
+    if (StartApplication() == false || manager.Initialize({}) == false)
+    {
+        std::fprintf(stderr,
+                     "Could not initialize Cocoa (screens %lu, activation policy %ld). "
+                     "Launch from the logged-in macOS desktop.\n",
+                     static_cast<unsigned long>(NSScreen.screens.count),
+                     static_cast<long>(NSApp.activationPolicy));
+        return 1;
+    }
+    if (manager.CreateWindow({.Name = "Dolomites Survival", .Width = WINDOW_WIDTH, .Height = WINDOW_HEIGHT}, window) ==
+        false)
+    {
+        std::fprintf(stderr, "Could not create the Cocoa game window.\n");
+        return 1;
+    }
+    InstallQuitMenu(window->GetNativeWindowInfo());
+    CocoaInput inputBridge;
+    if (inputBridge.Attach(*window) == false)
+    {
+        std::fprintf(stderr, "Could not attach the game controls to the Cocoa window.\n");
+        return 1;
+    }
+    NSData* fontOrNull = [NSData dataWithContentsOfFile:@"/System/Library/Fonts/Supplemental/Arial.ttf"];
+    if (fontOrNull == nil)
+    {
+        std::fprintf(stderr, "Could not open macOS Arial.ttf for the in-game HUD.\n");
+        return 1;
+    }
+    Presentation presentation;
+    if (presentation.Initialize(window->GetNativeWindowInfo(),
+                                room,
+                                {static_cast<const uint8*>(fontOrNull.bytes), fontOrNull.length}) == false)
+    {
+        return 1;
+    }
+
+    Player player;
+    uint64 previous = time::NowTicks();
+    uint64 step = 0;
+    float64 accumulator = 0;
+    bool hasPresented = false;
+    while (true)
+    {
+        @autoreleasepool
+        {
+            if (window->HandleEvent({}) == false)
+            {
+                return 0;
+            }
+            inputBridge.RefreshFocus();
+            const uint64 now = time::NowTicks();
+            const float64 elapsed =
+                static_cast<float64>(now - previous) / static_cast<float64>(time::NANOSECONDS_PER_SECOND);
+            previous = now;
+            accumulator = math::Min(accumulator + elapsed, MAX_CATCH_UP_SECONDS);
+            while (accumulator >= TICK_SECONDS)
+            {
+                Controls controls;
+                ++step;
+                if (inputBridge.Consume(step, controls) == false || room.Step(controls, player) == false)
+                {
+                    std::fprintf(stderr,
+                                 "The room simulation failed at tick %llu.\n",
+                                 static_cast<unsigned long long>(step));
+                    return 1;
+                }
+                if (shouldTrace == true)
+                {
+                    TraceStep(step, controls, player);
+                }
+                accumulator -= TICK_SECONDS;
+            }
+            const platform::NativeWindowInfo native = window->GetNativeWindowInfo();
+            const FrameResult frame =
+                presentation.Draw(player, inputBridge.GetPointerState(), native.Width, native.Height);
+            if (frame == FrameResult::Failed)
+            {
+                std::fprintf(stderr, "Could not present the room.\n");
+                return 1;
+            }
+            if (frame == FrameResult::Presented && hasPresented == false)
+            {
+                hasPresented = true;
+                std::printf("Dolomites Survival presented its first native Metal frame.\n");
+                std::fflush(stdout);
+            }
+            std::this_thread::sleep_for(IDLE_WAIT);
+        }
+    }
+}
+} // namespace
+} // namespace dolomites
+
+int main(int argc, const char* argv[])
+{
+    const bool shouldTrace = argc == 2 && std::string_view(argv[1]) == "--trace-input";
+    if (argc != 1 && shouldTrace == false)
+    {
+        std::fprintf(stderr, "Usage: Dolomites_Survival [--trace-input]\n");
+        return 2;
+    }
+    @autoreleasepool
+    {
+        return dolomites::Run(shouldTrace);
+    }
+}

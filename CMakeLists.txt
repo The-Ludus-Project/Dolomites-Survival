@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.29)
+# Ludus project setup supplies the C++ driver and its libc++ flags. Use the same
+# toolchain for the small Cocoa adapter in a fresh build.
+if(DEFINED CMAKE_CXX_COMPILER AND NOT DEFINED CMAKE_OBJCXX_COMPILER)
+    set(CMAKE_OBJCXX_COMPILER "${CMAKE_CXX_COMPILER}")
+endif()
+set(CMAKE_OBJCXX_FLAGS_INIT "${CMAKE_CXX_FLAGS}")
+project(DolomitesSurvival LANGUAGES CXX OBJCXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_OBJCXX_STANDARD 23)
+set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+set(CMAKE_OBJCXX_EXTENSIONS OFF)
+
+find_package(Ludus 0.1.0 EXACT CONFIG REQUIRED COMPONENTS
+    FoundationTime GameplayCamera GraphicsRenderer GraphicsText Input PhysicsCollision Platform Text)
+set(dolomites_ludus_revision "cbd847a7cf90e3301be169186d75d43cba7572ec")
+if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
+   OR NOT Ludus_BUILD_FLAVOR STREQUAL "Development"
+   OR NOT Ludus_TARGET_TRIPLE STREQUAL "arm64-apple-darwin")
+    message(FATAL_ERROR
+        "Select the arm64 macOS Development Ludus SDK at ${dolomites_ludus_revision}. "
+        "Found ${Ludus_SOURCE_REVISION} (${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}).")
+endif()
+
+add_library(dolomites_room STATIC src/room.cpp)
+target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::PhysicsCollision)
+target_compile_options(dolomites_room PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
+
+add_executable(Dolomites_Survival MACOSX_BUNDLE src/main.mm src/presentation.cpp)
+set_target_properties(Dolomites_Survival PROPERTIES
+    MACOSX_BUNDLE_BUNDLE_NAME "Dolomites Survival"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "org.ludus.dolomites-survival")
+target_link_libraries(Dolomites_Survival PRIVATE dolomites_room
+    Ludus::FoundationTime Ludus::GraphicsRenderer Ludus::GraphicsText Ludus::Input Ludus::Platform Ludus::Text
+    "-framework AppKit" "-framework CoreGraphics")
+target_compile_options(Dolomites_Survival PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions
+    "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
+# The renderer recipes use ludus_compile_shader and need the pinned Slang compiler.
+ludus_compile_renderer_shaders(TARGET Dolomites_Survival SHADERS renderer_flat renderer_composite renderer_overlay)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(dolomites_room_tests tests/room_tests.cpp)
+    target_link_libraries(dolomites_room_tests PRIVATE dolomites_room)
+    target_compile_options(dolomites_room_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
+    add_test(NAME dolomites_room COMMAND dolomites_room_tests)
+endif()

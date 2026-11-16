@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "name": "Dolomites Survival",
+  "provider": "cmake",
+  "source_dir": ".",
+  "preset": "macos-clang-development",
+  "target": "Dolomites_Survival",
+  "run": {
+    "cwd": ".",
+    "args": []
+  },
+  "engine": {
+    "version": "0.1.0",
+    "components": [
+      "FoundationTime",
+      "GameplayCamera",
+      "GraphicsRenderer",
+      "GraphicsText",
+      "Input",
+      "PhysicsCollision",
+      "Platform",
+      "Text"
+    ],
+    "features": []
+  },
+  "template": {
+    "id": "minimal",
+    "version": 7
+  }
+}
