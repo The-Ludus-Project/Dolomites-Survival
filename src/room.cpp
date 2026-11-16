@@ -78,6 +78,7 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mSurfaceCount = 0;
     mHasSurfaceOverflow = false;
     mLevel = level;
+    mTerrain = {};
     if (level == Level::Trail)
     {
         if (assetRootOrNull == nullptr || loadTrail(assetRootOrNull) == false)
@@ -88,6 +89,17 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     else
     {
         buildTestRoom();
+    }
+    if (mTerrain.hasCollider == true)
+    {
+        const collision::TriangleMeshSource source{
+            {mTerrain.PositionsWorld.GetData(), mTerrain.PositionsWorld.GetSize()},
+            {mTerrain.Indices.GetData(), mTerrain.Indices.GetSize()},
+        };
+        if (collision::TriangleMesh::TryCook(source, {}, mTerrainSupport).Result != collision::Status::Success)
+        {
+            return false;
+        }
     }
     return mHasSurfaceOverflow == false && cook(SurfaceRole::Support, mSupport) &&
            cook(SurfaceRole::Blocker, mBlockers) && (level == Level::Trail || cook(SurfaceRole::Switch, mSwitch));
@@ -257,6 +269,11 @@ void Room::buildTestRoom() noexcept
             SurfaceRole::Switch);
 }
 
+const TerrainGeometry& Room::GetTerrain() const noexcept
+{
+    return mTerrain;
+}
+
 ludus::foundation::BorrowedView<const Surface> Room::GetSurfaces() const noexcept
 {
     return {mSurfaces, mSurfaceCount};
@@ -311,10 +328,28 @@ bool Room::moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) cons
     return true;
 }
 
+collision::Status Room::castGround(const collision::RaycastInput& query,
+                                   collision::RaycastResult& outHit) const noexcept
+{
+    const collision::Status support = mSupport.RaycastClosest(query, outHit);
+    if (support != collision::Status::Success || mTerrain.hasCollider == false)
+    {
+        return support;
+    }
+    collision::RaycastResult terrainHit;
+    const collision::Status terrain = mTerrainSupport.RaycastClosest(query, terrainHit);
+    if (terrain == collision::Status::Success && terrainHit.HasHit == true &&
+        (outHit.HasHit == false || terrainHit.DistanceMeters < outHit.DistanceMeters))
+    {
+        outHit = terrainHit;
+    }
+    return terrain;
+}
+
 bool Room::findFloor(Player& inoutPlayer) const noexcept
 {
     collision::RaycastResult hit;
-    if (mSupport.RaycastClosest(MakeSupportRay(inoutPlayer.FeetWorld), hit) != collision::Status::Success)
+    if (castGround(MakeSupportRay(inoutPlayer.FeetWorld), hit) != collision::Status::Success)
     {
         return false;
     }
@@ -329,7 +364,7 @@ bool Room::findFloor(Player& inoutPlayer) const noexcept
             {
                 collision::RaycastResult corner;
                 const math::Vector3d cornerWorld = inoutPlayer.FeetWorld + math::Vector3d{x, 0, z};
-                if (mSupport.RaycastClosest(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
+                if (castGround(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
                 {
                     return false;
                 }
@@ -409,7 +444,7 @@ StepUpResult Room::TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) c
 
     collision::RaycastResult floor;
     if (mBlockers.CastBoxClosest(MakeBodyCast(landingWorld, isCrouched), hit) != collision::Status::Success ||
-        mSupport.RaycastClosest(MakeSupportRay(landingWorld), floor) != collision::Status::Success)
+        castGround(MakeSupportRay(landingWorld), floor) != collision::Status::Success)
     {
         return StepUpResult::QueryFailed;
     }

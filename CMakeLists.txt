@@ -25,7 +25,7 @@ if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
         "Found ${Ludus_SOURCE_REVISION} (${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}).")
 endif()
 
-add_library(dolomites_room STATIC src/room.cpp src/trail.cpp src/trail_world.cpp)
+add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/trail_world.cpp)
 target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::PhysicsCollision
     PRIVATE Ludus::FoundationParsingJson Ludus::Resources Ludus::SceneCook)
 target_compile_options(dolomites_room PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)

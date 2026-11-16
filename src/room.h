@@ -1,5 +1,7 @@
 #pragma once
 
+#include "terrain.h"
+
 #include <ludus/foundation/base/pointer.hpp>
 #include <ludus/foundation/math/transform.hpp>
 #include <ludus/gameplay/camera/control.hpp>
@@ -115,6 +117,7 @@ public:
     {
         return mCompanionStartWorld;
     }
+    [[nodiscard]] const TerrainGeometry& GetTerrain() const noexcept;
     [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
     [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
     [[nodiscard]] StepUpResult TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept;
@@ -133,6 +136,8 @@ private:
     [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) const noexcept;
     [[nodiscard]] bool updateStance(bool shouldToggle, Player& inoutPlayer) const noexcept;
     [[nodiscard]] bool findFloor(Player& inoutPlayer) const noexcept;
+    [[nodiscard]] collision::Status castGround(const collision::RaycastInput& query,
+                                               collision::RaycastResult& outHit) const noexcept;
     [[nodiscard]] bool findSwitch(Player& inoutPlayer) const noexcept;
 
     Surface mSurfaces[MAX_SURFACES]{};
@@ -143,6 +148,8 @@ private:
     math::Vector3d mPlayerStartWorld{};
     math::Vector3d mCompanionStartWorld{};
     math::Vector3d mBagStartWorld{};
+    TerrainGeometry mTerrain;
+    collision::TriangleMesh mTerrainSupport;
     collision::TriangleMesh mSupport;
     collision::TriangleMesh mBlockers;
     collision::TriangleMesh mSwitch;

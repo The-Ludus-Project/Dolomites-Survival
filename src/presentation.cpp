@@ -30,6 +30,7 @@ constexpr std::chrono::milliseconds RETRY_INTERVAL{1};
 constexpr float32 FIELD_OF_VIEW = 1.13F;
 constexpr float32 NEAR_METRES = 0.06F;
 constexpr float32 FAR_METRES = 40.0F;
+constexpr float32 TERRAIN_FAR_METRES = 900.0F;
 constexpr uint32 FONT_PIXEL_HEIGHT = 26;
 constexpr uint64 FONT_VERSION = 1;
 constexpr uint32 TRIANGLE_INDEX_COUNT = 3;
@@ -62,8 +63,11 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
     return false;
 }
 
-[[nodiscard]] bool
-ComputeView(const Player& player, uint32 width, uint32 height, renderer::ViewDescription& outView) noexcept
+[[nodiscard]] bool ComputeView(const Player& player,
+                               uint32 width,
+                               uint32 height,
+                               float32 farMetres,
+                               renderer::ViewDescription& outView) noexcept
 {
     math::Quaternion orientation;
     if (camera::TryComputeControlOrientation(player.Look, orientation) != camera::CameraStatus::Success)
@@ -76,7 +80,7 @@ ComputeView(const Player& player, uint32 width, uint32 height, renderer::ViewDes
     math::Matrix4 viewToClip;
     const float32 aspect = static_cast<float32>(width) / static_cast<float32>(height);
     if (math::TryLookAt(eyeWorld, eyeWorld + forwardWorld, {0, 1, 0}, worldToView) != math::MathStatus::Success ||
-        math::TryPerspectiveReverseZ(FIELD_OF_VIEW, aspect, NEAR_METRES, FAR_METRES, viewToClip) !=
+        math::TryPerspectiveReverseZ(FIELD_OF_VIEW, aspect, NEAR_METRES, farMetres, viewToClip) !=
             math::MathStatus::Success)
     {
         return false;
@@ -120,8 +124,10 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         std::fprintf(stderr, "The room requires a native Metal device.\n");
         return false;
     }
-    const uint32 surfaceCount = static_cast<uint32>(room.GetSurfaces().GetSize());
-    const renderer::Limits limits{.Meshes = surfaceCount, .Objects = surfaceCount};
+    mHasTerrain = room.GetTerrain().Indices.GetSize() != 0;
+    const uint32 drawCapacity =
+        static_cast<uint32>(room.GetSurfaces().GetSize() + (mHasTerrain == true ? TERRAIN_SHADE_COUNT : 0));
+    const renderer::Limits limits{.Meshes = drawCapacity, .Objects = drawCapacity};
     if (IsAccepted(mRenderer.Initialize(mDevice,
                                         shaders::renderer_flat::Vertex(),
                                         shaders::renderer_flat::Fragment(),
@@ -174,7 +180,72 @@ bool Presentation::initializeRoom(const Room& room) noexcept
         }
         ++mItemCount;
     }
-    return mRenderer.CreateSnapshot(mItems, mItemCount, mRoom) == rhi::RasterStatus::Ready;
+    return initializeTerrain(room.GetTerrain()) &&
+           mRenderer.CreateSnapshot(mItems, mItemCount, mRoom) == rhi::RasterStatus::Ready;
+}
+
+bool Presentation::initializeTerrain(const TerrainGeometry& terrain) noexcept
+{
+    if (mHasTerrain == false)
+    {
+        return true;
+    }
+
+    // The flat shader uses one tint per draw. Group faces by slope lighting while
+    // keeping every rendered triangle in the same geometry used for collision.
+    constexpr math::Vector3 LIGHT_DIRECTION_WORLD{0.45F, 0.78F, 0.43F};
+    constexpr math::Vector4 PALETTE[TERRAIN_SHADE_COUNT]{
+        {0.19F, 0.23F, 0.26F, 1},
+        {0.28F, 0.32F, 0.35F, 1},
+        {0.40F, 0.43F, 0.45F, 1},
+        {0.53F, 0.55F, 0.55F, 1},
+        {0.67F, 0.67F, 0.64F, 1},
+    };
+    ludus::foundation::Array<uint32> shadedIndices[TERRAIN_SHADE_COUNT];
+    for (usize offset = 0; offset < terrain.Indices.GetSize(); offset += TRIANGLE_INDEX_COUNT)
+    {
+        const uint32 first = terrain.Indices[offset];
+        const uint32 second = terrain.Indices[offset + 1];
+        const uint32 third = terrain.Indices[offset + 2];
+        const math::Vector3 originWorld = terrain.PositionsWorld[first];
+        math::Vector3 normalWorld;
+        if (math::TryNormalize(
+                math::Cross(terrain.PositionsWorld[second] - originWorld, terrain.PositionsWorld[third] - originWorld),
+                normalWorld) != math::MathStatus::Success)
+        {
+            return false;
+        }
+        constexpr float32 LAST_SHADE = TERRAIN_SHADE_COUNT - 1;
+        const float32 light = math::Clamp(math::Dot(normalWorld, LIGHT_DIRECTION_WORLD), 0.0F, 1.0F);
+        const usize shade = static_cast<usize>(light * LAST_SHADE + 0.5F);
+        if (shadedIndices[shade].TryAddRange({terrain.Indices.GetData() + offset, TRIANGLE_INDEX_COUNT}) == false)
+        {
+            return false;
+        }
+    }
+    for (usize shade = 0; shade < TERRAIN_SHADE_COUNT; ++shade)
+    {
+        const ludus::foundation::Array<uint32>& indices = shadedIndices[shade];
+        if (indices.GetSize() == 0)
+        {
+            continue;
+        }
+        renderer::SceneItem& item = mItems[mItemCount];
+        const renderer::MeshDescription mesh{terrain.PositionsWorld.GetData(),
+                                             terrain.PositionsWorld.GetSize(),
+                                             indices.GetData(),
+                                             indices.GetSize()};
+        if (IsAccepted(mRenderer.CreateMesh(mesh, item.Geometry)) == false ||
+            WaitForRaster("Heightmap terrain", [this, &item] { return mRenderer.GetStatus(item.Geometry); }) == false)
+        {
+            return false;
+        }
+        item.SourceId = mItemCount + 1;
+        item.Material.Color = PALETTE[shade];
+        mRoles[mItemCount] = SurfaceRole::Decoration;
+        ++mItemCount;
+    }
+    return true;
 }
 
 bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
@@ -488,7 +559,9 @@ FrameResult Presentation::Draw(const Player& player,
         hud.Hint = trailOrNull->Hint;
     }
     renderer::ViewDescription viewDescription;
-    if (ComputeView(player, width, height, viewDescription) == false || updateHud(hud) == false)
+    if (ComputeView(player, width, height, mHasTerrain == true ? TERRAIN_FAR_METRES : FAR_METRES, viewDescription) ==
+            false ||
+        updateHud(hud) == false)
     {
         return FrameResult::Failed;
     }

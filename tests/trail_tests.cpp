@@ -86,6 +86,49 @@ bool IsReset(const Playtest& test) noexcept
 constexpr float64 FORK_TEST_Z = 1.70;
 constexpr int COMPANION_ARRIVAL_TICKS = 1800;
 
+bool TestTerrain(Playtest& inoutTest) noexcept
+{
+    const TerrainGeometry& terrain = inoutTest.Level.GetTerrain();
+    constexpr usize GRID_EDGE = 61;
+    constexpr usize INDEX_COUNT = (GRID_EDGE - 1) * (GRID_EDGE - 1) * 6;
+    constexpr float64 FOOTPRINT_METRES = 600;
+    constexpr float64 SAMPLE_SPACING_METRES = 10;
+    constexpr float64 START_X = 18;
+    constexpr float64 START_Z = 2.6;
+    constexpr float64 START_ELEVATION = -4.007446;
+    constexpr float64 EAST_ELEVATION = -7.404334;
+    constexpr float64 HEIGHT_TOLERANCE = 0.025;
+    constexpr float64 WALK_DISTANCE = 5;
+    constexpr float64 DROP_DISTANCE = 0.25;
+    constexpr int SETTLE_TICKS = 120;
+    if (Require(terrain.hasCollider && terrain.PositionsWorld.GetSize() == GRID_EDGE * GRID_EDGE &&
+                    terrain.Indices.GetSize() == INDEX_COUNT,
+                "load the complete authored terrain with a collider") == false)
+    {
+        return false;
+    }
+    const math::Vector3 footprint = terrain.PositionsWorld[GRID_EDGE * GRID_EDGE - 1] - terrain.PositionsWorld[0];
+    if (Require(footprint.X == FOOTPRINT_METRES && footprint.Z == FOOTPRINT_METRES,
+                "apply the World scale to the terrain mesh") == false)
+    {
+        return false;
+    }
+
+    inoutTest.View.FeetWorld = {START_X, START_ELEVATION + DROP_DISTANCE, START_Z};
+    if (Require(inoutTest.Wait(SETTLE_TICKS) &&
+                    math::Abs(inoutTest.View.FeetWorld.Y - START_ELEVATION) < HEIGHT_TOLERANCE,
+                "land on the imported heightmap beyond the trail decks") == false ||
+        Require(inoutTest.WalkTo(START_X + WALK_DISTANCE, START_Z) && inoutTest.Wait(SETTLE_TICKS),
+                "walk down the imported slope") == false)
+    {
+        return false;
+    }
+    const float64 progress = (inoutTest.View.FeetWorld.X - START_X) / SAMPLE_SPACING_METRES;
+    const float64 expectedElevation = START_ELEVATION + progress * (EAST_ELEVATION - START_ELEVATION);
+    return Require(math::Abs(inoutTest.View.FeetWorld.Y - expectedElevation) < HEIGHT_TOLERANCE,
+                   "walking height follows the interpolated heightmap triangle");
+}
+
 bool TestCrouch(Playtest& inoutTest) noexcept
 {
     Playtest& test = inoutTest;
@@ -268,6 +311,7 @@ int main(int argumentCount, const char* arguments[])
     }
     Playtest test;
     if (Require(test.Level.Initialize(Level::Trail, arguments[1]), "cook the traversal scene") == false ||
+        TestTerrain(test) == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "start at the refuge") == false ||
         TestCrouch(test) == false ||
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after crouching and looking") == false ||
@@ -279,6 +323,7 @@ int main(int argumentCount, const char* arguments[])
     {
         return 1;
     }
-    std::puts("Passed crouch clearance, bag handoff, both routes, daylight, arrival, companion rest, and restart.");
+    std::puts("Passed terrain collision, crouch clearance, bag handoff, both routes, daylight, arrival, companion "
+              "rest, and restart.");
     return 0;
 }

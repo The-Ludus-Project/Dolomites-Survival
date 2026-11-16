@@ -339,6 +339,15 @@ int Run(Level level, bool shouldTrace) noexcept
                     frontWorld.X,
                     frontWorld.Y,
                     frontWorld.Z);
+        const TerrainGeometry& terrain = room.GetTerrain();
+        if (terrain.Indices.GetSize() != 0)
+        {
+            constexpr usize INDICES_PER_TRIANGLE = 3;
+            std::printf("Heightmap loaded with %zu vertices and %zu triangles. Static Collider %s.\n",
+                        terrain.PositionsWorld.GetSize(),
+                        terrain.Indices.GetSize() / INDICES_PER_TRIANGLE,
+                        terrain.hasCollider == true ? "enabled" : "disabled");
+        }
         std::fflush(stdout);
     }
     uint64 previous = time::NowTicks();

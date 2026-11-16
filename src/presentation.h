@@ -107,13 +107,16 @@ private:
     };
 
     [[nodiscard]] bool initializeRoom(const Room& room) noexcept;
+    [[nodiscard]] bool initializeTerrain(const TerrainGeometry& terrain) noexcept;
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
     [[nodiscard]] bool
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
 
-    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES;
+    bool mHasTerrain = false;
+    static constexpr usize TERRAIN_SHADE_COUNT = 5;
+    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES + TERRAIN_SHADE_COUNT;
 
     rhi::DeviceHandle mDevice{};
     rhi::SurfaceHandle mSurface{};
