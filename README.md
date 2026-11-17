@@ -52,6 +52,8 @@ The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.
 
 ## Verification
 
+For Milestone 4, use the [solo playtest guide](docs/milestone-4-playtest.md) to build the candidate, observe two fresh players, and record what each player understood.
+
 `ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the trail and shutter tests, and two World-edit regressions. The ledge test measures the drawn riser and the player's collision stop after moving it in a temporary World. The lighting test changes the saved Earth observer time and disables the Moon and stars. It checks the Sun and Moon directions, direct illumination, lunar disk and star field supplied to the renderer. The trail tests check heightmap dimensions, landing and walking on the imported slope, all 240 perimeter vertices, render-only surroundings, crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting. They also cover profile selection, locked selection on the trail, who needs a rest at the hut, cord use, view movement while bracing, stepping clear, the gust timeout, and a single fuel charge across repeated interactions and arrival.
 
 For the lighting playtest, the native game showed a blue morning sky and cool mountain shadows at 10:00. Changing the Sun’s Earth observer time to 16:45 in Properties, saving, and launching again warmed the mountain faces and changed the sky through the refuge doorway. Both launches used the editor’s Build and Run action through the isolated harness.
