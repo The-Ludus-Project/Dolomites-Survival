@@ -371,9 +371,24 @@ int Run(Level level, bool shouldTrace) noexcept
         return 1;
     }
     Presentation presentation;
+    NSData* trailGraphOrNull = nil;
+    if (isTrail == true)
+    {
+        NSURL* urlOrNull = [NSBundle.mainBundle URLForResource:@"trail_raster" withExtension:@"lurgrt"];
+        if (urlOrNull != nil)
+        {
+            trailGraphOrNull = [NSData dataWithContentsOfURL:urlOrNull];
+        }
+        if (trailGraphOrNull == nil)
+        {
+            std::fprintf(stderr, "Could not read the bundled trail render graph. Build the game and Run again.\n");
+            return 1;
+        }
+    }
     if (presentation.Initialize(window->GetNativeWindowInfo(),
                                 room,
-                                {static_cast<const uint8*>(fontOrNull.bytes), fontOrNull.length}) == false)
+                                {static_cast<const uint8*>(fontOrNull.bytes), fontOrNull.length},
+                                {static_cast<const uint8*>(trailGraphOrNull.bytes), trailGraphOrNull.length}) == false)
     {
         return 1;
     }

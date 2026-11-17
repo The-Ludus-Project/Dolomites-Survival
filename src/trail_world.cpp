@@ -4,6 +4,7 @@
 #include <ludus/foundation/base/core.h>
 #include <ludus/foundation/math/scalar.hpp>
 #include <ludus/foundation/parsing/json.hpp>
+#include <ludus/gameplay/world/celestial_transform.hpp>
 #include <ludus/runtime/resources/scene.h>
 
 #include <cstdio>
@@ -14,6 +15,8 @@ namespace dolomites
 namespace
 {
 namespace scene_cook = ludus::content::scene_cook;
+namespace celestial = ludus::gameplay::world;
+namespace renderer = ludus::graphics::renderer;
 namespace resources = ludus::resources;
 using ludus::foundation::Array;
 namespace parsing = ludus::foundation::parsing;
@@ -141,6 +144,237 @@ constexpr usize BASIS_VALUES = 9;
         return false;
     }
     outTerrainToWorld = math::ToAffine3(terrain);
+    return true;
+}
+
+struct EarthObserver final
+{
+    float64 Days = 0;
+    float64 Latitude = 0;
+    float64 Longitude = 0;
+};
+
+[[nodiscard]] bool ReadEarthObserver(JsonValue value, EarthObserver& outObserver) noexcept
+{
+    return value.Get("celestialTime").Number(outObserver.Days) == true &&
+           value.Get("celestialLatitude").Number(outObserver.Latitude) == true &&
+           value.Get("celestialLongitude").Number(outObserver.Longitude) == true;
+}
+
+struct LinkedLight final
+{
+    renderer::DirectLight Direct;
+    math::Vector3 BoundaryIlluminance{};
+    celestial::EarthCelestialLighting Earth;
+    bool isAutomatic = false;
+};
+
+[[nodiscard]] JsonValue FindEntityComponents(JsonValue entities, std::string_view id) noexcept
+{
+    for (usize index = 0; index < entities.Count(); ++index)
+    {
+        const JsonValue entity = entities.At(index);
+        std::string_view entityId;
+        if (entity.Get("id").String(entityId) == true && entityId == id)
+        {
+            return entity.Get("components");
+        }
+    }
+    return {};
+}
+
+[[nodiscard]] bool ReadLinkedLight(JsonValue components,
+                                   JsonValue observer,
+                                   uint64 sourceId,
+                                   LinkedLight& outLight) noexcept
+{
+    constexpr float64 MAX_LIGHT_LUX = 1'000'000;
+    constexpr std::string_view DIRECTIONAL = "directional";
+    std::string_view kind;
+    const JsonValue light = components.Get("light");
+    const JsonValue transform = components.Get("transform");
+    math::Vector3 angles;
+    math::Quaternion rotation;
+    bool isEnabled = false;
+    float64 intensity = 0;
+    LinkedLight resolved;
+    math::Vector3& color = resolved.Direct.Color;
+    if (light.Get("kind").String(kind) == false || kind != DIRECTIONAL ||
+        light.Get("enabled").Boolean(isEnabled) == false ||
+        light.Get("intensity").Number(intensity) == false || math::IsFinite(intensity) == false ||
+        intensity < 0 || intensity > MAX_LIGHT_LUX ||
+        Number(light.Get("r"), color.X) == false || Number(light.Get("g"), color.Y) == false ||
+        Number(light.Get("b"), color.Z) == false ||
+        color.X < 0 || color.X > 1 || color.Y < 0 || color.Y > 1 || color.Z < 0 || color.Z > 1 ||
+        Number(transform.Get("rx"), angles.X) == false || Number(transform.Get("ry"), angles.Y) == false ||
+        Number(transform.Get("rz"), angles.Z) == false || ReadRotation(angles, rotation) == false)
+    {
+        return false;
+    }
+    resolved.Direct.SourceId = sourceId;
+    resolved.Direct.Intensity = isEnabled == true ? static_cast<float32>(intensity) : 0;
+    if (light.Get("rasterShadows").Valid() == true &&
+        light.Get("rasterShadows").Boolean(resolved.Direct.ShouldCastRasterShadows) == false)
+    {
+        return false;
+    }
+    resolved.BoundaryIlluminance = resolved.Direct.Color * resolved.Direct.Intensity;
+    std::string_view role;
+    static_cast<void>(light.Get("celestialRole").String(role));
+    if (role == "Dynamic Celestial")
+    {
+        std::string_view driver;
+        bool usesManualPhotometry = false;
+        const JsonValue manualPhotometry = light.Get("celestialManualPhotometry");
+        EarthObserver location;
+        if (light.Get("celestialDriver").String(driver) == false ||
+            (driver != "Earth Sun" && driver != "Earth Moon") ||
+            (manualPhotometry.Valid() == true && manualPhotometry.Boolean(usesManualPhotometry) == false) ||
+            ReadEarthObserver(observer, location) == false)
+        {
+            return false;
+        }
+        const celestial::EarthCelestialBody body =
+            driver == "Earth Sun" ? celestial::EarthCelestialBody::Sun : celestial::EarthCelestialBody::Moon;
+        if (celestial::TrySampleEarthCelestialLighting(
+                body, location.Days, location.Latitude, location.Longitude, resolved.Earth) == false)
+        {
+            return false;
+        }
+        rotation = resolved.Earth.Transform.Rotation;
+        resolved.isAutomatic = usesManualPhotometry == false;
+        if (resolved.isAutomatic == true && isEnabled == true)
+        {
+            resolved.BoundaryIlluminance = resolved.Earth.BoundaryIlluminance;
+            const math::Vector3 ground = resolved.Earth.GroundIlluminance;
+            resolved.Direct.Intensity = math::Max(ground.X, math::Max(ground.Y, ground.Z));
+            if (resolved.Direct.Intensity > 0)
+            {
+                color = ground / resolved.Direct.Intensity;
+            }
+        }
+        if (resolved.Earth.Transform.IsAboveHorizon == false)
+        {
+            resolved.Direct.Intensity = 0;
+        }
+    }
+    resolved.Direct.Direction = math::Rotate(rotation, {0, 0, -1});
+    outLight = resolved;
+    return true;
+}
+
+void ApplyEarthNightSky(JsonValue observer, renderer::CelestialBackgroundDescription& inoutBackground) noexcept
+{
+    EarthObserver location;
+    celestial::EarthNightSkySample sky;
+    if (inoutBackground.StarRadiance == 0 || ReadEarthObserver(observer, location) == false ||
+        celestial::TrySampleEarthNightSky(location.Days, location.Latitude, location.Longitude, sky) == false)
+    {
+        return;
+    }
+    constexpr float32 MILKY_WAY_RADIANCE = 0.045F; // Matches the editor's dark-sky band in linear nits.
+    inoutBackground.MilkyWayRadiance = MILKY_WAY_RADIANCE;
+    inoutBackground.GalacticNorthWorld = sky.GalacticNorthWorld;
+    inoutBackground.GalacticCenterWorld = sky.GalacticCenterWorld;
+    static_assert(celestial::EARTH_VISIBLE_PLANET_COUNT <= renderer::ATMOSPHERE_PLANET_CAPACITY);
+    for (usize index = 0; index < sky.Planets.GetSize(); ++index)
+    {
+        inoutBackground.Planets[index] = {sky.Planets[index].DirectionWorld, sky.Planets[index].Illuminance};
+    }
+}
+
+[[nodiscard]] bool ReadWorldLighting(JsonValue root, JsonValue entities, WorldLighting& outLighting) noexcept
+{
+    constexpr uint64 SUN_SOURCE_ID = 1;
+    constexpr uint64 MOON_SOURCE_ID = 2;
+    JsonValue components;
+    for (usize index = 0; index < entities.Count(); ++index)
+    {
+        const JsonValue candidate = entities.At(index).Get("components");
+        if (candidate.Get("atmosphere").Valid() == true)
+        {
+            if (components.Valid() == true)
+            {
+                return false;
+            }
+            components = candidate;
+        }
+    }
+    if (components.Valid() == false)
+    {
+        outLighting = {};
+        return true;
+    }
+    const JsonValue atmosphere = components.Get("atmosphere");
+    const JsonValue observer = root.Get("earth_observer");
+    std::string_view preset;
+    std::string_view sunId;
+    std::string_view moonId;
+    bool shouldShowStars = true;
+    float32 radiusDegrees = 0;
+    math::Affine3 atmosphereToWorld;
+    LinkedLight sun;
+    const JsonValue moonLink = atmosphere.Get("moon");
+    const JsonValue stars = atmosphere.Get("stars");
+    if (atmosphere.Get("preset").String(preset) == false || preset != "Earth clear sky" ||
+        atmosphere.Get("sun").String(sunId) == false || sunId.empty() == true ||
+        (moonLink.Valid() == true && moonLink.String(moonId) == false) || moonId == sunId ||
+        (stars.Valid() == true && stars.Boolean(shouldShowStars) == false) ||
+        Number(atmosphere.Get("solarRadius"), radiusDegrees) == false || radiusDegrees <= 0 ||
+        math::DegreesToRadians(radiusDegrees) >= math::kPiF * 0.5F ||
+        ReadTerrainTransform(components.Get("transform"), atmosphereToWorld) == false ||
+        ReadLinkedLight(FindEntityComponents(entities, sunId), observer, SUN_SOURCE_ID, sun) == false)
+    {
+        return false;
+    }
+    WorldLighting lighting;
+    lighting.Atmosphere =
+    {
+        .IsEnabled = true,
+        .SurfaceAnchorWorld = atmosphereToWorld.Translation,
+        .SurfaceUpWorld = atmosphereToWorld.Columns[1],
+        .DirectionToSunWorld = -sun.Direct.Direction,
+        .SolarIlluminance = sun.BoundaryIlluminance,
+        .SolarAngularRadiusRadians = sun.Earth.AngularRadiusRadians > 0
+                                         ? sun.Earth.AngularRadiusRadians
+                                         : math::DegreesToRadians(radiusDegrees),
+        .SunSourceId = SUN_SOURCE_ID,
+        .ShouldLightScene = true,
+    };
+    lighting.Lights[lighting.LightCount++] = sun.Direct;
+    renderer::CelestialBackgroundDescription& background = lighting.Atmosphere.Celestial;
+    background.IsEnabled = true;
+    background.StarRadiance = shouldShowStars == true ? 1.0F : 0;
+    bool hasEarthDriver = sun.Earth.AngularRadiusRadians > 0;
+    if (moonId.empty() == false)
+    {
+        LinkedLight moon;
+        if (ReadLinkedLight(FindEntityComponents(entities, moonId), observer, MOON_SOURCE_ID, moon) == false)
+        {
+            return false;
+        }
+        lighting.Lights[lighting.LightCount++] = moon.Direct;
+        background.DirectionToMoonWorld = -moon.Direct.Direction;
+        background.DirectionToSunAtMoonWorld = moon.Earth.DirectionToSunAtMoonWorld;
+        if (math::LengthSquared(moon.BoundaryIlluminance) > 0)
+        {
+            const float32 radius = moon.Earth.AngularRadiusRadians > 0
+                                       ? moon.Earth.AngularRadiusRadians
+                                       : renderer::CelestialBackgroundDescription::DEFAULT_LUNAR_RADIUS_RADIANS;
+            background.LunarAngularRadiusRadians = radius;
+            constexpr float32 FULL_PHASE_TO_PEAK = 1.5F; // Mean cosine over the projected disk is two thirds.
+            const float32 sine = math::Sin(radius);
+            background.LunarPeakRadiance = moon.isAutomatic == true
+                                               ? moon.Earth.LunarPeakRadiance
+                                               : moon.BoundaryIlluminance * (FULL_PHASE_TO_PEAK / (math::kPiF * sine * sine));
+        }
+        hasEarthDriver = hasEarthDriver == true || moon.Earth.AngularRadiusRadians > 0;
+    }
+    if (hasEarthDriver == true)
+    {
+        ApplyEarthNightSky(observer, background);
+    }
+    outLighting = lighting;
     return true;
 }
 
@@ -526,6 +760,14 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         ReadOptionalBinding(bindings.Root(), "landscape_details", detailsId) == false)
     {
         std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
+        return false;
+    }
+    if (ReadWorldLighting(world.Root(), entities, mLighting) == false)
+    {
+        std::fprintf(stderr,
+                     "Check the trail World lighting in Properties. Use one Earth clear-sky Atmosphere with valid "
+                     "directional Sun and Moon links. Dynamic lights need an Earth Sun or Earth Moon driver and a "
+                     "valid Earth observer. Save the World and Run again.\n");
         return false;
     }
     if (ReadMarker(entities, playerId, mPlayerStartWorld) == false ||

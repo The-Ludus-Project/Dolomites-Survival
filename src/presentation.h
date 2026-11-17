@@ -2,6 +2,8 @@
 
 #include "trail.h"
 
+#include <ludus/graphics/renderer/render_graph.hpp>
+#include <ludus/graphics/renderer/render_graph_activation.hpp>
 #include <ludus/graphics/renderer/renderer.hpp>
 #include <ludus/graphics/rhi/device.h>
 #include <ludus/graphics/text/coverage_atlas.hpp>
@@ -34,7 +36,10 @@ public:
     ~Presentation();
 
     [[nodiscard]] bool
-    Initialize(const rhi::WindowInfo& window, const Room& room, std::span<const uint8> fontBytes) noexcept;
+    Initialize(const rhi::WindowInfo& window,
+               const Room& room,
+               std::span<const uint8> fontBytes,
+               std::span<const uint8> trailGraphBytes) noexcept;
     [[nodiscard]] FrameResult Draw(const Player& player,
                                    const TrailState* trailOrNull,
                                    PointerState pointer,
@@ -144,13 +149,9 @@ private:
     };
 
     [[nodiscard]] bool initializeRoom(const Room& room) noexcept;
-    [[nodiscard]] bool initializeLandscapeMaterials(const Room& room) noexcept;
-    [[nodiscard]] bool createLandscapeMaterial(renderer::MaterialProgram program,
-                                               const LandscapeAlbedo& albedo,
-                                               renderer::MaterialVersion& outMaterial) noexcept;
-    [[nodiscard]] bool initializeLandscape(const IndexedLandscape& landscape,
-                                           renderer::MaterialVersion material,
-                                           const char* label) noexcept;
+    [[nodiscard]] bool initializeTrail(const Room& room, std::span<const uint8> graphBytes) noexcept;
+    [[nodiscard]] bool appendLandscape(const IndexedLandscape& landscape, uint32 materialIndex, usize slot) noexcept;
+    [[nodiscard]] FrameResult drawTrail(renderer::ViewDescription view, uint32 width, uint32 height) noexcept;
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
@@ -159,21 +160,43 @@ private:
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
 
     static constexpr usize LANDSCAPE_DRAW_CAPACITY = 3;
-    static constexpr usize MAX_DRAW_ITEMS = Room::MAX_SURFACES + LANDSCAPE_DRAW_CAPACITY;
+    static constexpr usize SURFACE_GROUP_COUNT = static_cast<usize>(SurfaceRole::Draft) + 1;
+    static constexpr usize TRAIL_MESH_CAPACITY = SURFACE_GROUP_COUNT + LANDSCAPE_DRAW_CAPACITY;
+    struct SurfaceGroup final
+    {
+        ludus::foundation::Array<math::Vector3> Positions;
+        ludus::foundation::Array<math::Vector3> Normals;
+        ludus::foundation::Array<math::Vector4> Colors;
+        ludus::foundation::Array<uint32> Indices;
+    };
 
     rhi::DeviceHandle mDevice{};
     rhi::SurfaceHandle mSurface{};
     bool mHasDevice = false;
     renderer::Renderer mRenderer;
-    renderer::MaterialVersion mLandscapeMaterial{};
-    renderer::MaterialVersion mLandscapeDetailMaterial{};
+    renderer::RenderGraphPackage mTrailPackage;
+    renderer::RenderGraph mTrailGraph;
+    renderer::Presentation mTrailComposite{};
+    WorldLighting mLighting;
+    SurfaceGroup mSurfaceGroups[SURFACE_GROUP_COUNT];
+    ludus::foundation::Array<math::Vector3> mLandscapeNormals[LANDSCAPE_DRAW_CAPACITY];
+    renderer::RenderGraphMesh mTrailMeshes[TRAIL_MESH_CAPACITY]{};
+    renderer::RenderGraphItem mTrailItems[TRAIL_MESH_CAPACITY]{};
+    SurfaceRole mTrailRoles[TRAIL_MESH_CAPACITY]{};
+    renderer::SceneShaderMaterial mTrailMaterials[LANDSCAPE_DRAW_CAPACITY]{};
+    usize mTrailMeshCount = 0;
+    ludus::foundation::uint64 mViewRevision = 0;
+    ludus::foundation::uint64 mTrailContentRevision = 1;
+    rhi::SubmissionToken mTrailSubmission{};
+    uint32 mTrailWidth = 0;
+    uint32 mTrailHeight = 0;
+    uint32 mTrailExport = 0;
+    bool mHasTrailComposite = false;
     renderer::OverlayRenderer mOverlayRenderer;
     renderer::OverlayList mOverlayList;
     renderer::PreparedOverlay mOverlay{};
     bool mHasOverlay = false;
-    renderer::SceneItem mItems[MAX_DRAW_ITEMS]{};
-    renderer::SceneItem mVisibleItems[MAX_DRAW_ITEMS]{};
-    SurfaceRole mRoles[MAX_DRAW_ITEMS]{};
+    renderer::SceneItem mItems[Room::MAX_SURFACES]{};
     math::Vector3 mShutterHingeWorld{};
     ShutterPhase mShutter = ShutterPhase::Idle;
     RepairCord mCord = RepairCord::OnShelf;

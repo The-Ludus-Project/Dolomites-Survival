@@ -15,6 +15,7 @@
       "FoundationParsingJson",
       "FoundationTime",
       "GameplayCamera",
+      "GameplayWorld",
       "GraphicsRenderer",
       "GraphicsText",
       "Input",

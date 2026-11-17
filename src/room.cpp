@@ -81,6 +81,7 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mWidowProfile = WIDOW_PROFILE_DEFAULTS;
     mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     mTerrain = {};
+    mLighting = {};
     mSurroundings = {};
     mLandscapeDetails = {};
     mLandscapeAlbedo = {};

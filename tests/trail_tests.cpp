@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string_view>
 
 namespace
 {
@@ -587,10 +588,40 @@ bool TestMovedLedge(const char* original, const char* edited) noexcept
                        math::Abs(editedStopZ - originalStopZ - EDIT_DISTANCE_METRES) < POSITION_TOLERANCE,
                    "rendered ledge and collision stop move the same distance");
 }
+
+bool TestEditedLighting(const char* original, const char* edited) noexcept
+{
+    Room first;
+    Room second;
+    if (first.Initialize(Level::Trail, original) == false || second.Initialize(Level::Trail, edited) == false)
+    {
+        return false;
+    }
+    const WorldLighting& day = first.GetLighting();
+    const WorldLighting& night = second.GetLighting();
+    const auto& daySky = day.Atmosphere;
+    const auto& nightSky = night.Atmosphere;
+    return Require(daySky.IsEnabled == true && nightSky.IsEnabled == true && day.LightCount == 2 &&
+                       night.LightCount == 2 && daySky.SunSourceId == day.Lights[0].SourceId,
+                   "Atmosphere is wired to both authored directional lights") &&
+           Require(daySky.DirectionToSunWorld.Y > 0 && nightSky.DirectionToSunWorld.Y < 0 &&
+                       day.Lights[0].Intensity > 0 && night.Lights[0].Intensity == 0,
+                   "the saved Earth observer time changes the atmosphere and direct sunlight") &&
+           Require(daySky.Celestial.DirectionToMoonWorld != nightSky.Celestial.DirectionToMoonWorld &&
+                       daySky.Celestial.LunarAngularRadiusRadians > 0 &&
+                       nightSky.Celestial.LunarAngularRadiusRadians == 0 && night.Lights[1].Intensity == 0,
+                   "the Earth observer moves the Moon and disabling the light removes its disk and illumination") &&
+           Require(daySky.Celestial.StarRadiance > 0 && nightSky.Celestial.StarRadiance == 0,
+                   "the saved Atmosphere star switch controls the star field");
+}
 } // namespace
 
 int main(int argumentCount, const char* arguments[])
 {
+    if (argumentCount == 4 && std::string_view{arguments[1]} == "--lighting")
+    {
+        return TestEditedLighting(arguments[2], arguments[3]) == true ? 0 : 1;
+    }
     if (argumentCount == 3)
     {
         return TestMovedLedge(arguments[1], arguments[2]) == true ? 0 : 1;
