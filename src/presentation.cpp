@@ -70,6 +70,35 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
     return {.Columns = {{cosine, 0, sine}, {0, 1, 0}, {-sine, 0, cosine}}, .Translation = hingeWorld};
 }
 
+[[nodiscard]] math::Affine3 GetCompanionArmTransform(const TrailState& trail) noexcept
+{
+    constexpr math::Vector3 SHOULDER_COMPANION{0.32F, 1.22F, 0.08F};
+    constexpr float32 RAISED_PALM_RADIANS = -2.32F;
+    constexpr float32 POINT_FORWARD_RADIANS = -1.48F;
+    const math::Vector3d feetWorld = trail.CompanionFeetWorld;
+    const math::Vector3 translationWorld{static_cast<float32>(feetWorld.X),
+                                         static_cast<float32>(feetWorld.Y),
+                                         static_cast<float32>(feetWorld.Z)};
+    const CompanionReply reply = trail.Exchange.Reply;
+    float32 poseAngle = 0;
+    if (reply == CompanionReply::Demonstrate)
+    {
+        poseAngle = POINT_FORWARD_RADIANS;
+    }
+    else if (reply != CompanionReply::None && reply != CompanionReply::Declined)
+    {
+        poseAngle = RAISED_PALM_RADIANS;
+    }
+    const float32 progress =
+        static_cast<float32>(trail.Exchange.GestureAge) / static_cast<float32>(COMPANION_GESTURE_RAISE_TICKS);
+    const float32 cosine = math::Cos(poseAngle * progress);
+    const float32 sine = math::Sin(poseAngle * progress);
+    math::Affine3 armToWorld{.Columns = {{1, 0, 0}, {0, cosine, sine}, {0, -sine, cosine}}};
+    armToWorld.Translation =
+        translationWorld + SHOULDER_COMPANION - math::TransformVector(armToWorld, SHOULDER_COMPANION);
+    return armToWorld;
+}
+
 [[nodiscard]] bool IsAccepted(rhi::RasterStatus status) noexcept
 {
     return status == rhi::RasterStatus::Ready || status == rhi::RasterStatus::Pending;
@@ -365,8 +394,8 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Reached the maintenance hut together",
         "Reach the hut together. Leave through the refuge door.",
         "Short left, long right. Look at your companion for help.",
-        "E  Ask your companion to carry the bag",
-        "E  Take the bag back",
+        "E  Offer the bag to your companion",
+        "E  Ask for the bag back",
         "Short route. The ledge is ahead.",
         "E  Use your free hand to step up",
         "E  Step up with the bag",
@@ -384,11 +413,21 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Wind gust! Aim at the shutter, or step outside.",
         "Wind gust! E  Brace the shutter",
         "Bracing. E  Ask your companion to take over",
-        "Your companion is moving to the shutter.",
+        "Companion: I'll hold it. Keep the cord ready.",
         "Companion holding. Aim at the shutter and press E to tie.",
         "The shutter needs the spare cord from the shelf.",
         "Shutter tied shut. The draft stopped.",
         "Shutter left open. Spent one fuel to warm up.",
+        "F Confirm   Q Decline   T Repeat   G Demonstrate",
+        "Repeated   /   F Confirm   Q Decline   T Repeat   G Demonstrate",
+        "Companion: I'll carry the urn carefully.",
+        "Companion: I can take the supply bag.",
+        "Companion: I can hand it back.",
+        "Companion: Pass the bag into my hand.",
+        "Companion: I'll pass the bag into your hand.",
+        "Companion: I've got the bag.",
+        "Companion: The bag is back with you.",
+        "Companion: All right. We'll keep it as is.",
     };
     static_assert(sizeof(labels) / sizeof(labels[0]) == LABEL_COUNT);
     static_assert(static_cast<usize>(Label::TrailShutterMissed) - static_cast<usize>(Label::TrailRefuge) ==
@@ -453,6 +492,28 @@ bool Presentation::appendLabel(Label label, math::Vector2 baseline, math::Vector
     const TextRun& run = mLabels[static_cast<usize>(label)];
     return graphics_text::AppendText(mOverlayList, run.Quads, run.Count, baseline, color, hud.Width, hud.Height) ==
            rhi::RasterStatus::Ready;
+}
+
+Presentation::Label Presentation::getCompanionLabel(const HudState& hud) noexcept
+{
+    switch (hud.Reply)
+    {
+        case CompanionReply::Offer:
+            return hud.Profile == PlayableProfile::Widow ? Label::CompanionOfferUrn : Label::CompanionOfferSupply;
+        case CompanionReply::GiveBack:
+            return Label::CompanionGiveBack;
+        case CompanionReply::Demonstrate:
+            return hud.Holder == BagHolder::Player ? Label::CompanionShowTake : Label::CompanionShowReturn;
+        case CompanionReply::Accepted:
+            return Label::CompanionAccepted;
+        case CompanionReply::Returned:
+            return Label::CompanionReturned;
+        case CompanionReply::Declined:
+            return Label::CompanionDeclined;
+        case CompanionReply::None:
+            return Label::TrailFork;
+    }
+    return Label::TrailFork;
 }
 
 bool Presentation::updateHud(const HudState& hud) noexcept
@@ -563,15 +624,35 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     {
         prompt = hud.Pointer == PointerState::Failed ? Label::CaptureFailed : Label::Capture;
     }
-    const float32 promptLeft = math::Max(SCREEN_PADDING, centerX - labelWidth(prompt) * 0.5F - BANNER_PADDING);
+    const bool hasCompanionReply = hud.Pointer == PointerState::Captured && hud.Reply != CompanionReply::None;
+    const bool canOpenHandoff = hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag;
+    const Label handoffHint = prompt;
+    if (hasCompanionReply == true)
+    {
+        prompt = getCompanionLabel(hud);
+    }
+    const auto addCenteredBanner = [&](Label label, float32 top) noexcept {
+        const float32 left = math::Max(SCREEN_PADDING, centerX - labelWidth(label) * 0.5F - BANNER_PADDING);
+        return addBanner(label, left, top, TEXT);
+    };
     constexpr float32 PROMPT_OFFSET = 47;
-    if (addBanner(prompt, promptLeft, centerY + PROMPT_OFFSET, TEXT) == false)
+    const float32 promptTop = centerY + PROMPT_OFFSET;
+    if (addCenteredBanner(prompt, promptTop) == false)
     {
         return false;
     }
+    if (hasCompanionReply == true && (hud.hasPendingHandoff == true || canOpenHandoff == true))
+    {
+        const Label choices = hud.isRepeating == true ? Label::ExchangeChoicesRepeated : Label::ExchangeChoices;
+        if (addCenteredBanner(hud.hasPendingHandoff == true ? choices : handoffHint, promptTop + BANNER_HEIGHT) ==
+            false)
+        {
+            return false;
+        }
+    }
     if (hud.Pointer == PointerState::Captured)
     {
-        const bool canInteract = hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag ||
+        const bool canInteract = canOpenHandoff == true || hud.hasPendingHandoff == true ||
                                  hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::LoadedStepUp ||
                                  hud.Hint == TrailHint::CollectCord || hud.Hint == TrailHint::BraceShutter ||
                                  hud.Hint == TrailHint::AskCompanionToBrace;
@@ -621,8 +702,9 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     const math::Vector3d bagWorld = trailOrNull->GetBagPosition(player);
     const math::Vector4 bagColor =
         trailOrNull->Profile == PlayableProfile::Widow ? mWidowBagColor : mTechnicianBagColor;
-    if (companionWorld == mCompanionWorld && bagWorld == mBagWorld && bagColor == mBagColor &&
-        trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
+    const math::Affine3 armToWorld = GetCompanionArmTransform(*trailOrNull);
+    if (companionWorld == mCompanionWorld && armToWorld == mCompanionArmToWorld && bagWorld == mBagWorld &&
+        bagColor == mBagColor && trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
     {
         return rhi::RasterStatus::Ready;
     }
@@ -642,6 +724,10 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
         {
             item.Transform = shutterToWorld;
         }
+        else if (role == SurfaceRole::CompanionArm)
+        {
+            item.Transform = armToWorld;
+        }
         else if (role == SurfaceRole::Companion || role == SurfaceRole::Bag)
         {
             const math::Vector3d world = role == SurfaceRole::Companion ? companionWorld : bagWorld;
@@ -658,6 +744,7 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     if (status == rhi::RasterStatus::Ready)
     {
         mCompanionWorld = companionWorld;
+        mCompanionArmToWorld = armToWorld;
         mBagWorld = bagWorld;
         mBagColor = bagColor;
         mShutter = trailOrNull->Shutter;
@@ -703,6 +790,9 @@ FrameResult Presentation::Draw(const Player& player,
         hud.Holder = trailOrNull->Holder;
         hud.Fuel = trailOrNull->Fuel;
         hud.Hint = trailOrNull->Hint;
+        hud.Reply = trailOrNull->Exchange.Reply;
+        hud.hasPendingHandoff = trailOrNull->Exchange.hasPendingHandoff;
+        hud.isRepeating = trailOrNull->Exchange.isRepeating;
     }
     renderer::ViewDescription viewDescription;
     if (ComputeView(player, width, height, mFarMetres, viewDescription) == false || updateHud(hud) == false)

@@ -96,6 +96,16 @@ private:
         TrailNeedCord,
         TrailShutterRepaired,
         TrailShutterMissed,
+        ExchangeChoices,
+        ExchangeChoicesRepeated,
+        CompanionOfferUrn,
+        CompanionOfferSupply,
+        CompanionGiveBack,
+        CompanionShowTake,
+        CompanionShowReturn,
+        CompanionAccepted,
+        CompanionReturned,
+        CompanionDeclined,
         Count,
     };
 
@@ -126,6 +136,9 @@ private:
         BagHolder Holder = BagHolder::Player;
         uint32 Fuel = INITIAL_FUEL;
         TrailHint Hint = TrailHint::Refuge;
+        CompanionReply Reply = CompanionReply::None;
+        bool hasPendingHandoff = false;
+        bool isRepeating = false;
 
         [[nodiscard]] bool operator==(const HudState&) const noexcept = default;
     };
@@ -141,6 +154,7 @@ private:
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
+    [[nodiscard]] static Label getCompanionLabel(const HudState& hud) noexcept;
     [[nodiscard]] bool
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
 
@@ -164,6 +178,7 @@ private:
     ShutterPhase mShutter = ShutterPhase::Idle;
     RepairCord mCord = RepairCord::OnShelf;
     math::Vector3d mCompanionWorld{};
+    math::Affine3 mCompanionArmToWorld{};
     math::Vector3d mBagWorld{};
     math::Vector4 mWidowBagColor{};
     math::Vector4 mTechnicianBagColor{};

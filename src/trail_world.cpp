@@ -512,13 +512,15 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     std::string_view repairCordId;
     const JsonValue companionParts = bindings.Root().Get("companion_parts");
     const JsonValue bagParts = bindings.Root().Get("bag_parts");
+    const JsonValue armParts = bindings.Root().Get("companion_arm_parts");
     if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
         world.Root().Get("schema").String(worldSchema) == false || worldSchema != WORLD_SCHEMA ||
         bindings.Root().Get("ledge").String(ledgeId) == false ||
         bindings.Root().Get("player_start").String(playerId) == false ||
         bindings.Root().Get("companion_start").String(companionId) == false ||
         bindings.Root().Get("bag_start").String(bagId) == false || companionParts.Array() == false ||
-        bagParts.Array() == false || bindings.Root().Get("shutter").String(shutterId) == false ||
+        bagParts.Array() == false || (armParts.Valid() == true && armParts.Array() == false) ||
+        bindings.Root().Get("shutter").String(shutterId) == false ||
         bindings.Root().Get("repair_cord").String(repairCordId) == false || shutterId.empty() == true ||
         repairCordId.empty() == true || ReadOptionalBinding(bindings.Root(), "surroundings", surroundingsId) == false ||
         ReadOptionalBinding(bindings.Root(), "landscape_details", detailsId) == false)
@@ -640,6 +642,11 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         else if (IsListed(companionParts, id) == true)
         {
             role = SurfaceRole::Companion;
+            meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mCompanionStartWorld);
+        }
+        else if (IsListed(armParts, id) == true)
+        {
+            role = SurfaceRole::CompanionArm;
             meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mCompanionStartWorld);
         }
         else if (IsListed(bagParts, id) == true)

@@ -36,6 +36,7 @@ enum class SurfaceRole : uint8
     Blocker,
     Switch,
     Companion,
+    CompanionArm,
     Bag,
     Ledge,
     Shutter,

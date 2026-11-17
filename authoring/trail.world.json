@@ -3203,6 +3203,78 @@
           0.13
         ]
       }
+    },
+    {
+      "id": "7734dfa7-aed8-414f-840e-9c81ed0a83e6",
+      "name": "Companion · gesture sleeve",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          1.12,
+          1.02,
+          5.18
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.22,
+          0.4,
+          0.22
+        ]
+      }
+    },
+    {
+      "id": "d6069ebe-9113-4b66-9cfd-53b0dcb143e0",
+      "name": "Companion · gesture hand",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/b4deb325-5acc-5652-9b3f-9f59dd9e7a2a",
+        "material": "material/715630ce-70f7-52b2-8557-f8baaebc16ca",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          1.12,
+          0.74,
+          5.18
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.16,
+          0.19,
+          0.12
+        ]
+      }
     }
   ]
 }
