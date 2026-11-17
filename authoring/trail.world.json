@@ -1838,7 +1838,7 @@
           0
         ],
         "scale": [
-          6.0,
+          1.6,
           2.9,
           1
         ]
@@ -3273,6 +3273,1143 @@
           0.16,
           0.19,
           0.12
+        ]
+      }
+    },
+    {
+      "id": "e621a5af-bbc8-59b9-a36f-e6aa344dd62a",
+      "name": "Maintenance hut · rear doorway right",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8b28597e-71da-503f-93ff-476b2b4a78b1",
+        "material": "material/55404200-8b6b-5ea4-b676-9b4f6acdd47b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          1.4,
+          0.6,
+          -21
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.6,
+          2.9,
+          1
+        ]
+      }
+    },
+    {
+      "id": "2cde0bba-06da-5ecf-935d-0e33a6962a52",
+      "name": "Maintenance hut · rear doorway lintel",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8b28597e-71da-503f-93ff-476b2b4a78b1",
+        "material": "material/55404200-8b6b-5ea4-b676-9b4f6acdd47b",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -1.4,
+          2.8,
+          -21
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          2.8,
+          0.7,
+          1
+        ]
+      }
+    },
+    {
+      "id": "13d16382-ce46-5b2e-82fc-686ddc7b0fdc",
+      "name": "Second leg · foundation",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -14,
+          0.6,
+          -21
+        ],
+        "rotation": [
+          -90.0,
+          0,
+          0
+        ],
+        "scale": [
+          28,
+          34,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5054c7e1-8f1f-5a1c-a848-cf4a7311486e",
+      "name": "Marked line · strip 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0aff3e09-4509-5f24-9c36-349dae30ebe7",
+        "material": "material/383b0df9-aaa1-54b1-b4d2-72eb7392c5dc",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.175,
+          0.612,
+          -23
+        ],
+        "rotation": [
+          -90,
+          45.0,
+          0
+        ],
+        "scale": [
+          0.35,
+          7.0710678118654755,
+          1
+        ]
+      }
+    },
+    {
+      "id": "84c7cc3d-1c9e-5b5d-9895-f6662896097b",
+      "name": "Marked line · strip 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0aff3e09-4509-5f24-9c36-349dae30ebe7",
+        "material": "material/383b0df9-aaa1-54b1-b4d2-72eb7392c5dc",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -5.175,
+          0.612,
+          -28
+        ],
+        "rotation": [
+          -90,
+          0.0,
+          0
+        ],
+        "scale": [
+          0.35,
+          8.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "c2d17a67-5fa2-5b85-920a-e77ffe2c2367",
+      "name": "Marked line · strip 3",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0aff3e09-4509-5f24-9c36-349dae30ebe7",
+        "material": "material/383b0df9-aaa1-54b1-b4d2-72eb7392c5dc",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -5.175,
+          0.612,
+          -36
+        ],
+        "rotation": [
+          -90,
+          -51.34019174590991,
+          0
+        ],
+        "scale": [
+          0.35,
+          6.4031242374328485,
+          1
+        ]
+      }
+    },
+    {
+      "id": "61c22640-af74-56ab-a9b3-ccf01b8d712a",
+      "name": "Marked line · strip 4",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0aff3e09-4509-5f24-9c36-349dae30ebe7",
+        "material": "material/383b0df9-aaa1-54b1-b4d2-72eb7392c5dc",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.175,
+          0.612,
+          -40
+        ],
+        "rotation": [
+          -90,
+          0.0,
+          0
+        ],
+        "scale": [
+          0.35,
+          8.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "0f290ff4-c046-5806-adbd-8d4db59e47c6",
+      "name": "Signed service path · strip 1",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.175,
+          0.612,
+          -23
+        ],
+        "rotation": [
+          -90,
+          -63.43494882292201,
+          0
+        ],
+        "scale": [
+          0.35,
+          8.94427190999916,
+          1
+        ]
+      }
+    },
+    {
+      "id": "3f43669a-49a3-5f97-b719-ee8bdda2df77",
+      "name": "Signed service path · strip 2",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          7.825,
+          0.612,
+          -27
+        ],
+        "rotation": [
+          -90,
+          -15.945395900922854,
+          0
+        ],
+        "scale": [
+          0.35,
+          7.280109889280519,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d41428b5-17b4-52e0-b416-fead747f631a",
+      "name": "Signed service path · strip 3",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          9.825,
+          0.612,
+          -34
+        ],
+        "rotation": [
+          -90,
+          39.80557109226519,
+          0
+        ],
+        "scale": [
+          0.35,
+          7.810249675906656,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7db89794-9ea4-5056-80fb-089e01520bca",
+      "name": "Signed service path · strip 4",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          4.825,
+          0.612,
+          -40
+        ],
+        "rotation": [
+          -90,
+          90.0,
+          0
+        ],
+        "scale": [
+          0.35,
+          5.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "cdcb6c91-ae0d-58a0-bfc6-b1c406bf7834",
+      "name": "Signed service path · strip 5",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/bbf07fc6-a212-50c1-a6d3-0567d5c0bf3b",
+        "material": "material/2f76acd4-6d73-564b-99fd-de2cc962f66c",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.175,
+          0.612,
+          -40
+        ],
+        "rotation": [
+          -90,
+          0.0,
+          0
+        ],
+        "scale": [
+          0.35,
+          8.0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "0ee0ee7e-232c-5690-a1fc-9eab632db2ab",
+      "name": "marked · waypoint 1",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -23,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "a2d55011-9e5d-5073-a248-77ececb6d1fd",
+      "name": "marked · waypoint 2",
+      "components": {
+        "transform": {
+          "x": -5,
+          "y": 0.6,
+          "z": -28,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "a7c7f5dd-3d73-546e-bc37-d5f84b8beb61",
+      "name": "marked · waypoint 3",
+      "components": {
+        "transform": {
+          "x": -5,
+          "y": 0.6,
+          "z": -36,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "df91ae23-16ce-562b-bf63-9e7428d46c89",
+      "name": "marked · waypoint 4",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -40,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "eaf978e0-77a2-5bd4-8c6c-55879f330e3b",
+      "name": "marked · waypoint 5",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -48,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "f7b7595e-b259-50b1-ad67-d0bc95129a68",
+      "name": "service · waypoint 1",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -23,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "18df8545-be0e-52c6-b24f-19be742b991d",
+      "name": "service · waypoint 2",
+      "components": {
+        "transform": {
+          "x": 8,
+          "y": 0.6,
+          "z": -27,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "7f44fc81-2ee0-57be-8413-b9a0c04dcd22",
+      "name": "service · waypoint 3",
+      "components": {
+        "transform": {
+          "x": 10,
+          "y": 0.6,
+          "z": -34,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "c6c2fdd1-3324-52c2-a567-4804cee9b57b",
+      "name": "service · waypoint 4",
+      "components": {
+        "transform": {
+          "x": 5,
+          "y": 0.6,
+          "z": -40,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "5de2eb40-87c1-5a9f-a2b6-e4938c6decdf",
+      "name": "service · waypoint 5",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -40,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "e541a938-6099-5e62-8993-903a7fa46b71",
+      "name": "service · waypoint 6",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -48,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "83959d2c-adc3-59e4-9ab3-b82da124d495",
+      "name": "Service path · sign",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          8,
+          1.5,
+          -27
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.2,
+          0.5,
+          0.12
+        ]
+      }
+    },
+    {
+      "id": "3fadfdb0-2f94-5225-8727-cf060c73c88d",
+      "name": "Alcove · roof",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -2.8,
+          2.8,
+          -40
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          3.2,
+          0.2,
+          3.5
+        ]
+      }
+    },
+    {
+      "id": "06252c39-b0f1-5dbe-86a9-5d48e1fb12cf",
+      "name": "Alcove · editable obstruction",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -2.8,
+          1.6,
+          -39
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.2,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "0ec002e3-c00b-546f-8ef6-eedd61dc1f71",
+      "name": "Lower shelter · arrival marker",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0.68,
+          -49
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.7,
+          0.16,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "16c00c3d-c1a6-551f-99bb-1f9eb81a2bf9",
+      "name": "Lower shelter · back",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          2,
+          -53
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          7,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "8fcb70e7-feb9-5c6a-a155-634e4093327b",
+      "name": "Lower shelter · left",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -3.5,
+          2,
+          -50
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.2,
+          2.8,
+          6
+        ]
+      }
+    },
+    {
+      "id": "23d523d9-cf68-54f2-a685-bb38009fb5e9",
+      "name": "Lower shelter · right",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          3.5,
+          2,
+          -50
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.2,
+          2.8,
+          6
+        ]
+      }
+    },
+    {
+      "id": "5535a7c8-b3c3-5812-b015-001ef19bb838",
+      "name": "Lower shelter · roof",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          3.5,
+          -50
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          7,
+          0.2,
+          6
+        ]
+      }
+    },
+    {
+      "id": "d685a7d2-0bda-53dc-aaaf-2ce381890080",
+      "name": "Lower shelter · regroup",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -47,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "f910a7ac-23e7-56df-b5c6-fcf69c01728b",
+      "name": "Alcove · regroup",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -40,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "7e545507-e2e6-56c5-9786-542ace173bd8",
+      "name": "Maintenance hut · departure",
+      "components": {
+        "transform": {
+          "x": 0,
+          "y": 0.6,
+          "z": -19.5,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "ac2071d4-db29-548c-8963-23d5e3fd0aa1",
+      "name": "Maintenance hut · marked line map",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          1.7,
+          -20.9
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.1,
+          0.6,
+          0.06
+        ]
+      }
+    },
+    {
+      "id": "dacfee8d-8e70-5643-8b6a-706b8586d982",
+      "name": "Girl spawn",
+      "components": {
+        "transform": {
+          "x": -0.8,
+          "y": 0,
+          "z": 5.1,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "sx": 1,
+          "sy": 1,
+          "sz": 1
+        }
+      }
+    },
+    {
+      "id": "6ae19247-e508-5525-98ed-8eac254176d2",
+      "name": "Girl · boots",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/c7f9742d-805b-5823-8660-b5f7ddf117b8",
+        "material": "material/c4c746a1-2e55-5a5d-9a25-2d9400c25686",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.8,
+          0.25,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.36,
+          0.5,
+          0.25
+        ]
+      }
+    },
+    {
+      "id": "34363c01-80fb-568b-a47a-ba5648ad51b1",
+      "name": "Girl · coat",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.8,
+          0.76,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.46,
+          0.58,
+          0.28
+        ]
+      }
+    },
+    {
+      "id": "5923462e-bfb5-5a37-a6b3-03c9f1fca117",
+      "name": "Girl · face",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/b4deb325-5acc-5652-9b3f-9f59dd9e7a2a",
+        "material": "material/715630ce-70f7-52b2-8557-f8baaebc16ca",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.8,
+          1.17,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.24,
+          0.26,
+          0.24
         ]
       }
     }

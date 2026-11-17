@@ -50,6 +50,7 @@ enum class SurfaceRole : uint8
     Ledge,
     Shutter,
     RepairCord,
+    Girl,
     Draft,
 };
 
@@ -104,11 +105,13 @@ struct PlayableProfileRules final
     bool canStepWithBag;
 };
 
-inline constexpr PlayableProfileRules WIDOW_PROFILE_DEFAULTS{
+inline constexpr PlayableProfileRules WIDOW_PROFILE_DEFAULTS
+{
     .BagColor = {0.68F, 0.39F, 0.09F, 1},
     .canStepWithBag = false,
 };
-inline constexpr PlayableProfileRules TECHNICIAN_PROFILE_DEFAULTS{
+inline constexpr PlayableProfileRules TECHNICIAN_PROFILE_DEFAULTS
+{
     .BagColor = {0.19F, 0.38F, 0.25F, 1},
     .canStepWithBag = true,
 };
@@ -133,10 +136,32 @@ struct TrailLedge final
     [[nodiscard]] bool TryGetLanding(math::Vector3d feetWorld, math::Vector3d& outLandingWorld) const noexcept;
 };
 
+inline constexpr usize MAX_CHAPTER_WAYPOINTS = 8;
+
+/// Saved World anchors and routes for the continuation inside the playable patch.
+struct ChapterLayout final
+{
+    math::Vector3d GirlStartWorld{};
+    math::Vector3d DepartureWorld{};
+    math::Vector3d MapWorld{};
+    math::Vector3d AlcoveWorld{};
+    math::Vector3d ObstructionWorld{};
+    math::Vector3d RegroupWorld{};
+    math::Vector3d ArrivalWorld{};
+    math::Vector3d MarkedWorld[MAX_CHAPTER_WAYPOINTS]{};
+    math::Vector3d ServiceWorld[MAX_CHAPTER_WAYPOINTS]{};
+    usize MarkedCount = 0;
+    usize ServiceCount = 0;
+    bool isEnabled = false;
+};
+
 class Room final
 {
 public:
-    static constexpr usize MAX_SURFACES = 384;
+    static constexpr usize MAX_SURFACES = 768;
+
+    /// Returns accepted saved chapter bindings, disabled for a legacy single-leg World.
+    [[nodiscard]] const ChapterLayout& GetChapter() const noexcept;
 
     [[nodiscard]] bool Initialize(Level level = Level::TestRoom, const char* assetRootOrNull = nullptr) noexcept;
     [[nodiscard]] const TrailLedge& GetLedge() const noexcept
@@ -191,7 +216,10 @@ public:
     {
         return mHasTerrainCollider;
     }
-    [[nodiscard]] const WorldLighting& GetLighting() const noexcept { return mLighting; }
+    [[nodiscard]] const WorldLighting& GetLighting() const noexcept
+    {
+        return mLighting;
+    }
     [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
     [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
     [[nodiscard]] StepUpResult TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept;
@@ -237,6 +265,7 @@ private:
     PlayableProfileRules mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     IndexedLandscape mTerrain;
     WorldLighting mLighting;
+    ChapterLayout mChapter;
     IndexedLandscape mSurroundings;
     IndexedLandscape mLandscapeDetails;
     LandscapeAlbedo mLandscapeAlbedo;

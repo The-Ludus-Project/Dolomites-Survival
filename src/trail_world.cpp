@@ -59,7 +59,7 @@ constexpr usize BASIS_VALUES = 9;
     const bool hasReadError = std::ferror(fileOrNull) != 0;
     std::fclose(fileOrNull);
     parsing::ParseError error;
-    const parsing::JsonLimits limits{.MaxInputBytes = MAX_DOCUMENT_BYTES};
+    const parsing::JsonLimits limits{ .MaxInputBytes = MAX_DOCUMENT_BYTES };
     if (hasReadError == true || size > MAX_DOCUMENT_BYTES ||
         outDocument.Read({bytes, size}, error, limits) != parsing::ParseStatus::Ok)
     {
@@ -105,7 +105,8 @@ constexpr usize BASIS_VALUES = 9;
     {
         return false;
     }
-    outProfile = {
+    outProfile =
+    {
         .BagColor = {color.X, color.Y, color.Z, 1},
         .canStepWithBag = canStepWithBag,
     };
@@ -183,10 +184,8 @@ struct LinkedLight final
     return {};
 }
 
-[[nodiscard]] bool ReadLinkedLight(JsonValue components,
-                                   JsonValue observer,
-                                   uint64 sourceId,
-                                   LinkedLight& outLight) noexcept
+[[nodiscard]] bool
+ReadLinkedLight(JsonValue components, JsonValue observer, uint64 sourceId, LinkedLight& outLight) noexcept
 {
     constexpr float64 MAX_LIGHT_LUX = 1'000'000;
     constexpr std::string_view DIRECTIONAL = "directional";
@@ -200,14 +199,13 @@ struct LinkedLight final
     LinkedLight resolved;
     math::Vector3& color = resolved.Direct.Color;
     if (light.Get("kind").String(kind) == false || kind != DIRECTIONAL ||
-        light.Get("enabled").Boolean(isEnabled) == false ||
-        light.Get("intensity").Number(intensity) == false || math::IsFinite(intensity) == false ||
-        intensity < 0 || intensity > MAX_LIGHT_LUX ||
+        light.Get("enabled").Boolean(isEnabled) == false || light.Get("intensity").Number(intensity) == false ||
+        math::IsFinite(intensity) == false || intensity < 0 || intensity > MAX_LIGHT_LUX ||
         Number(light.Get("r"), color.X) == false || Number(light.Get("g"), color.Y) == false ||
-        Number(light.Get("b"), color.Z) == false ||
-        color.X < 0 || color.X > 1 || color.Y < 0 || color.Y > 1 || color.Z < 0 || color.Z > 1 ||
-        Number(transform.Get("rx"), angles.X) == false || Number(transform.Get("ry"), angles.Y) == false ||
-        Number(transform.Get("rz"), angles.Z) == false || ReadRotation(angles, rotation) == false)
+        Number(light.Get("b"), color.Z) == false || color.X < 0 || color.X > 1 || color.Y < 0 || color.Y > 1 ||
+        color.Z < 0 || color.Z > 1 || Number(transform.Get("rx"), angles.X) == false ||
+        Number(transform.Get("ry"), angles.Y) == false || Number(transform.Get("rz"), angles.Z) == false ||
+        ReadRotation(angles, rotation) == false)
     {
         return false;
     }
@@ -227,8 +225,7 @@ struct LinkedLight final
         bool usesManualPhotometry = false;
         const JsonValue manualPhotometry = light.Get("celestialManualPhotometry");
         EarthObserver location;
-        if (light.Get("celestialDriver").String(driver) == false ||
-            (driver != "Earth Sun" && driver != "Earth Moon") ||
+        if (light.Get("celestialDriver").String(driver) == false || (driver != "Earth Sun" && driver != "Earth Moon") ||
             (manualPhotometry.Valid() == true && manualPhotometry.Boolean(usesManualPhotometry) == false) ||
             ReadEarthObserver(observer, location) == false)
         {
@@ -236,8 +233,11 @@ struct LinkedLight final
         }
         const celestial::EarthCelestialBody body =
             driver == "Earth Sun" ? celestial::EarthCelestialBody::Sun : celestial::EarthCelestialBody::Moon;
-        if (celestial::TrySampleEarthCelestialLighting(
-                body, location.Days, location.Latitude, location.Longitude, resolved.Earth) == false)
+        if (celestial::TrySampleEarthCelestialLighting(body,
+                                                       location.Days,
+                                                       location.Latitude,
+                                                       location.Longitude,
+                                                       resolved.Earth) == false)
         {
             return false;
         }
@@ -335,9 +335,8 @@ void ApplyEarthNightSky(JsonValue observer, renderer::CelestialBackgroundDescrip
         .SurfaceUpWorld = atmosphereToWorld.Columns[1],
         .DirectionToSunWorld = -sun.Direct.Direction,
         .SolarIlluminance = sun.BoundaryIlluminance,
-        .SolarAngularRadiusRadians = sun.Earth.AngularRadiusRadians > 0
-                                         ? sun.Earth.AngularRadiusRadians
-                                         : math::DegreesToRadians(radiusDegrees),
+        .SolarAngularRadiusRadians =
+            sun.Earth.AngularRadiusRadians > 0 ? sun.Earth.AngularRadiusRadians : math::DegreesToRadians(radiusDegrees),
         .SunSourceId = SUN_SOURCE_ID,
         .ShouldLightScene = true,
     };
@@ -364,9 +363,9 @@ void ApplyEarthNightSky(JsonValue observer, renderer::CelestialBackgroundDescrip
             background.LunarAngularRadiusRadians = radius;
             constexpr float32 FULL_PHASE_TO_PEAK = 1.5F; // Mean cosine over the projected disk is two thirds.
             const float32 sine = math::Sin(radius);
-            background.LunarPeakRadiance = moon.isAutomatic == true
-                                               ? moon.Earth.LunarPeakRadiance
-                                               : moon.BoundaryIlluminance * (FULL_PHASE_TO_PEAK / (math::kPiF * sine * sine));
+            background.LunarPeakRadiance =
+                moon.isAutomatic == true ? moon.Earth.LunarPeakRadiance
+                                         : moon.BoundaryIlluminance * (FULL_PHASE_TO_PEAK / (math::kPiF * sine * sine));
         }
         hasEarthDriver = hasEarthDriver == true || moon.Earth.AngularRadiusRadians > 0;
     }
@@ -628,6 +627,18 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
         }
         const JsonValue transform = entity.Get("components").Get("transform");
         math::Vector3 position;
+        const JsonValue scene = entity.Get("scene");
+        if (scene.Valid() == true)
+        {
+            std::string_view parent;
+            if (scene.Get("parent").String(parent) == true && parent.empty() == true &&
+                ReadVector(scene.Get("position"), position) == true)
+            {
+                outPositionWorld = ConvertToDouble(position);
+                return true;
+            }
+            break;
+        }
         if (Number(transform.Get("x"), position.X) && Number(transform.Get("y"), position.Y) &&
             Number(transform.Get("z"), position.Z))
         {
@@ -641,6 +652,71 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
                  static_cast<int>(key.size()),
                  key.data());
     return false;
+}
+
+[[nodiscard]] bool ReadChapterAnchor(JsonValue entities,
+                                     JsonValue chapter,
+                                     std::string_view role,
+                                     math::Vector3d& outPositionWorld) noexcept
+{
+    std::string_view id;
+    if (chapter.Get(role).String(id) == true && id.empty() == false &&
+        ReadMarker(entities, id, outPositionWorld) == true)
+    {
+        return true;
+    }
+    std::fprintf(stderr,
+                 "Restore the chapter %.*s binding in trail.runtime.json and its root-level World entity.\n",
+                 static_cast<int>(role.size()),
+                 role.data());
+    return false;
+}
+
+[[nodiscard]] bool ReadChapterRoute(JsonValue entities,
+                                    JsonValue ids,
+                                    math::Vector3d (&outPointsWorld)[MAX_CHAPTER_WAYPOINTS],
+                                    usize& outCount) noexcept
+{
+    if (ids.Array() == false || ids.Count() < 2 || ids.Count() > MAX_CHAPTER_WAYPOINTS)
+    {
+        return false;
+    }
+    for (usize index = 0; index < ids.Count(); ++index)
+    {
+        std::string_view id;
+        if (ids.At(index).String(id) == false || ReadMarker(entities, id, outPointsWorld[index]) == false)
+        {
+            return false;
+        }
+    }
+    outCount = ids.Count();
+    return true;
+}
+
+[[nodiscard]] bool ReadChapter(JsonValue entities, JsonValue chapter, ChapterLayout& outLayout) noexcept
+{
+    outLayout = {};
+    if (chapter.Valid() == false)
+    {
+        return true; // Legacy single-leg Worlds retain their original ending.
+    }
+    if (chapter.Object() == false ||
+        ReadChapterAnchor(entities, chapter, "girl_start", outLayout.GirlStartWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "departure", outLayout.DepartureWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "map", outLayout.MapWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "alcove", outLayout.AlcoveWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "alcove_obstruction", outLayout.ObstructionWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "regroup", outLayout.RegroupWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "arrival", outLayout.ArrivalWorld) == false ||
+        ReadChapterRoute(entities, chapter.Get("marked"), outLayout.MarkedWorld, outLayout.MarkedCount) == false ||
+        ReadChapterRoute(entities, chapter.Get("service"), outLayout.ServiceWorld, outLayout.ServiceCount) == false ||
+        chapter.Get("girl_parts").Array() == false || chapter.Get("girl_parts").Count() == 0)
+    {
+        std::fprintf(stderr, "Restore the chapter bindings: use 2 to 8 root-level route markers and girl meshes.\n");
+        return false;
+    }
+    outLayout.isEnabled = true;
+    return true;
 }
 
 [[nodiscard]] bool CopyLandscapeMesh(const resources::SceneMesh& mesh,
@@ -747,6 +823,8 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     const JsonValue companionParts = bindings.Root().Get("companion_parts");
     const JsonValue bagParts = bindings.Root().Get("bag_parts");
     const JsonValue armParts = bindings.Root().Get("companion_arm_parts");
+    const JsonValue chapter = bindings.Root().Get("chapter");
+    const JsonValue girlParts = chapter.Get("girl_parts");
     if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
         world.Root().Get("schema").String(worldSchema) == false || worldSchema != WORLD_SCHEMA ||
         bindings.Root().Get("ledge").String(ledgeId) == false ||
@@ -773,6 +851,10 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     if (ReadMarker(entities, playerId, mPlayerStartWorld) == false ||
         ReadMarker(entities, companionId, mCompanionStartWorld) == false ||
         ReadMarker(entities, bagId, mBagStartWorld) == false)
+    {
+        return false;
+    }
+    if (ReadChapter(entities, chapter, mChapter) == false)
     {
         return false;
     }
@@ -815,6 +897,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     }
 
     usize objectIndex = 0;
+    usize girlMeshCount = 0;
     bool hasLedge = false;
     bool hasShutter = false;
     bool hasRepairCord = false;
@@ -896,6 +979,12 @@ bool Room::loadTrail(const char* assetRoot) noexcept
             role = SurfaceRole::Bag;
             meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mBagStartWorld);
         }
+        else if (IsListed(girlParts, id) == true)
+        {
+            ++girlMeshCount;
+            role = SurfaceRole::Girl;
+            meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mChapter.GirlStartWorld);
+        }
         else if (id == shutterId)
         {
             role = SurfaceRole::Shutter;
@@ -923,6 +1012,11 @@ bool Room::loadTrail(const char* assetRoot) noexcept
                          id.data());
             return false;
         }
+    }
+    if (mChapter.isEnabled == true && girlMeshCount != girlParts.Count())
+    {
+        std::fprintf(stderr, "Restore each distinct girl mesh listed in chapter.girl_parts before Run.\n");
+        return false;
     }
     if (hasLedge == false)
     {
@@ -972,10 +1066,13 @@ void Room::addShutterDraft() noexcept
     {
         const math::Vector3 startWorld = mShutterHingeWorld + startLocal;
         const math::Vector3 endWorld = startWorld + DRAFT_LENGTH;
-        addSurface({.CornersWorld = {startWorld, endWorld, endWorld + DRAFT_THICKNESS, startWorld + DRAFT_THICKNESS},
-                    .CornerCount = CORNERS_PER_QUAD,
-                    .Color = DRAFT_COLOR,
-                    .Role = SurfaceRole::Draft});
+        addSurface(
+        {
+            .CornersWorld = {startWorld, endWorld, endWorld + DRAFT_THICKNESS, startWorld + DRAFT_THICKNESS},
+            .CornerCount = CORNERS_PER_QUAD,
+            .Color = DRAFT_COLOR,
+            .Role = SurfaceRole::Draft,
+        });
     }
 }
 
@@ -988,7 +1085,7 @@ bool Room::addTrailMesh(const resources::SceneMesh& mesh,
     bool hasLedgeSupport = false;
     for (usize start = 0; start < mesh.Indices.GetSize(); start += TRIANGLE_CORNERS)
     {
-        Surface surface{.CornerCount = TRIANGLE_CORNERS, .Color = color, .Role = role};
+        Surface surface{ .CornerCount = TRIANGLE_CORNERS, .Color = color, .Role = role };
         for (usize corner = 0; corner < TRIANGLE_CORNERS; ++corner)
         {
             surface.CornersWorld[corner] =

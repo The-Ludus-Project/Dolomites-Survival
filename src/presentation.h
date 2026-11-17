@@ -35,11 +35,10 @@ class Presentation final
 public:
     ~Presentation();
 
-    [[nodiscard]] bool
-    Initialize(const rhi::WindowInfo& window,
-               const Room& room,
-               std::span<const uint8> fontBytes,
-               std::span<const uint8> trailGraphBytes) noexcept;
+    [[nodiscard]] bool Initialize(const rhi::WindowInfo& window,
+                                  const Room& room,
+                                  std::span<const uint8> fontBytes,
+                                  std::span<const uint8> trailGraphBytes) noexcept;
     [[nodiscard]] FrameResult Draw(const Player& player,
                                    const TrailState* trailOrNull,
                                    PointerState pointer,
@@ -67,6 +66,7 @@ private:
         DaylightInitial,
         DaylightShort,
         DaylightLong,
+        DaylightZero,
         FuelFull,
         FuelSpent,
         RouteShort,
@@ -101,6 +101,29 @@ private:
         TrailNeedCord,
         TrailShutterRepaired,
         TrailShutterMissed,
+        ChapterPlan,
+        ChapterMarkedPreview,
+        ChapterServicePreview,
+        ChapterVerifyMarker,
+        ChapterNeedsMarker,
+        ChapterInsufficientDaylight,
+        ChapterFollow,
+        ChapterRest,
+        ChapterWait,
+        ChapterArrived,
+        ChapterOvernight,
+        DayOne,
+        DayTwo,
+        ReservedZero,
+        ReservedOne,
+        ReservedTwo,
+        ReservedThree,
+        LedgerOne,
+        LedgerTwo,
+        RouteMarked,
+        RouteService,
+        MarkedFatigueCost,
+        ServiceFatigueCost,
         ExchangeChoices,
         ExchangeChoicesRepeated,
         CompanionOfferUrn,
@@ -140,6 +163,12 @@ private:
         PlayableProfile Profile = PlayableProfile::Widow;
         BagHolder Holder = BagHolder::Player;
         uint32 Fuel = INITIAL_FUEL;
+        uint32 Daylight = DAYLIGHT_RULES.Initial;
+        uint32 Day = 1;
+        uint32 ReservedDaylight = 0;
+        ChapterPhase Phase = ChapterPhase::FirstLeg;
+        OnwardRoute NextRoute = OnwardRoute::Undecided;
+        OnwardRoute OfferedRoute = OnwardRoute::Undecided;
         TrailHint Hint = TrailHint::Refuge;
         CompanionReply Reply = CompanionReply::None;
         bool hasPendingHandoff = false;
@@ -201,6 +230,7 @@ private:
     ShutterPhase mShutter = ShutterPhase::Idle;
     RepairCord mCord = RepairCord::OnShelf;
     math::Vector3d mCompanionWorld{};
+    math::Vector3d mGirlWorld{};
     math::Affine3 mCompanionArmToWorld{};
     math::Vector3d mBagWorld{};
     math::Vector4 mWidowBagColor{};

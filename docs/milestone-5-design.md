@@ -6,6 +6,12 @@ The next chapter follows the playable adult, the Lebanese companion, and the loc
 
 This is the repository design for M5. The personal *Multilingual Survival Game Context* owns the broader cast and setting, and the *Dolomites Survival Prototype Brief* owns the milestone sequence. Both describe the girl as game controlled and the descent as a fictional route inspired by Lagazuoi. The route, costs, recovery choices, and cue timing below are proposed implementation decisions. Confirm or adjust them using the pending [M4 observations](milestone-4-playtest.md).
 
+## Implementation boundary for #22
+
+The chapter foundation adds the saved second-leg World, three-person regrouping, resource reservations, two accepted-arrival records, and full restart. It uses a direct hut-map check to admit the marked line until #23 replaces that action with the girl's landmark exchange. One explicit overnight cold rest prevents a daylight admission dead end; the other shelter and girl recovery choices remain #24. The runtime ledger survives a leg transition and valid binding reload, and is cleared by chapter restart. It is not a persistent save file.
+
+The separate follower standing slots prevent arrival at a shared anchor from placing the companion inside the player's camera. The girl's first-leg bypass and second-leg movements use the public collision controller with distinct waypoint cursors. Advanced crowd avoidance, interruptible shared actions, and richer cue-driven following remain #23 and the qualified Ludus adoption cards.
+
 ## Playable sequence
 
 1. **Refuge to maintenance hut.** Begin with the existing shutter encounter, cord, bag, and two routes. Introduce the girl beside the adults. She follows the selected route, uses an authored safe passage beside the assisted ledge, and waits at regroup points. The first arrival report appears when all three are inside the maintenance hut.
@@ -123,12 +129,12 @@ Record real prerequisites using GitHub Blocked by. The chapter's implementation 
 
 | Card | Deliverable | Blocked by |
 | --- | --- | --- |
-| [#22 chapter carryover and editable second leg](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/22) | Lower-shelter World, leg transitions, reserved costs, and chapter reset | #9 player evidence |
+| [#22 chapter carryover and editable second leg](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/22) | Lower-shelter World, leg transitions, reserved costs, and chapter reset | Merged design; #9 remains tuning evidence |
 | [#23 girl and readable signals](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/23) | Independent follower, marker verification, alcove cue, and three-person arrival | #22 chapter and World bindings |
 | [#24 recovery consequences](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/24) | Shelter choices, fatigue, ledger, recovery paths, and native acceptance matrix | #22 chapter state and #23 girl cue outcomes |
 | [#25 shared SDK adoption](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/25) | Replace game adapters after public-SDK qualification | Ludus #1623 and #1624 |
 
-Cards #22–#24 are the implementation children of #10. Card #25 tracks subsequent shared-engine adoption. Each is Backlog with priority P2 because it is a scoped outcome for the next chapter.
+Cards #22–#24 are the implementation children of #10. Card #25 tracks subsequent shared-engine adoption. The cards have priority P2. #22 is in implementation; #23–#25 remain the subsequent scoped outcomes. The maintainer authorized #22 while the two fresh M4 player sessions remain deferred.
 
 ## Acceptance and evidence
 

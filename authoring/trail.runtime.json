@@ -24,11 +24,48 @@
   "profiles": {
     "widow": {
       "can_step_with_bag": false,
-      "bag_color": [0.68, 0.39, 0.09]
+      "bag_color": [
+        0.68,
+        0.39,
+        0.09
+      ]
     },
     "technician": {
       "can_step_with_bag": true,
-      "bag_color": [0.19, 0.38, 0.25]
+      "bag_color": [
+        0.19,
+        0.38,
+        0.25
+      ]
     }
+  },
+  "chapter": {
+    "girl_start": "dacfee8d-8e70-5643-8b6a-706b8586d982",
+    "girl_parts": [
+      "6ae19247-e508-5525-98ed-8eac254176d2",
+      "34363c01-80fb-568b-a47a-ba5648ad51b1",
+      "5923462e-bfb5-5a37-a6b3-03c9f1fca117"
+    ],
+    "departure": "7e545507-e2e6-56c5-9786-542ace173bd8",
+    "map": "ac2071d4-db29-548c-8963-23d5e3fd0aa1",
+    "alcove": "f910a7ac-23e7-56df-b5c6-fcf69c01728b",
+    "alcove_obstruction": "06252c39-b0f1-5dbe-86a9-5d48e1fb12cf",
+    "regroup": "d685a7d2-0bda-53dc-aaaf-2ce381890080",
+    "arrival": "0ec002e3-c00b-546f-8ef6-eedd61dc1f71",
+    "marked": [
+      "0ee0ee7e-232c-5690-a1fc-9eab632db2ab",
+      "a2d55011-9e5d-5073-a248-77ececb6d1fd",
+      "a7c7f5dd-3d73-546e-bc37-d5f84b8beb61",
+      "f910a7ac-23e7-56df-b5c6-fcf69c01728b",
+      "d685a7d2-0bda-53dc-aaaf-2ce381890080"
+    ],
+    "service": [
+      "f7b7595e-b259-50b1-ad67-d0bc95129a68",
+      "18df8545-be0e-52c6-b24f-19be742b991d",
+      "7f44fc81-2ee0-57be-8413-b9a0c04dcd22",
+      "c6c2fdd1-3324-52c2-a567-4804cee9b57b",
+      "f910a7ac-23e7-56df-b5c6-fcf69c01728b",
+      "d685a7d2-0bda-53dc-aaaf-2ce381890080"
+    ]
   }
 }
