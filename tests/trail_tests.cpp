@@ -32,7 +32,7 @@ struct Playtest final
 
     bool ConfirmHandoff() noexcept
     {
-        return Tick({.shouldInteract = true}) && Game.GetState().Exchange.hasPendingHandoff == true &&
+        return Tick({ .shouldInteract = true }) && Game.GetState().Exchange.hasPendingHandoff == true &&
                Choose(BagExchangeAction::Confirm);
     }
 
@@ -57,8 +57,11 @@ struct Playtest final
         const float64 z = targetWorld.Z - eyeWorld.Z;
         const float64 yaw = std::atan2(-x, -z);
         const float64 pitch = std::atan2(y, std::hypot(x, z));
-        return Tick({.LookDelta = {static_cast<float32>((View.Look.Yaw - yaw) / POINTER_RADIANS_PER_UNIT),
-                                   static_cast<float32>((View.Look.Pitch - pitch) / POINTER_RADIANS_PER_UNIT)}});
+        return Tick(
+        {
+            .LookDelta = {static_cast<float32>((View.Look.Yaw - yaw) / POINTER_RADIANS_PER_UNIT),
+                          static_cast<float32>((View.Look.Pitch - pitch) / POINTER_RADIANS_PER_UNIT)},
+        });
     }
 
     bool WalkTo(float64 targetX, float64 targetZ) noexcept
@@ -76,8 +79,11 @@ struct Playtest final
             }
             math::Vector3 forwardWorld;
             if (camera::TryComputeMovementForward(View.Look, forwardWorld) != camera::CameraStatus::Success ||
-                Tick({.Forward = static_cast<float32>((forwardWorld.X * x + forwardWorld.Z * z) / distance),
-                      .Right = static_cast<float32>((-forwardWorld.Z * x + forwardWorld.X * z) / distance)}) == false)
+                Tick(
+                {
+                    .Forward = static_cast<float32>((forwardWorld.X * x + forwardWorld.Z * z) / distance),
+                    .Right = static_cast<float32>((-forwardWorld.Z * x + forwardWorld.X * z) / distance),
+                }) == false)
             {
                 break;
             }
@@ -230,8 +236,10 @@ bool TestSurroundings(const Room& level) noexcept
         }
     }
     constexpr float64 COLLISION_PROBE_START_METRES = 0.25;
-    Player probe{
-        .FeetWorld = {sceneryOnlyWorld.X, sceneryOnlyWorld.Y + COLLISION_PROBE_START_METRES, sceneryOnlyWorld.Z}};
+    Player probe
+    {
+        .FeetWorld = {sceneryOnlyWorld.X, sceneryOnlyWorld.Y + COLLISION_PROBE_START_METRES, sceneryOnlyWorld.Z},
+    };
     if (Require(matchedVertices == PERIMETER_VERTICES, "match all 240 perimeter vertices") == false ||
         Require(hasSceneryOnlyPoint == true && level.Step({}, probe) == false,
                 "surrounding scenery supplies no ground collision") == false)
@@ -241,11 +249,11 @@ bool TestSurroundings(const Room& level) noexcept
 
     constexpr usize APPROACH_COLUMN = 27;
     const math::Vector3 approachWorld = heightmap.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
-    Player walker{.FeetWorld = {approachWorld.X, approachWorld.Y + COLLISION_PROBE_START_METRES, approachWorld.Z}};
+    Player walker{ .FeetWorld = {approachWorld.X, approachWorld.Y + COLLISION_PROBE_START_METRES, approachWorld.Z} };
     constexpr int WALK_TICKS = 500;
     for (int tick = 0; tick < WALK_TICKS; ++tick)
     {
-        if (Require(level.Step({.Forward = 1}, walker), "stay in the simulation when reaching the scenery") == false)
+        if (Require(level.Step({ .Forward = 1 }, walker), "stay in the simulation when reaching the scenery") == false)
         {
             return false;
         }
@@ -262,15 +270,15 @@ bool TestCrouch(Playtest& inoutTest) noexcept
     constexpr float64 OUTSIDE_SHELF_Z = 6.8;
     constexpr float64 UNDER_SHELF_Z = 5.8;
     return Require(test.WalkTo(SHELF_X, OUTSIDE_SHELF_Z), "approach the refuge shelf") &&
-           Require(test.Tick({.shouldToggleCrouch = true}) && test.View.isCrouched == true, "enter crouch") &&
+           Require(test.Tick({ .shouldToggleCrouch = true }) && test.View.isCrouched == true, "enter crouch") &&
            Require(test.WalkTo(SHELF_X, UNDER_SHELF_Z), "walk below standing clearance") &&
-           Require(test.Tick({.shouldToggleCrouch = true}) && test.View.isCrouched == true &&
+           Require(test.Tick({ .shouldToggleCrouch = true }) && test.View.isCrouched == true &&
                        test.View.wasStandBlocked == true && test.Game.GetState().Hint == TrailHint::StandBlocked,
                    "standing stays blocked below the shelf") &&
-           Require(test.WalkTo(SHELF_X, OUTSIDE_SHELF_Z) && test.Tick({.shouldToggleCrouch = true}) &&
+           Require(test.WalkTo(SHELF_X, OUTSIDE_SHELF_Z) && test.Tick({ .shouldToggleCrouch = true }) &&
                        test.View.isCrouched == false,
                    "stand again outside the shelf") &&
-           Require(test.Tick({.LookDelta = {80, -20}}) && test.View.Look.Yaw < 0 && test.View.Look.Pitch > 0,
+           Require(test.Tick({ .LookDelta = {80, -20} }) && test.View.Look.Yaw < 0 && test.View.Look.Pitch > 0,
                    "mouse-look uses the traversal controller");
 }
 
@@ -286,26 +294,26 @@ bool TestShutterRepair(Playtest& inoutTest) noexcept
     constexpr int COMPANION_BRACE_TICKS = 100;
     constexpr math::Vector2 BRACED_LOOK_DELTA{40, 12};
     return Require(test.WalkTo(cordWorld.X, SHELF_APPROACH_Z) && test.AimAt(cordWorld) &&
-                       state.Hint == TrailHint::CollectCord && test.Tick({.shouldInteract = true}) &&
+                       state.Hint == TrailHint::CollectCord && test.Tick({ .shouldInteract = true }) &&
                        state.Cord == RepairCord::Carried && state.Fuel == INITIAL_FUEL,
                    "take one cord off the shelf") &&
            Require(test.WalkTo(SHUTTER_APPROACH_X, SHELF_APPROACH_Z) &&
                        test.WalkTo(SHUTTER_APPROACH_X, SHUTTER_APPROACH_Z) && test.AimAt(shutterWorld) &&
                        state.Shutter == ShutterPhase::Gust && state.Hint == TrailHint::BraceShutter && state.HasDraft(),
                    "approach and aim at the shutter during the gust") &&
-           Require(test.Tick({.shouldInteract = true}) && state.Shutter == ShutterPhase::PlayerBracing,
+           Require(test.Tick({ .shouldInteract = true }) && state.Shutter == ShutterPhase::PlayerBracing,
                    "brace the shutter") &&
-           Require(test.Tick({.LookDelta = BRACED_LOOK_DELTA}) && test.View.Look.Pitch < 0 &&
+           Require(test.Tick({ .LookDelta = BRACED_LOOK_DELTA }) && test.View.Look.Pitch < 0 &&
                        state.Shutter == ShutterPhase::PlayerBracing,
                    "turn the view while bracing") &&
-           Require(test.Tick({.shouldInteract = true}) && state.Shutter == ShutterPhase::CompanionApproaching &&
+           Require(test.Tick({ .shouldInteract = true }) && state.Shutter == ShutterPhase::CompanionApproaching &&
                        test.Wait(COMPANION_BRACE_TICKS) && state.Shutter == ShutterPhase::CompanionBracing,
                    "the companion moves in and takes over") &&
-           Require(test.AimAt(shutterWorld) && test.Tick({.shouldInteract = true}) &&
+           Require(test.AimAt(shutterWorld) && test.Tick({ .shouldInteract = true }) &&
                        state.Shutter == ShutterPhase::Repaired && state.Cord == RepairCord::Used &&
                        state.Fuel == INITIAL_FUEL && state.HasDraft() == false,
                    "tie the shutter, use one cord, and stop the draft without spending fuel") &&
-           Require(test.Tick({.shouldInteract = true}) && test.Wait(COMPANION_ARRIVAL_TICKS) &&
+           Require(test.Tick({ .shouldInteract = true }) && test.Wait(COMPANION_ARRIVAL_TICKS) &&
                        state.Fuel == INITIAL_FUEL && state.Shutter == ShutterPhase::Repaired,
                    "repair resolves once") &&
            Require(test.WalkTo(0, SHUTTER_APPROACH_Z) && test.AimAt({0, EYE_HEIGHT_METRES, 0}), "face the trail again");
@@ -327,7 +335,7 @@ bool TestMissedShutter(Playtest& inoutTest, bool shouldStepClear) noexcept
     }
     if (shouldStepClear == true)
     {
-        if (Require(test.Tick({.shouldInteract = true}) && state.Shutter == ShutterPhase::PlayerBracing &&
+        if (Require(test.Tick({ .shouldInteract = true }) && state.Shutter == ShutterPhase::PlayerBracing &&
                         test.WalkTo(SHUTTER_APPROACH_X, STEP_CLEAR_Z),
                     "step clear while bracing") == false)
         {
@@ -342,7 +350,7 @@ bool TestMissedShutter(Playtest& inoutTest, bool shouldStepClear) noexcept
     return Require(state.Shutter == ShutterPhase::FuelSpent && state.Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST &&
                        state.Cord == RepairCord::OnShelf && state.HasDraft(),
                    "the missed gust leaves a draft and charges one fuel") &&
-           Require(test.Tick({.shouldInteract = true}) && test.Wait(COMPANION_ARRIVAL_TICKS) &&
+           Require(test.Tick({ .shouldInteract = true }) && test.Wait(COMPANION_ARRIVAL_TICKS) &&
                        state.Shutter == ShutterPhase::FuelSpent &&
                        state.Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
                    "the missed gust resolves once") &&
@@ -359,12 +367,12 @@ bool TestCompanionExchange(Playtest& inoutTest) noexcept
     constexpr math::Vector3d LOOK_FORWARD_WORLD{0, EYE_HEIGHT_METRES, 0};
     constexpr float64 BEYOND_EXCHANGE_REACH_X = 3.2;
 
-    return Require(test.Tick({.shouldReset = true}) && IsReset(test) && test.WalkTo(0, FORK_TEST_Z) && test.Wait(120),
+    return Require(test.Tick({ .shouldReset = true }) && IsReset(test) && test.WalkTo(0, FORK_TEST_Z) && test.Wait(120),
                    "start at the fork with the player holding the bag") &&
            Require(test.Choose(BagExchangeAction::Confirm) && state.Holder == BagHolder::Player &&
                        exchange.hasPendingHandoff == false,
                    "confirmation needs a pending handoff") &&
-           Require(test.Tick({.shouldInteract = true}) && test.Tick({.shouldInteract = true}) &&
+           Require(test.Tick({ .shouldInteract = true }) && test.Tick({ .shouldInteract = true }) &&
                        exchange.Reply == CompanionReply::Offer && exchange.hasPendingHandoff == true &&
                        state.Holder == BagHolder::Player,
                    "opening an offer and pressing use again preserve the holder") &&
@@ -384,7 +392,7 @@ bool TestCompanionExchange(Playtest& inoutTest) noexcept
                        exchange.Reply == CompanionReply::Accepted && state.Holder == BagHolder::Companion &&
                        test.Choose(BagExchangeAction::Confirm) && state.Holder == BagHolder::Companion,
                    "confirmation transfers the bag once") &&
-           Require(test.Tick({.shouldInteract = true}) && test.Choose(BagExchangeAction::Repeat) &&
+           Require(test.Tick({ .shouldInteract = true }) && test.Choose(BagExchangeAction::Repeat) &&
                        exchange.Reply == CompanionReply::GiveBack && exchange.isRepeating == true &&
                        state.Holder == BagHolder::Companion,
                    "repeating the return proposal preserves the companion holder") &&
@@ -394,7 +402,7 @@ bool TestCompanionExchange(Playtest& inoutTest) noexcept
            Require(test.Choose(BagExchangeAction::Confirm) && exchange.Reply == CompanionReply::Returned &&
                        state.Holder == BagHolder::Player,
                    "confirming the return gives the bag back") &&
-           Require(test.Tick({.shouldInteract = true}) && exchange.hasPendingHandoff == true &&
+           Require(test.Tick({ .shouldInteract = true }) && exchange.hasPendingHandoff == true &&
                        test.WalkTo(BEYOND_EXCHANGE_REACH_X, FORK_TEST_Z) && test.Choose(BagExchangeAction::Confirm) &&
                        exchange.hasPendingHandoff == false && state.Holder == BagHolder::Player,
                    "walking out of reach dismisses an unconfirmed offer");
@@ -468,7 +476,7 @@ bool TestShort(Playtest& inoutTest, bool shouldCarryBag = false) noexcept
     else
     {
         const math::Vector3d feetBeforeUseWorld = test.View.FeetWorld;
-        if (Require(test.Tick({.shouldInteract = true}) && state.Hint == TrailHint::NeedsFreeHand &&
+        if (Require(test.Tick({ .shouldInteract = true }) && state.Hint == TrailHint::NeedsFreeHand &&
                         state.SelectedRoute == Route::Undecided && state.Daylight == DAYLIGHT_RULES.Initial &&
                         state.hasSteppedWithBag == false && test.View.FeetWorld == feetBeforeUseWorld,
                     "the widow stays below the ledge while carrying the bag") == false ||
@@ -485,7 +493,7 @@ bool TestShort(Playtest& inoutTest, bool shouldCarryBag = false) noexcept
 
     constexpr float64 LANDING_TOLERANCE_METRES = 0.01;
     const BagHolder expectedHolder = shouldCarryBag == true ? BagHolder::Player : BagHolder::Companion;
-    return Require(test.Tick({.shouldInteract = true}) && state.SelectedRoute == Route::Short &&
+    return Require(test.Tick({ .shouldInteract = true }) && state.SelectedRoute == Route::Short &&
                        state.Holder == expectedHolder && state.hasSteppedWithBag == shouldCarryBag &&
                        test.View.FeetWorld.Z < stepFrontZ &&
                        math::Abs(test.View.FeetWorld.Y - stepTopY) < LANDING_TOLERANCE_METRES,
@@ -497,7 +505,8 @@ bool TestShort(Playtest& inoutTest, bool shouldCarryBag = false) noexcept
            Require(test.WalkTo(0, MERGE_Z - 1.0) && test.WalkTo(0, -19.1) && state.hasArrivedTogether == false &&
                        state.Hint == TrailHint::WaitAtHut && state.DoesPlayerNeedRest() == false,
                    "arriving alone shows the wait prompt") &&
-           Require(test.Wait(COMPANION_ARRIVAL_TICKS) && state.Hint == TrailHint::Arrived &&
+           Require(test.Wait(COMPANION_ARRIVAL_TICKS) &&
+                       (state.Hint == TrailHint::Arrived || state.Phase == ChapterPhase::MaintenanceHut) &&
                        state.hasArrivedTogether == true && state.Holder == expectedHolder &&
                        state.DoesPlayerNeedRest() == shouldCarryBag &&
                        state.DoesCompanionNeedRest() == (expectedHolder == BagHolder::Companion),
@@ -508,21 +517,302 @@ bool TestTechnician(Playtest& inoutTest) noexcept
 {
     Playtest& test = inoutTest;
     const TrailState& state = test.Game.GetState();
-    return Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart before changing profile") &&
+    return Require(test.Tick({ .shouldReset = true }) && IsReset(test), "restart before changing profile") &&
            Require(test.Tick({}, PlayableProfile::Technician) && state.Profile == PlayableProfile::Technician &&
                        state.Holder == BagHolder::Player,
                    "select the technician at the refuge") &&
            TestShort(test, true) &&
-           Require(test.Tick({.shouldReset = true}) && IsReset(test, PlayableProfile::Technician),
+           Require(test.Tick({ .shouldReset = true }) && IsReset(test, PlayableProfile::Technician),
                    "restart keeps the profile and clears route fatigue") &&
            Require(test.Tick({}, PlayableProfile::Widow) && state.Profile == PlayableProfile::Widow,
                    "restart reopens profile selection");
 }
 
+bool IsChapterReset(const Playtest& test, PlayableProfile profile) noexcept
+{
+    const TrailState& state = test.Game.GetState();
+    return IsReset(test, profile) && state.Phase == ChapterPhase::FirstLeg && state.CompletedCount == 0 &&
+           state.Day == 1 && state.ReservedDaylight == 0 && state.NextRoute == OnwardRoute::Undecided &&
+           state.OfferedRoute == OnwardRoute::Undecided &&
+           state.GirlFeetWorld == test.Level.GetChapter().GirlStartWorld && state.hasGirlArrived == false &&
+           state.hasVerifiedMarkedLine == false && state.hasRestedOvernight == false;
+}
+
+bool ProbeChapterObstruction(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const math::Vector3d postWorld = test.Level.GetChapter().ObstructionWorld;
+    constexpr float64 APPROACH_X = -8;
+    constexpr float64 CLEAR_Z = -36;
+    if (test.WalkTo(0, CLEAR_Z) == false || test.WalkTo(APPROACH_X, CLEAR_Z) == false ||
+        test.WalkTo(APPROACH_X, postWorld.Z) == false ||
+        test.AimAt({postWorld.X, test.View.GetEyeWorld().Y, postWorld.Z}) == false)
+    {
+        return false;
+    }
+    constexpr int PROBE_TICKS = 360;
+    for (int tick = 0; tick < PROBE_TICKS; ++tick)
+    {
+        if (test.Tick({ .Forward = 1 }) == false)
+        {
+            return false;
+        }
+    }
+    std::printf("Chapter control probe: authored post X %.3f, walking stop X %.3f.\n",
+                postWorld.X,
+                test.View.FeetWorld.X);
+    if (Require(test.View.FeetWorld.X < postWorld.X - 0.5 && test.View.FeetWorld.X > postWorld.X - 1,
+                "the visible authored post blocks ordinary walking input") == false)
+    {
+        return false;
+    }
+    return test.WalkTo(APPROACH_X, postWorld.Z) && test.WalkTo(APPROACH_X, CLEAR_Z) && test.WalkTo(0, CLEAR_Z);
+}
+
+bool WalkSecondLeg(Playtest& inoutTest, bool shouldPause) noexcept
+{
+    Playtest& test = inoutTest;
+    const ChapterLayout& layout = test.Level.GetChapter();
+    const TrailState& state = test.Game.GetState();
+    const math::Vector3d* pointsWorld =
+        state.NextRoute == OnwardRoute::Marked ? layout.MarkedWorld : layout.ServiceWorld;
+    const usize count = state.NextRoute == OnwardRoute::Marked ? layout.MarkedCount : layout.ServiceCount;
+    for (usize index = 0; index < count; ++index)
+    {
+        if (test.WalkTo(pointsWorld[index].X, pointsWorld[index].Z) == false)
+        {
+            return false;
+        }
+        if (pointsWorld[index] == layout.AlcoveWorld)
+        {
+            if (ProbeChapterObstruction(test) == false ||
+                test.WalkTo(layout.AlcoveWorld.X, layout.AlcoveWorld.Z) == false)
+            {
+                return false;
+            }
+        }
+        if (pointsWorld[index] == layout.AlcoveWorld && shouldPause == true)
+        {
+            const uint32 daylight = state.Daylight;
+            if (Require(test.Tick({ .shouldInteract = true }) && test.Tick({ .shouldInteract = true }) &&
+                            state.Daylight == daylight - FATIGUE_PAUSE_COST &&
+                            state.ReservedDaylight == MARKED_LINE_COST && state.DoesPlayerNeedRest() == false &&
+                            state.DoesCompanionNeedRest() == false,
+                        "the alcove charges its reserved pause once and clears fatigue") == false)
+            {
+                return false;
+            }
+        }
+    }
+    return test.WalkTo(layout.ArrivalWorld.X, layout.ArrivalWorld.Z) &&
+           test.AimAt(layout.RegroupWorld + math::Vector3d{0, 1.3, 0}) && test.Wait(COMPANION_ARRIVAL_TICKS * 2);
+}
+
+bool TestChapter(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    if (test.Tick({ .shouldReset = true }, PlayableProfile::Widow) == false ||
+        test.Tick({}, PlayableProfile::Widow) == false || TestShutterRepair(test) == false || TestShort(test) == false)
+    {
+        return false;
+    }
+    const CompletedLeg first = state.Ledger[0];
+    if (Require(state.Phase == ChapterPhase::MaintenanceHut && state.CompletedCount == 1 && state.Daylight == 2 &&
+                    first.Daylight == 2 && first.Fuel == 2 && first.Shutter == ShutterPhase::Repaired &&
+                    first.Cord == RepairCord::Used && first.Holder == BagHolder::Companion &&
+                    first.doesCompanionNeedRest == true && state.hasGirlArrived == true,
+                "maintenance arrival records the accepted first leg and all three actors") == false ||
+        Require(test.Tick({}, PlayableProfile::Widow) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Hint == TrailHint::NeedsMarker && state.Phase == ChapterPhase::MaintenanceHut &&
+                    state.Daylight == 2 && state.CompletedCount == 1,
+                "the marked line requires the saved hut map check without charging") == false ||
+        Require(test.AimAt(test.Level.GetChapter().MapWorld) && test.Tick({ .shouldInteract = true }) &&
+                    state.hasVerifiedMarkedLine == true && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Phase == ChapterPhase::SecondLeg && state.ReservedDaylight == 2 && state.Daylight == 2 &&
+                    state.Fuel == 2 && state.Profile == PlayableProfile::Widow &&
+                    state.Holder == BagHolder::Companion && state.DoesCompanionNeedRest() == true &&
+                    state.CompletedCount == 1,
+                "departure retains resources, holder and fatigue and reserves both costs") == false ||
+        Require(test.Choose(BagExchangeAction::Confirm) && state.ReservedDaylight == 2 && state.Daylight == 2,
+                "repeated departure confirmation does not reserve or charge twice") == false ||
+        WalkSecondLeg(test, true) == false ||
+        Require(state.Phase == ChapterPhase::LowerShelter && state.hasArrivedTogether == true &&
+                    state.hasGirlArrived == true && state.hasCompanionArrived == true && state.CompletedCount == 2 &&
+                    state.Daylight == 0 && state.ReservedDaylight == 0 && state.Fuel == 2 &&
+                    state.Ledger[1].DaylightSpent == 2 && state.Ledger[0].Daylight == first.Daylight &&
+                    state.GirlFeetWorld != state.CompanionFeetWorld &&
+                    std::hypot(state.CompanionFeetWorld.X - test.View.FeetWorld.X,
+                               state.CompanionFeetWorld.Z - test.View.FeetWorld.Z) > 1 &&
+                    state.Ledger[0].doesCompanionNeedRest == true,
+                "marked arrival spends only the remainder and preserves immutable history") == false)
+    {
+        std::fprintf(stderr,
+                     "Chapter state phase=%u girl=(%.2f,%.2f,%.2f) companion=(%.2f,%.2f,%.2f) ledger=%zu daylight=%u\n",
+                     static_cast<unsigned>(state.Phase),
+                     state.GirlFeetWorld.X,
+                     state.GirlFeetWorld.Y,
+                     state.GirlFeetWorld.Z,
+                     state.CompanionFeetWorld.X,
+                     state.CompanionFeetWorld.Y,
+                     state.CompanionFeetWorld.Z,
+                     state.CompletedCount,
+                     state.Daylight);
+        return false;
+    }
+    std::puts(
+        "Chapter Run A: widow, repaired, marked, bag companion, fuel 2, daylight 0, ledger 2, all three arrived.");
+    if (Require(test.WalkTo(0, -46) && test.WalkTo(0, -49) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Daylight == 0 && state.CompletedCount == 2,
+                "revisiting arrival cannot duplicate a charge or record") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsChapterReset(test, PlayableProfile::Widow),
+                "first chapter restart restores refuge, girl, adults, bag, resources and empty ledger") == false ||
+        Require(test.Tick({}, PlayableProfile::Technician), "select technician after restart") == false ||
+        TestMissedShutter(test, true) == false || TestLong(test, false) == false ||
+        Require(state.CompletedCount == 1 && state.Daylight == 1 && state.Fuel == 1 &&
+                    state.Cord == RepairCord::OnShelf && state.Shutter == ShutterPhase::FuelSpent,
+                "skipped shutter and long route carry exactly one fuel and one daylight") == false ||
+        Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Phase == ChapterPhase::MaintenanceHut && state.Hint == TrailHint::InsufficientDaylight &&
+                    state.Daylight == 1 && state.ReservedDaylight == 0,
+                "service admission explains insufficient daylight and offers overnight rest") == false ||
+        Require(test.Choose(BagExchangeAction::Demonstrate) && state.Day == 2 && state.Daylight == 3 &&
+                    state.Fuel == 1 && test.Choose(BagExchangeAction::Demonstrate) && state.Day == 2 &&
+                    state.Ledger[0].Day == 1 && state.Ledger[0].Daylight == 1 && state.Ledger[0].Fuel == 1,
+                "one confirmed overnight delay leaves the accepted first leg and fuel intact") == false ||
+        Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Phase == ChapterPhase::SecondLeg && state.NextRoute == OnwardRoute::Service &&
+                    state.ReservedDaylight == 2 && state.Daylight == 3 && state.Holder == BagHolder::Player &&
+                    state.Profile == PlayableProfile::Technician,
+                "service departure carries the selected profile and player-held bag") == false ||
+        WalkSecondLeg(test, false) == false ||
+        Require(state.Phase == ChapterPhase::LowerShelter && state.CompletedCount == 2 && state.Day == 2 &&
+                    state.Daylight == 1 && state.Fuel == 1 && state.ReservedDaylight == 0 &&
+                    state.Ledger[1].DaylightSpent == SERVICE_PATH_COST && state.Ledger[1].Holder == BagHolder::Player,
+                "service arrival charges once after regrouping all three") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsChapterReset(test, PlayableProfile::Technician),
+                "second restart clears the different chapter outcome and retains only profile selection") == false)
+    {
+        std::fprintf(stderr,
+                     "Service state phase=%u girl=(%.2f,%.2f,%.2f) companion=(%.2f,%.2f,%.2f) ledger=%zu daylight=%u\n",
+                     static_cast<unsigned>(state.Phase),
+                     state.GirlFeetWorld.X,
+                     state.GirlFeetWorld.Y,
+                     state.GirlFeetWorld.Z,
+                     state.CompanionFeetWorld.X,
+                     state.CompanionFeetWorld.Y,
+                     state.CompanionFeetWorld.Z,
+                     state.CompletedCount,
+                     state.Daylight);
+        return false;
+    }
+    std::puts("Chapter Run B: technician, skipped, service, bag player, fuel 1, daylight 1, day 2, ledger 2; restart "
+              "passed twice.");
+    return true;
+}
+
+bool MeasureChapterObstruction(const char* root, float64& outStopX, float64& outRenderedMinimumX) noexcept
+{
+    Room room;
+    if (room.Initialize(Level::Trail, root) == false)
+    {
+        return false;
+    }
+    bool hasRenderedCorner = false;
+    for (const Surface& surface : room.GetSurfaces())
+    {
+        for (uint32 index = 0; index < surface.CornerCount; ++index)
+        {
+            const math::Vector3 cornerWorld = surface.CornersWorld[index];
+            if (surface.Role == SurfaceRole::Blocker && math::Abs(cornerWorld.Y - 2.6F) < 0.001F &&
+                math::Abs(cornerWorld.Z + 39) <= 0.501F)
+            {
+                outRenderedMinimumX = hasRenderedCorner == false
+                                          ? cornerWorld.X
+                                          : math::Min(outRenderedMinimumX, static_cast<float64>(cornerWorld.X));
+                hasRenderedCorner = true;
+            }
+        }
+    }
+    if (Require(hasRenderedCorner, "the post has renderable triangles at its authored bounds") == false)
+    {
+        return false;
+    }
+    // Cross the specific collidable post at the alcove, clear of the roof and shelter walls.
+    Player player{ .FeetWorld = {-8, 0.6, -39} };
+    constexpr int WALK_TICKS = 360;
+    for (int tick = 0; tick < WALK_TICKS; ++tick)
+    {
+        if (room.Step({ .Right = 1 }, player) == false)
+        {
+            return false;
+        }
+    }
+    outStopX = player.FeetWorld.X;
+    return true;
+}
+
+bool TestChapterWorld(const char* original, const char* edited) noexcept
+{
+    float64 originalStopX = 0;
+    float64 editedStopX = 0;
+    float64 originalRenderedX = 0;
+    float64 editedRenderedX = 0;
+    Playtest test;
+    if (MeasureChapterObstruction(original, originalStopX, originalRenderedX) == false ||
+        MeasureChapterObstruction(edited, editedStopX, editedRenderedX) == false ||
+        test.Level.Initialize(Level::Trail, edited) == false || test.Tick({ .shouldReset = true }) == false ||
+        TestShort(test) == false || test.AimAt(test.Level.GetChapter().MapWorld) == false ||
+        test.Tick({ .shouldInteract = true }) == false || test.Tick({}, PlayableProfile::Widow) == false ||
+        test.Choose(BagExchangeAction::Confirm) == false)
+    {
+        return false;
+    }
+    const TrailState& state = test.Game.GetState();
+    const uint32 reserved = state.ReservedDaylight;
+    if (Require(test.Level.Initialize(Level::Trail, edited) && state.ReservedDaylight == reserved &&
+                    state.CompletedCount == 1 && state.Daylight == 2,
+                "reloading saved bindings preserves the live reservation and ledger") == false)
+    {
+        return false;
+    }
+    const ChapterLayout& layout = test.Level.GetChapter();
+    for (usize index = 0; index < layout.MarkedCount; ++index)
+    {
+        if (test.WalkTo(layout.MarkedWorld[index].X, layout.MarkedWorld[index].Z) == false)
+        {
+            return false;
+        }
+        if (layout.MarkedWorld[index] == layout.AlcoveWorld && test.Tick({ .shouldInteract = true }) == false)
+        {
+            return false;
+        }
+    }
+    if (Require(test.WalkTo(0, -49) && test.Wait(COMPANION_ARRIVAL_TICKS * 2) &&
+                    state.Phase == ChapterPhase::SecondLeg && state.CompletedCount == 1,
+                "moving the saved arrival marker removes the old arrival region") == false ||
+        Require(test.WalkTo(layout.ArrivalWorld.X, layout.ArrivalWorld.Z) && test.Wait(120) &&
+                    state.Phase == ChapterPhase::LowerShelter && state.CompletedCount == 2,
+                "the new World position admits all three actors and records one arrival") == false)
+    {
+        return false;
+    }
+    constexpr float64 EDIT_DISTANCE_METRES = -2;
+    constexpr float64 EDIT_TOLERANCE_METRES = 0.002;
+    std::printf("Edited chapter: arrival X %.3f, obstruction collision stop X %.3f -> %.3f.\n",
+                layout.ArrivalWorld.X,
+                originalStopX,
+                editedStopX);
+    return Require(math::Abs(editedRenderedX - originalRenderedX - EDIT_DISTANCE_METRES) < EDIT_TOLERANCE_METRES,
+                   "the post's renderer triangles follow the same saved World edit") &&
+           Require(math::Abs(editedStopX - originalStopX - EDIT_DISTANCE_METRES) < EDIT_TOLERANCE_METRES,
+                   "the saved alcove obstruction moves the physical walking stop by two metres");
+}
+
 bool MeasureLedge(const char* source, float64& outFrontZ, float64& outStopZ) noexcept
 {
     Playtest test;
-    if (test.Level.Initialize(Level::Trail, source) == false || test.Tick({.shouldReset = true}) == false ||
+    if (test.Level.Initialize(Level::Trail, source) == false || test.Tick({ .shouldReset = true }) == false ||
         test.WalkTo(0, FORK_TEST_Z) == false || test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) == false)
     {
         return false;
@@ -553,7 +843,7 @@ bool MeasureLedge(const char* source, float64& outFrontZ, float64& outStopZ) noe
     constexpr int WALK_TICKS = 450;
     for (int tick = 0; tick < WALK_TICKS; ++tick)
     {
-        if (test.Tick({.Forward = 1}) == false)
+        if (test.Tick({ .Forward = 1 }) == false)
         {
             return false;
         }
@@ -562,7 +852,7 @@ bool MeasureLedge(const char* source, float64& outFrontZ, float64& outStopZ) noe
     constexpr float64 BODY_CLEARANCE_METRES = 0.262;
     return Require(math::Abs(outStopZ - outFrontZ - BODY_CLEARANCE_METRES) < POSITION_TOLERANCE,
                    "walking stops one body clearance before the drawn ledge") &&
-           Require(test.Tick({.shouldReset = true}) && TestShort(test),
+           Require(test.Tick({ .shouldReset = true }) && TestShort(test),
                    "bag denial, assisted step and short-route arrival follow this World");
 }
 
@@ -618,9 +908,18 @@ bool TestEditedLighting(const char* original, const char* edited) noexcept
 
 int main(int argumentCount, const char* arguments[])
 {
+    if (argumentCount == 4 && std::string_view{arguments[1]} == "--chapter-world")
+    {
+        return TestChapterWorld(arguments[2], arguments[3]) == true ? 0 : 1;
+    }
     if (argumentCount == 4 && std::string_view{arguments[1]} == "--lighting")
     {
         return TestEditedLighting(arguments[2], arguments[3]) == true ? 0 : 1;
+    }
+    if (argumentCount == 3 && std::string_view{arguments[1]} == "--chapter")
+    {
+        Playtest test;
+        return test.Level.Initialize(Level::Trail, arguments[2]) == true && TestChapter(test) == true ? 0 : 1;
     }
     if (argumentCount == 3)
     {
@@ -633,23 +932,23 @@ int main(int argumentCount, const char* arguments[])
     Playtest test;
     if (Require(test.Level.Initialize(Level::Trail, arguments[1]), "cook the traversal scene") == false ||
         TestTerrain(test) == false || TestSurroundings(test.Level) == false ||
-        Require(test.Tick({.shouldReset = true}) && IsReset(test), "start at the refuge") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsReset(test), "start at the refuge") == false ||
         TestCrouch(test) == false ||
-        Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after crouching and looking") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsReset(test), "restart after crouching and looking") == false ||
         TestShutterRepair(test) == false || TestShort(test) == false ||
         Require(test.Game.GetState().Fuel == INITIAL_FUEL, "short route preserves two fuel after repair") == false ||
-        Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after short-route arrival") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsReset(test), "restart after short-route arrival") == false ||
         TestShutterRepair(test) == false || TestLong(test, false) == false ||
         Require(test.Game.GetState().Fuel == INITIAL_FUEL, "long route preserves two fuel after repair") == false ||
-        Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after long-route arrival") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsReset(test), "restart after long-route arrival") == false ||
         TestMissedShutter(test, true) == false || TestShort(test) == false ||
         Require(test.Game.GetState().Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
                 "short route carries one fuel after stepping clear") == false ||
-        Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after spending fuel") == false ||
+        Require(test.Tick({ .shouldReset = true }) && IsReset(test), "restart after spending fuel") == false ||
         TestMissedShutter(test, false) == false || TestLong(test, true) == false ||
         Require(test.Game.GetState().Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
                 "long route carries one fuel after timing out") == false ||
-        TestTechnician(test) == false || TestCompanionExchange(test) == false)
+        TestTechnician(test) == false || TestCompanionExchange(test) == false || TestChapter(test) == false)
     {
         return 1;
     }

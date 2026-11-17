@@ -31,6 +31,12 @@ constexpr uint64 TRACE_STEP_INTERVAL = 30;
 
 struct PlaytestRecord final
 {
+    ChapterPhase Phase;
+    OnwardRoute NextRoute;
+    uint32 Day;
+    uint32 ReservedDaylight;
+    usize CompletedCount;
+    bool hasGirlArrived;
     PlayableProfile Profile;
     Route SelectedRoute;
     BagHolder Holder;
@@ -51,20 +57,20 @@ struct PlaytestRecord final
 {
     switch (phase)
     {
-    case ShutterPhase::Idle:
-        return "idle";
-    case ShutterPhase::Gust:
-        return "gust";
-    case ShutterPhase::PlayerBracing:
-        return "player-bracing";
-    case ShutterPhase::CompanionApproaching:
-        return "companion-approaching";
-    case ShutterPhase::CompanionBracing:
-        return "companion-bracing";
-    case ShutterPhase::Repaired:
-        return "repaired";
-    case ShutterPhase::FuelSpent:
-        return "fuel-spent";
+        case ShutterPhase::Idle:
+            return "idle";
+        case ShutterPhase::Gust:
+            return "gust";
+        case ShutterPhase::PlayerBracing:
+            return "player-bracing";
+        case ShutterPhase::CompanionApproaching:
+            return "companion-approaching";
+        case ShutterPhase::CompanionBracing:
+            return "companion-bracing";
+        case ShutterPhase::Repaired:
+            return "repaired";
+        case ShutterPhase::FuelSpent:
+            return "fuel-spent";
     }
     return "unknown";
 }
@@ -74,44 +80,62 @@ void TracePlaytest(uint64 step,
                    bool shouldReset,
                    std::optional<PlaytestRecord>& inoutPrevious) noexcept
 {
-    const PlaytestRecord record{.Profile = state.Profile,
-                                .SelectedRoute = state.SelectedRoute,
-                                .Holder = state.Holder,
-                                .Daylight = state.Daylight,
-                                .Fuel = state.Fuel,
-                                .Shutter = state.Shutter,
-                                .Cord = state.Cord,
-                                .hasLeftRefuge = state.hasLeftRefuge,
-                                .hasPendingHandoff = state.Exchange.hasPendingHandoff,
-                                .hasArrivedTogether = state.hasArrivedTogether,
-                                .doesPlayerNeedRest = state.DoesPlayerNeedRest(),
-                                .doesCompanionNeedRest = state.DoesCompanionNeedRest()};
+    const PlaytestRecord record
+    {
+        .Phase = state.Phase,
+        .NextRoute = state.NextRoute,
+        .Day = state.Day,
+        .ReservedDaylight = state.ReservedDaylight,
+        .CompletedCount = state.CompletedCount,
+        .hasGirlArrived = state.hasGirlArrived,
+        .Profile = state.Profile,
+        .SelectedRoute = state.SelectedRoute,
+        .Holder = state.Holder,
+        .Daylight = state.Daylight,
+        .Fuel = state.Fuel,
+        .Shutter = state.Shutter,
+        .Cord = state.Cord,
+        .hasLeftRefuge = state.hasLeftRefuge,
+        .hasPendingHandoff = state.Exchange.hasPendingHandoff,
+        .hasArrivedTogether = state.hasArrivedTogether,
+        .doesPlayerNeedRest = state.DoesPlayerNeedRest(),
+        .doesCompanionNeedRest = state.DoesCompanionNeedRest(),
+    };
     if (shouldReset == false && inoutPrevious == record)
     {
         return;
     }
     const char* event = shouldReset == true ? "reset" : inoutPrevious.has_value() == true ? "change" : "start";
     const char* profile = record.Profile == PlayableProfile::Widow ? "widow" : "technician";
-    const char* route = record.SelectedRoute == Route::Undecided ? "undecided" :
-                       record.SelectedRoute == Route::Short ? "short" : "long";
-    const char* cord = record.Cord == RepairCord::OnShelf ? "on-shelf" :
-                      record.Cord == RepairCord::Carried ? "carried" : "used";
+    const char* route = record.SelectedRoute == Route::Undecided ? "undecided"
+                        : record.SelectedRoute == Route::Short   ? "short"
+                                                                 : "long";
+    const char* cord = record.Cord == RepairCord::OnShelf   ? "on-shelf"
+                       : record.Cord == RepairCord::Carried ? "carried"
+                                                            : "used";
     std::printf("playtest seconds=%.2f event=%s profile=%s shutter=%s cord=%s left_refuge=%d handoff_pending=%d "
-                "bag=%s route=%s daylight=%u fuel=%u together=%d player_rest=%d companion_rest=%d\n",
+                "bag=%s route=%s daylight=%u fuel=%u together=%d player_rest=%d companion_rest=%d "
+                "phase=%u onward=%u day=%u reserved=%u ledger=%zu girl_arrived=%d\n",
                 static_cast<float64>(step) * TICK_SECONDS,
                 event,
                 profile,
                 GetShutterName(record.Shutter),
                 cord,
-                record.hasLeftRefuge,
-                record.hasPendingHandoff,
+                static_cast<int>(record.hasLeftRefuge),
+                static_cast<int>(record.hasPendingHandoff),
                 record.Holder == BagHolder::Player ? "player" : "companion",
                 route,
                 record.Daylight,
                 record.Fuel,
-                record.hasArrivedTogether,
-                record.doesPlayerNeedRest,
-                record.doesCompanionNeedRest);
+                static_cast<int>(record.hasArrivedTogether),
+                static_cast<int>(record.doesPlayerNeedRest),
+                static_cast<int>(record.doesCompanionNeedRest),
+                static_cast<unsigned>(record.Phase),
+                static_cast<unsigned>(record.NextRoute),
+                record.Day,
+                record.ReservedDaylight,
+                record.CompletedCount,
+                static_cast<int>(record.hasGirlArrived));
     std::fflush(stdout);
     inoutPrevious = record;
 }
@@ -133,30 +157,38 @@ enum class Action : input::ActionId
 };
 
 constexpr input::Binding BINDINGS[]{
-    {.Action = static_cast<input::ActionId>(Action::Forward),
-     .Kind = input::ActionKind::Axis1D,
-     .PhysicalKey = input::Key::KeyW},
-    {.Action = static_cast<input::ActionId>(Action::Forward),
-     .Kind = input::ActionKind::Axis1D,
-     .Direction = input::AxisDirection::Negative,
-     .PhysicalKey = input::Key::KeyS},
-    {.Action = static_cast<input::ActionId>(Action::Right),
-     .Kind = input::ActionKind::Axis1D,
-     .PhysicalKey = input::Key::KeyD},
-    {.Action = static_cast<input::ActionId>(Action::Right),
-     .Kind = input::ActionKind::Axis1D,
-     .Direction = input::AxisDirection::Negative,
-     .PhysicalKey = input::Key::KeyA},
-    {.Action = static_cast<input::ActionId>(Action::Interact), .PhysicalKey = input::Key::KeyE},
-    {.Action = static_cast<input::ActionId>(Action::Reset), .PhysicalKey = input::Key::KeyR},
-    {.Action = static_cast<input::ActionId>(Action::Release), .PhysicalKey = input::Key::Escape},
-    {.Action = static_cast<input::ActionId>(Action::Crouch), .PhysicalKey = input::Key::KeyC},
-    {.Action = static_cast<input::ActionId>(Action::SelectWidow), .PhysicalKey = input::Key::Digit1},
-    {.Action = static_cast<input::ActionId>(Action::SelectTechnician), .PhysicalKey = input::Key::Digit2},
-    {.Action = static_cast<input::ActionId>(Action::ConfirmHandoff), .PhysicalKey = input::Key::KeyF},
-    {.Action = static_cast<input::ActionId>(Action::DeclineHandoff), .PhysicalKey = input::Key::KeyQ},
-    {.Action = static_cast<input::ActionId>(Action::RepeatCompanion), .PhysicalKey = input::Key::KeyT},
-    {.Action = static_cast<input::ActionId>(Action::DemonstrateHandoff), .PhysicalKey = input::Key::KeyG},
+    {
+        .Action = static_cast<input::ActionId>(Action::Forward),
+        .Kind = input::ActionKind::Axis1D,
+        .PhysicalKey = input::Key::KeyW,
+    },
+    {
+        .Action = static_cast<input::ActionId>(Action::Forward),
+        .Kind = input::ActionKind::Axis1D,
+        .Direction = input::AxisDirection::Negative,
+        .PhysicalKey = input::Key::KeyS,
+    },
+    {
+        .Action = static_cast<input::ActionId>(Action::Right),
+        .Kind = input::ActionKind::Axis1D,
+        .PhysicalKey = input::Key::KeyD,
+    },
+    {
+        .Action = static_cast<input::ActionId>(Action::Right),
+        .Kind = input::ActionKind::Axis1D,
+        .Direction = input::AxisDirection::Negative,
+        .PhysicalKey = input::Key::KeyA,
+    },
+    { .Action = static_cast<input::ActionId>(Action::Interact), .PhysicalKey = input::Key::KeyE },
+    { .Action = static_cast<input::ActionId>(Action::Reset), .PhysicalKey = input::Key::KeyR },
+    { .Action = static_cast<input::ActionId>(Action::Release), .PhysicalKey = input::Key::Escape },
+    { .Action = static_cast<input::ActionId>(Action::Crouch), .PhysicalKey = input::Key::KeyC },
+    { .Action = static_cast<input::ActionId>(Action::SelectWidow), .PhysicalKey = input::Key::Digit1 },
+    { .Action = static_cast<input::ActionId>(Action::SelectTechnician), .PhysicalKey = input::Key::Digit2 },
+    { .Action = static_cast<input::ActionId>(Action::ConfirmHandoff), .PhysicalKey = input::Key::KeyF },
+    { .Action = static_cast<input::ActionId>(Action::DeclineHandoff), .PhysicalKey = input::Key::KeyQ },
+    { .Action = static_cast<input::ActionId>(Action::RepeatCompanion), .PhysicalKey = input::Key::KeyT },
+    { .Action = static_cast<input::ActionId>(Action::DemonstrateHandoff), .PhysicalKey = input::Key::KeyG },
 };
 
 class CocoaInput final
@@ -189,7 +221,7 @@ public:
         mWindowOrNull = &inoutWindow;
         mNativeOrNull = (__bridge NSWindow*)native.CocoaWindow;
         mNativeOrNull.acceptsMouseMovedEvents = YES;
-        inoutWindow.AttachKeyboardSink({.OnRecord = Record, .OnReset = Reset, .UserData = this});
+        inoutWindow.AttachKeyboardSink({ .OnRecord = Record, .OnReset = Reset, .UserData = this });
 
         // The pinned SDK owns the window and keyboard. Its native window has no relative pointer
         // API, so the game attaches an AppKit monitor scoped to that window.
@@ -283,10 +315,11 @@ public:
         {
             releasePointer();
             // Cancel held actions on explicit release as well as on window focus loss.
-            mKeyboard.RequestReset(input::ResetReason::ExplicitLive, {.Focused = true});
+            mKeyboard.RequestReset(input::ResetReason::ExplicitLive, { .Focused = true });
             return true;
         }
-        outControls = {
+        outControls =
+        {
             .LookDelta = mDelta,
             .Forward = getAction(Action::Forward).Value,
             .Right = getAction(Action::Right).Value,
@@ -439,8 +472,13 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
                      static_cast<long>(NSApp.activationPolicy));
         return 1;
     }
-    if (manager.CreateWindow({.Name = "Dolomites Survival", .Width = WINDOW_WIDTH, .Height = WINDOW_HEIGHT}, window) ==
-        false)
+    if (manager.CreateWindow(
+            {
+                .Name = "Dolomites Survival",
+                .Width = WINDOW_WIDTH,
+                .Height = WINDOW_HEIGHT,
+            },
+            window) == false)
     {
         std::fprintf(stderr, "Could not create the Cocoa game window.\n");
         return 1;

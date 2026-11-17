@@ -98,6 +98,54 @@ enum class TrailHint : uint8
     NeedCord,
     ShutterRepaired,
     ShutterMissed,
+    PlanDeparture,
+    MarkedPreview,
+    ServicePreview,
+    VerifyMarker,
+    NeedsMarker,
+    InsufficientDaylight,
+    FollowOnward,
+    RestAtAlcove,
+    WaitForGroup,
+    LowerShelter,
+    Overnight,
+};
+
+enum class ChapterPhase : uint8
+{
+    FirstLeg,
+    MaintenanceHut,
+    SecondLeg,
+    LowerShelter,
+};
+
+enum class OnwardRoute : uint8
+{
+    Undecided,
+    Marked,
+    Service,
+};
+
+inline constexpr usize CHAPTER_LEG_COUNT = 2;
+inline constexpr uint32 MARKED_LINE_COST = 1;
+inline constexpr uint32 SERVICE_PATH_COST = 2;
+inline constexpr uint32 FATIGUE_PAUSE_COST = 1;
+
+/// Immutable accepted arrival, including the resources and condition at that moment.
+struct CompletedLeg final
+{
+    PlayableProfile Profile = PlayableProfile::Widow;
+    BagHolder Holder = BagHolder::Player;
+    Route FirstRoute = Route::Undecided;
+    OnwardRoute NextRoute = OnwardRoute::Undecided;
+    ShutterPhase Shutter = ShutterPhase::Idle;
+    RepairCord Cord = RepairCord::OnShelf;
+    uint32 Day = 1;
+    uint32 Daylight = 0;
+    uint32 Fuel = INITIAL_FUEL;
+    uint32 DaylightSpent = 0;
+    bool doesPlayerNeedRest = false;
+    bool doesCompanionNeedRest = false;
 };
 
 struct DaylightRules final
@@ -107,12 +155,25 @@ struct DaylightRules final
     uint32 LongCost;
 };
 
-inline constexpr DaylightRules DAYLIGHT_RULES{.Initial = 3, .ShortCost = 1, .LongCost = 2};
+inline constexpr DaylightRules DAYLIGHT_RULES{ .Initial = 3, .ShortCost = 1, .LongCost = 2 };
 static_assert(DAYLIGHT_RULES.ShortCost <= DAYLIGHT_RULES.Initial && DAYLIGHT_RULES.LongCost <= DAYLIGHT_RULES.Initial);
 
 struct TrailState final
 {
     math::Vector3d CompanionFeetWorld{};
+    math::Vector3d GirlFeetWorld{};
+    ChapterPhase Phase = ChapterPhase::FirstLeg;
+    OnwardRoute NextRoute = OnwardRoute::Undecided;
+    OnwardRoute OfferedRoute = OnwardRoute::Undecided;
+    CompletedLeg Ledger[CHAPTER_LEG_COUNT]{};
+    usize CompletedCount = 0;
+    uint32 Day = 1;
+    uint32 ReservedDaylight = 0;
+    bool hasRestedOvernight = false;
+    bool hasVerifiedMarkedLine = false;
+    bool hasGirlArrived = false;
+    bool doesPlayerNeedRest = false;
+    bool doesCompanionNeedRest = false;
     Route SelectedRoute = Route::Undecided;
     PlayableProfile Profile = PlayableProfile::Widow;
     BagHolder Holder = BagHolder::Player;
@@ -155,13 +216,27 @@ private:
                            const Player& player,
                            BagExchangeAction action) noexcept;
     void advanceCompanion(const TrailLedge& ledge) noexcept;
-    void applyArrival(const Player& player) noexcept;
+    void applyArrival(const Room& room, const Player& player) noexcept;
+    [[nodiscard]] bool stepChapter(const Room& room,
+                                   const Controls& controls,
+                                   Player& inoutPlayer,
+                                   std::optional<PlayableProfile> selection,
+                                   BagExchangeAction action) noexcept;
+    [[nodiscard]] bool advanceGirl(const Room& room) noexcept;
+    void recordArrival(OnwardRoute nextRoute, uint32 spent) noexcept;
 
     TrailState mState;
     float64 mShutterSecondsRemaining = 0;
     usize mBraceWaypoint = 0;
     usize mApproachWaypoint = 0;
     usize mRouteWaypoint = 0;
+    usize mGirlWaypoint = 0;
+    usize mNextCompanionWaypoint = 0;
+    uint32 mReservedBaseCost = 0;
+    uint32 mReservedPauseCost = 0;
+    uint32 mSecondLegSpent = 0;
+    bool mHasPaidPause = false;
+    bool mHasChapter = false;
     StepUpResult mLastStepResult = StepUpResult::Accepted;
 };
 } // namespace dolomites

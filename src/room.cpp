@@ -49,7 +49,8 @@ constexpr uint32 QUAD_INDICES[INDICES_PER_QUAD]{0, 1, 2, 0, 2, 3};
 MakeBodyCast(math::Vector3d feetWorld, bool isCrouched, math::Vector3d displacementWorld = {}) noexcept
 {
     const float64 halfHeight = isCrouched == true ? CROUCHED_HALF_HEIGHT_METRES : PLAYER_HALF_HEIGHT_METRES;
-    return {
+    return
+    {
         .CenterMesh = feetWorld + math::Vector3d{0, halfHeight + FLOOR_CLEARANCE_METRES, 0},
         .HalfExtentsMesh = {PLAYER_HALF_WIDTH_METRES, halfHeight, PLAYER_HALF_WIDTH_METRES},
         .TranslationMesh = displacementWorld,
@@ -58,7 +59,8 @@ MakeBodyCast(math::Vector3d feetWorld, bool isCrouched, math::Vector3d displacem
 
 [[nodiscard]] collision::RaycastInput MakeSupportRay(math::Vector3d feetWorld) noexcept
 {
-    return {
+    return
+    {
         .OriginMesh = feetWorld + math::Vector3d{0, SUPPORT_PROBE_ABOVE_FEET_METRES, 0},
         .DirectionMesh = {0, -1, 0},
         .MaxDistanceMeters = SUPPORT_PROBE_RANGE_METRES,
@@ -82,6 +84,7 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     mTerrain = {};
     mLighting = {};
+    mChapter = {};
     mSurroundings = {};
     mLandscapeDetails = {};
     mLandscapeAlbedo = {};
@@ -111,6 +114,11 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     }
     return mHasSurfaceOverflow == false && cook(SurfaceRole::Support, mSupport) &&
            cook(SurfaceRole::Blocker, mBlockers) && (level == Level::Trail || cook(SurfaceRole::Switch, mSwitch));
+}
+
+const ChapterLayout& Room::GetChapter() const noexcept
+{
+    return mChapter;
 }
 
 void Room::addSurface(const Surface& surface) noexcept
@@ -480,7 +488,7 @@ bool Room::IsAimingAt(const Player& player, math::Vector3d targetWorld, float64 
         return false;
     }
     collision::RaycastResult hit;
-    return mBlockers.RaycastClosest({.OriginMesh = eye, .DirectionMesh = direction, .MaxDistanceMeters = distance},
+    return mBlockers.RaycastClosest({ .OriginMesh = eye, .DirectionMesh = direction, .MaxDistanceMeters = distance },
                                     hit) == collision::Status::Success &&
            hit.HasHit == false;
 }
@@ -494,7 +502,8 @@ bool Room::findSwitch(Player& inoutPlayer) const noexcept
     }
     const math::Vector3 eyeWorld = inoutPlayer.GetEyeWorld();
     const math::Vector3 forwardWorld = math::Rotate(orientation, {0, 0, -1});
-    const collision::RaycastInput query{
+    const collision::RaycastInput query
+    {
         .OriginMesh = {eyeWorld.X, eyeWorld.Y, eyeWorld.Z},
         .DirectionMesh = {forwardWorld.X, forwardWorld.Y, forwardWorld.Z},
         .MaxDistanceMeters = INTERACTION_RANGE_METRES,
@@ -519,10 +528,10 @@ bool Room::Step(const Controls& controls, Player& inoutPlayer) const noexcept
         inoutPlayer = next;
         return true;
     }
-    const camera::CameraLookSettings lookSettings{.PointerRadiansPerUnit = POINTER_RADIANS_PER_UNIT};
+    const camera::CameraLookSettings lookSettings{ .PointerRadiansPerUnit = POINTER_RADIANS_PER_UNIT };
     math::Vector3 forwardWorld;
     if (camera::TryAdvanceControlView(next.Look,
-                                      {.PointerDelta = controls.LookDelta},
+                                      { .PointerDelta = controls.LookDelta },
                                       lookSettings,
                                       TICK_SECONDS,
                                       next.Look) != camera::CameraStatus::Success ||

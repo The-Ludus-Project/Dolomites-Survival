@@ -4,6 +4,8 @@
 
 #include <ludus/foundation/math/scalar.hpp>
 
+#include <cmath>
+
 namespace dolomites
 {
 namespace
@@ -85,11 +87,19 @@ bool TrailState::HasDraft() const noexcept
 
 bool TrailState::DoesPlayerNeedRest() const noexcept
 {
+    if (Phase != ChapterPhase::FirstLeg)
+    {
+        return doesPlayerNeedRest;
+    }
     return hasArrivedTogether == true && hasSteppedWithBag == true;
 }
 
 bool TrailState::DoesCompanionNeedRest() const noexcept
 {
+    if (Phase != ChapterPhase::FirstLeg)
+    {
+        return doesCompanionNeedRest;
+    }
     return hasArrivedTogether == true && Holder == BagHolder::Companion;
 }
 
@@ -109,13 +119,21 @@ math::Vector3d TrailState::GetBagPosition(const Player& player) const noexcept
 
 void Trail::Reset(const Room& room, Player& outPlayer) noexcept
 {
-    outPlayer = Player{.FeetWorld = room.GetPlayerStartWorld()};
-    mState = TrailState{.CompanionFeetWorld = room.GetCompanionStartWorld(), .Profile = mState.Profile};
+    outPlayer = Player{ .FeetWorld = room.GetPlayerStartWorld() };
+    mState = TrailState{ .CompanionFeetWorld = room.GetCompanionStartWorld(), .Profile = mState.Profile };
+    mState.GirlFeetWorld = room.GetChapter().GirlStartWorld;
+    mHasChapter = room.GetChapter().isEnabled;
     mShutterSecondsRemaining = 0;
     mBraceWaypoint = 0;
     mApproachWaypoint = 0;
     mRouteWaypoint = 0;
     mLastStepResult = StepUpResult::Accepted;
+    mGirlWaypoint = 0;
+    mNextCompanionWaypoint = 0;
+    mReservedBaseCost = 0;
+    mReservedPauseCost = 0;
+    mSecondLegSpent = 0;
+    mHasPaidPause = false;
 }
 
 const TrailState& Trail::GetState() const noexcept
@@ -261,16 +279,16 @@ void Trail::updateBagExchange(const Room& room,
         {
             case BagExchangeAction::Confirm:
                 mState.Holder = isCarryingBag == true ? BagHolder::Companion : BagHolder::Player;
-                exchange = {.Reply = isCarryingBag == true ? CompanionReply::Accepted : CompanionReply::Returned};
+                exchange = { .Reply = isCarryingBag == true ? CompanionReply::Accepted : CompanionReply::Returned };
                 break;
             case BagExchangeAction::Decline:
-                exchange = {.Reply = CompanionReply::Declined};
+                exchange = { .Reply = CompanionReply::Declined };
                 break;
             case BagExchangeAction::Repeat:
-                exchange = {.Reply = proposal, .hasPendingHandoff = true, .isRepeating = true};
+                exchange = { .Reply = proposal, .hasPendingHandoff = true, .isRepeating = true };
                 break;
             case BagExchangeAction::Demonstrate:
-                exchange = {.Reply = CompanionReply::Demonstrate, .hasPendingHandoff = true};
+                exchange = { .Reply = CompanionReply::Demonstrate, .hasPendingHandoff = true };
                 break;
             case BagExchangeAction::None:
                 break;
@@ -284,7 +302,7 @@ void Trail::updateBagExchange(const Room& room,
         mState.Hint = mState.Holder == BagHolder::Player ? TrailHint::GiveBag : TrailHint::TakeBag;
         if (controls.shouldInteract == true && action == BagExchangeAction::None)
         {
-            exchange = {.Reply = proposal, .hasPendingHandoff = true};
+            exchange = { .Reply = proposal, .hasPendingHandoff = true };
         }
     }
 }
@@ -318,7 +336,7 @@ void Trail::advanceCompanion(const TrailLedge& ledge) noexcept
     }
 }
 
-void Trail::applyArrival(const Player& player) noexcept
+void Trail::applyArrival(const Room& room, const Player& player) noexcept
 {
     if (mState.SelectedRoute == Route::Undecided)
     {
@@ -332,9 +350,284 @@ void Trail::applyArrival(const Player& player) noexcept
     }
     if (mState.hasCompletedLeg == true && IsInHut(player.FeetWorld) == true)
     {
-        mState.hasArrivedTogether = mState.hasCompanionArrived;
+        mState.hasArrivedTogether =
+            mState.hasCompanionArrived == true && (mHasChapter == false || mState.hasGirlArrived == true);
         mState.Hint = mState.hasArrivedTogether == true ? TrailHint::Arrived : TrailHint::WaitAtHut;
+        if (mState.hasArrivedTogether == true && room.GetChapter().isEnabled == true)
+        {
+            mState.doesPlayerNeedRest = mState.DoesPlayerNeedRest();
+            mState.doesCompanionNeedRest = mState.DoesCompanionNeedRest();
+            recordArrival(OnwardRoute::Undecided, DAYLIGHT_RULES.Initial - mState.Daylight);
+            mState.Phase = ChapterPhase::MaintenanceHut;
+            mState.Exchange = {};
+            mState.Hint = TrailHint::PlanDeparture;
+        }
     }
+}
+
+namespace
+{
+constexpr float64 CHAPTER_REACH_METRES = 1.25;
+constexpr float64 PLAN_REACH_METRES = 2.5;
+constexpr float64 ACTOR_WAYPOINT_REACH_METRES = 0.08;
+constexpr float32 ACTOR_WALK_FRACTION = 0.65F;
+constexpr float64 ARRIVAL_VERTICAL_REACH_METRES = 1;
+constexpr float64 ARRIVAL_REACH_METRES = 2;
+constexpr math::Vector3d COMPANION_SLOT_WORLD{-0.85, 0, 1.4};
+constexpr math::Vector3d GIRL_SLOT_WORLD{0.45, 0, 1.4};
+
+[[nodiscard]] bool IsNear(math::Vector3d aWorld, math::Vector3d bWorld, float64 reach) noexcept
+{
+    const float64 x = aWorld.X - bWorld.X;
+    const float64 z = aWorld.Z - bWorld.Z;
+    return x * x + z * z <= reach * reach && math::Abs(aWorld.Y - bWorld.Y) <= ARRIVAL_VERTICAL_REACH_METRES;
+}
+
+[[nodiscard]] bool
+WalkActor(const Room& room, math::Vector3d targetWorld, math::Vector3d& inoutFeetWorld, bool& outHasReached) noexcept
+{
+    const float64 x = targetWorld.X - inoutFeetWorld.X;
+    const float64 z = targetWorld.Z - inoutFeetWorld.Z;
+    const float64 distance = std::hypot(x, z);
+    outHasReached = IsNear(inoutFeetWorld, targetWorld, ACTOR_WAYPOINT_REACH_METRES);
+    if (outHasReached == true || distance == 0)
+    {
+        return true;
+    }
+    Player actor{ .FeetWorld = inoutFeetWorld };
+    if (room.Step(
+            {
+                .Forward = static_cast<float32>(-z / distance) * ACTOR_WALK_FRACTION,
+                .Right = static_cast<float32>(x / distance) * ACTOR_WALK_FRACTION,
+            },
+            actor) == false)
+    {
+        return false;
+    }
+    inoutFeetWorld = actor.FeetWorld;
+    return true;
+}
+} // namespace
+
+bool Trail::advanceGirl(const Room& room) noexcept
+{
+    if (mHasChapter == false || mState.SelectedRoute == Route::Undecided || mState.hasGirlArrived == true)
+    {
+        return true;
+    }
+    // The signed bypass is the girl's safe first-leg passage, including on the adult's short route.
+    constexpr usize APPROACH_COUNT = sizeof(COMPANION_APPROACH) / sizeof(COMPANION_APPROACH[0]);
+    constexpr usize ROUTE_COUNT = sizeof(LONG_WAYPOINTS) / sizeof(LONG_WAYPOINTS[0]);
+    math::Vector3d targetWorld = mGirlWaypoint < APPROACH_COUNT ? COMPANION_APPROACH[mGirlWaypoint]
+                                                                : LONG_WAYPOINTS[mGirlWaypoint - APPROACH_COUNT];
+    if (mGirlWaypoint == APPROACH_COUNT + ROUTE_COUNT - 1)
+    {
+        targetWorld.X = -targetWorld.X;
+    }
+    bool hasReached = false;
+    if (WalkActor(room, targetWorld, mState.GirlFeetWorld, hasReached) == false)
+    {
+        return false;
+    }
+    if (hasReached == true)
+    {
+        ++mGirlWaypoint;
+        mState.hasGirlArrived = mGirlWaypoint == APPROACH_COUNT + ROUTE_COUNT;
+    }
+    return true;
+}
+
+void Trail::recordArrival(OnwardRoute nextRoute, uint32 spent) noexcept
+{
+    if (mState.CompletedCount >= CHAPTER_LEG_COUNT)
+    {
+        return;
+    }
+    mState.Ledger[mState.CompletedCount++] =
+    {
+        .Profile = mState.Profile,
+        .Holder = mState.Holder,
+        .FirstRoute = mState.SelectedRoute,
+        .NextRoute = nextRoute,
+        .Shutter = mState.Shutter,
+        .Cord = mState.Cord,
+        .Day = mState.Day,
+        .Daylight = mState.Daylight,
+        .Fuel = mState.Fuel,
+        .DaylightSpent = spent,
+        .doesPlayerNeedRest = mState.DoesPlayerNeedRest(),
+        .doesCompanionNeedRest = mState.DoesCompanionNeedRest(),
+    };
+}
+
+bool Trail::stepChapter(const Room& room,
+                        const Controls& controls,
+                        Player& inoutPlayer,
+                        std::optional<PlayableProfile> selection,
+                        BagExchangeAction action) noexcept
+{
+    const ChapterLayout& layout = room.GetChapter();
+    const Player previous = inoutPlayer;
+    if (room.Step(controls, inoutPlayer) == false)
+    {
+        return false;
+    }
+    if (mState.Phase == ChapterPhase::LowerShelter)
+    {
+        mState.Hint = TrailHint::LowerShelter;
+        return true;
+    }
+    if (mState.Phase == ChapterPhase::MaintenanceHut)
+    {
+        // A route starts only through the displayed confirmation in the hut.
+        if (IsInHut(inoutPlayer.FeetWorld) == false)
+        {
+            inoutPlayer.FeetWorld = previous.FeetWorld;
+            inoutPlayer.VerticalSpeed = previous.VerticalSpeed;
+        }
+        const bool canPlan = IsNear(inoutPlayer.FeetWorld, layout.DepartureWorld, PLAN_REACH_METRES);
+        const bool canCheckMap = room.IsAimingAt(inoutPlayer, layout.MapWorld, CHAPTER_REACH_METRES, PLAN_REACH_METRES);
+        mState.Hint = canCheckMap == true && mState.hasVerifiedMarkedLine == false ? TrailHint::VerifyMarker
+                                                                                   : TrailHint::PlanDeparture;
+        if (canPlan == false)
+        {
+            mState.OfferedRoute = OnwardRoute::Undecided;
+            return true;
+        }
+        if (controls.shouldInteract == true && canCheckMap == true)
+        {
+            mState.hasVerifiedMarkedLine = true;
+        }
+        if (selection.has_value() == true)
+        {
+            mState.OfferedRoute = *selection == PlayableProfile::Widow ? OnwardRoute::Marked : OnwardRoute::Service;
+        }
+        if (action == BagExchangeAction::Decline)
+        {
+            mState.OfferedRoute = OnwardRoute::Undecided;
+        }
+        if (action == BagExchangeAction::Demonstrate && mState.hasRestedOvernight == false)
+        {
+            // Minimal cold-rest escape for route admission; richer shelter choices belong to #24.
+            mState.hasRestedOvernight = true;
+            ++mState.Day;
+            mState.Daylight = DAYLIGHT_RULES.Initial;
+            mState.doesPlayerNeedRest = false;
+            mState.doesCompanionNeedRest = false;
+            mState.OfferedRoute = OnwardRoute::Undecided;
+            mState.Hint = TrailHint::Overnight;
+            return true;
+        }
+        const OnwardRoute offered = mState.OfferedRoute;
+        if (offered == OnwardRoute::Undecided)
+        {
+            return true;
+        }
+        const uint32 baseCost = offered == OnwardRoute::Marked ? MARKED_LINE_COST : SERVICE_PATH_COST;
+        const uint32 pauseCost =
+            mState.DoesPlayerNeedRest() == true || mState.DoesCompanionNeedRest() == true ? FATIGUE_PAUSE_COST : 0;
+        if (offered == OnwardRoute::Marked && mState.hasVerifiedMarkedLine == false)
+        {
+            mState.Hint = TrailHint::NeedsMarker;
+        }
+        else if (baseCost + pauseCost > mState.Daylight)
+        {
+            mState.Hint = TrailHint::InsufficientDaylight;
+        }
+        else
+        {
+            mState.Hint = offered == OnwardRoute::Marked ? TrailHint::MarkedPreview : TrailHint::ServicePreview;
+            if (action == BagExchangeAction::Confirm)
+            {
+                mState.Phase = ChapterPhase::SecondLeg;
+                mState.NextRoute = offered;
+                mState.OfferedRoute = OnwardRoute::Undecided;
+                mState.ReservedDaylight = baseCost + pauseCost;
+                mReservedBaseCost = baseCost;
+                mReservedPauseCost = pauseCost;
+                mState.hasArrivedTogether = false;
+                mState.hasGirlArrived = false;
+                mState.hasCompanionArrived = false;
+                mState.Exchange = {};
+                mGirlWaypoint = 0;
+                mNextCompanionWaypoint = 0;
+                mState.Hint = TrailHint::FollowOnward;
+            }
+        }
+        return true;
+    }
+
+    mState.Hint = TrailHint::FollowOnward;
+    const bool isPauseRequired = mReservedPauseCost > 0 && mHasPaidPause == false;
+    if (isPauseRequired == true && IsNear(inoutPlayer.FeetWorld, layout.AlcoveWorld, CHAPTER_REACH_METRES) == true)
+    {
+        mState.Hint = TrailHint::RestAtAlcove;
+        if (controls.shouldInteract == true)
+        {
+            mState.Daylight -= mReservedPauseCost;
+            mState.ReservedDaylight -= mReservedPauseCost;
+            mSecondLegSpent += mReservedPauseCost;
+            mState.doesPlayerNeedRest = false;
+            mState.doesCompanionNeedRest = false;
+            mHasPaidPause = true;
+        }
+    }
+    const math::Vector3d* pointsWorld =
+        mState.NextRoute == OnwardRoute::Marked ? layout.MarkedWorld : layout.ServiceWorld;
+    const usize count = mState.NextRoute == OnwardRoute::Marked ? layout.MarkedCount : layout.ServiceCount;
+    const auto advance = [&](usize& inoutWaypoint,
+                             math::Vector3d& inoutFeetWorld,
+                             bool& outHasArrived,
+                             math::Vector3d slotOffsetWorld) noexcept {
+        const math::Vector3d targetWorld =
+            (inoutWaypoint < count ? pointsWorld[inoutWaypoint] : layout.ArrivalWorld) + slotOffsetWorld;
+        bool hasReached = false;
+        if (WalkActor(room, targetWorld, inoutFeetWorld, hasReached) == false)
+        {
+            return false;
+        }
+        if (hasReached == true)
+        {
+            // All actors pause at the same authored alcove before completing the leg.
+            if (isPauseRequired == true && IsNear(targetWorld, layout.AlcoveWorld, CHAPTER_REACH_METRES) == true)
+            {
+                return true;
+            }
+            if (inoutWaypoint < count)
+            {
+                ++inoutWaypoint;
+            }
+            else
+            {
+                outHasArrived = true;
+            }
+        }
+        return true;
+    };
+    if (advance(mNextCompanionWaypoint, mState.CompanionFeetWorld, mState.hasCompanionArrived, COMPANION_SLOT_WORLD) ==
+            false ||
+        advance(mGirlWaypoint, mState.GirlFeetWorld, mState.hasGirlArrived, GIRL_SLOT_WORLD) == false)
+    {
+        return false;
+    }
+    if (IsNear(inoutPlayer.FeetWorld, layout.ArrivalWorld, ARRIVAL_REACH_METRES) == true)
+    {
+        mState.Hint = isPauseRequired == true ? TrailHint::RestAtAlcove : TrailHint::WaitForGroup;
+        if ((mReservedPauseCost == 0 || mHasPaidPause == true) && mState.hasCompanionArrived == true &&
+            mState.hasGirlArrived == true &&
+            IsNear(mState.CompanionFeetWorld, layout.ArrivalWorld, ARRIVAL_REACH_METRES) == true &&
+            IsNear(mState.GirlFeetWorld, layout.ArrivalWorld, ARRIVAL_REACH_METRES) == true)
+        {
+            mState.Daylight -= mReservedBaseCost;
+            mState.ReservedDaylight -= mReservedBaseCost;
+            mSecondLegSpent += mReservedBaseCost;
+            recordArrival(mState.NextRoute, mSecondLegSpent);
+            mState.hasArrivedTogether = true;
+            mState.Phase = ChapterPhase::LowerShelter;
+            mState.Hint = TrailHint::LowerShelter;
+        }
+    }
+    return true;
 }
 
 bool Trail::Step(const Room& room,
@@ -348,9 +641,13 @@ bool Trail::Step(const Room& room,
         Reset(room, inoutPlayer);
         return true;
     }
+    if (mState.Phase != ChapterPhase::FirstLeg)
+    {
+        return stepChapter(room, controls, inoutPlayer, profileSelection, bagAction);
+    }
     if (mState.hasArrivedTogether == true)
     {
-        return room.Step({.LookDelta = controls.LookDelta}, inoutPlayer);
+        return room.Step({ .LookDelta = controls.LookDelta }, inoutPlayer);
     }
 
     const Player previous = inoutPlayer;
@@ -460,7 +757,11 @@ bool Trail::Step(const Room& room,
         mState.Hint = TrailHint::StandBlocked;
     }
     advanceCompanion(room.GetLedge());
-    applyArrival(inoutPlayer);
+    if (advanceGirl(room) == false)
+    {
+        return false;
+    }
+    applyArrival(room, inoutPlayer);
     return true;
 }
 } // namespace dolomites

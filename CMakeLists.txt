@@ -93,6 +93,12 @@ if(BUILD_TESTING)
             "-Dfixture=${CMAKE_CURRENT_BINARY_DIR}/moved-trail-fixture"
             "-Dtest=$<TARGET_FILE:dolomites_trail_tests>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/move_ledge.cmake")
+    add_test(NAME dolomites_world_chapter
+        COMMAND "${CMAKE_COMMAND}"
+            "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-Dfixture=${CMAKE_CURRENT_BINARY_DIR}/moved-chapter-fixture"
+            "-Dtest=$<TARGET_FILE:dolomites_trail_tests>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/move_chapter.cmake")
     add_test(NAME dolomites_world_lighting
         COMMAND "${CMAKE_COMMAND}"
             "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"

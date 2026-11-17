@@ -67,7 +67,7 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
     }
     const float32 cosine = math::Cos(angle);
     const float32 sine = math::Sin(angle);
-    return {.Columns = {{cosine, 0, sine}, {0, 1, 0}, {-sine, 0, cosine}}, .Translation = hingeWorld};
+    return { .Columns = {{cosine, 0, sine}, {0, 1, 0}, {-sine, 0, cosine}}, .Translation = hingeWorld };
 }
 
 [[nodiscard]] math::Affine3 GetCompanionArmTransform(const TrailState& trail) noexcept
@@ -93,7 +93,7 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
         static_cast<float32>(trail.Exchange.GestureAge) / static_cast<float32>(COMPANION_GESTURE_RAISE_TICKS);
     const float32 cosine = math::Cos(poseAngle * progress);
     const float32 sine = math::Sin(poseAngle * progress);
-    math::Affine3 armToWorld{.Columns = {{1, 0, 0}, {0, cosine, sine}, {0, -sine, cosine}}};
+    math::Affine3 armToWorld{ .Columns = {{1, 0, 0}, {0, cosine, sine}, {0, -sine, cosine}} };
     armToWorld.Translation =
         translationWorld + SHOULDER_COMPANION - math::TransformVector(armToWorld, SHOULDER_COMPANION);
     return armToWorld;
@@ -178,7 +178,7 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
     rhi::DeviceDescription description;
     description.Required.PortableRaster = true;
     const rhi::DeviceStatus started =
-        rhi::CreateDevice({.Name = "Dolomites Survival", .Version = 1}, window, description, mDevice, mSurface);
+        rhi::CreateDevice({ .Name = "Dolomites Survival", .Version = 1 }, window, description, mDevice, mSurface);
     mHasDevice = started == rhi::DeviceStatus::Ready || started == rhi::DeviceStatus::Pending;
     if (started != rhi::DeviceStatus::Ready)
     {
@@ -206,7 +206,7 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         return false;
     }
     const uint32 drawCapacity = trailGraphBytes.empty() == true ? static_cast<uint32>(room.GetSurfaces().GetSize()) : 1;
-    const renderer::Limits limits{.Meshes = drawCapacity, .Objects = drawCapacity};
+    const renderer::Limits limits{ .Meshes = drawCapacity, .Objects = drawCapacity };
     if (IsAccepted(mRenderer.Initialize(mDevice,
                                         shaders::renderer_flat::Vertex(),
                                         shaders::renderer_flat::Fragment(),
@@ -219,9 +219,8 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         std::fprintf(stderr, "Could not initialize the presentation pipelines. Verify the SDK and rebuild.\n");
         return false;
     }
-    const bool hasScene = trailGraphBytes.empty() == true
-                              ? initializeRoom(room)
-                              : initializeTrail(room, trailGraphBytes);
+    const bool hasScene =
+        trailGraphBytes.empty() == true ? initializeRoom(room) : initializeTrail(room, trailGraphBytes);
     return hasScene == true && initializeText(fontBytes) == true;
 }
 
@@ -269,7 +268,8 @@ bool Presentation::initializeTrail(const Room& room, std::span<const uint8> grap
         {
             if (hasExport == true)
             {
-                std::fprintf(stderr, "The trail raster graph must export one color target. Rebuild with the pinned SDK.\n");
+                std::fprintf(stderr,
+                             "The trail raster graph must export one color target. Rebuild with the pinned SDK.\n");
                 return false;
             }
             mTrailExport = index;
@@ -302,8 +302,8 @@ bool Presentation::initializeTrail(const Room& room, std::span<const uint8> grap
         const math::Vector4 color = surface.Role == SurfaceRole::Bag ? WHITE : surface.Color;
         for (usize corner = 0; corner < surface.CornerCount; ++corner)
         {
-            if (group.Positions.TryAdd(surface.CornersWorld[corner]) == false || group.Normals.TryAdd(normal) == false ||
-                group.Colors.TryAdd(color) == false)
+            if (group.Positions.TryAdd(surface.CornersWorld[corner]) == false ||
+                group.Normals.TryAdd(normal) == false || group.Colors.TryAdd(color) == false)
             {
                 return false;
             }
@@ -328,10 +328,12 @@ bool Presentation::initializeTrail(const Room& room, std::span<const uint8> grap
         mTrailMaterials[index].Sampler.Filter = rhi::RasterFilter::Linear;
         if (albedo.Pixels.IsEmpty() == false)
         {
-            mTrailMaterials[index].ColorTexture =
-                {albedo.Pixels.GetData(), albedo.Pixels.GetSize(),
-                 static_cast<usize>(albedo.Width) * RGBA_BYTES_PER_TEXEL, albedo.Width, albedo.Height,
-                 rhi::RasterFormat::Rgba8Srgb};
+            mTrailMaterials[index].ColorTexture = {albedo.Pixels.GetData(),
+                                                   albedo.Pixels.GetSize(),
+                                                   static_cast<usize>(albedo.Width) * RGBA_BYTES_PER_TEXEL,
+                                                   albedo.Width,
+                                                   albedo.Height,
+                                                   rhi::RasterFormat::Rgba8Srgb};
         }
         else
         {
@@ -399,9 +401,8 @@ bool Presentation::appendLandscape(const IndexedLandscape& landscape, uint32 mat
     for (math::Vector3& normal : normals)
     {
         math::Vector3 normalized;
-        normal = math::TryNormalize(normal, normalized) == math::MathStatus::Success
-                     ? normalized
-                     : math::Vector3{0, 1, 0};
+        normal =
+            math::TryNormalize(normal, normalized) == math::MathStatus::Success ? normalized : math::Vector3{0, 1, 0};
     }
     const uint32 mesh = static_cast<uint32>(mTrailMeshCount++);
     mTrailMeshes[mesh].Geometry =
@@ -453,13 +454,14 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         initial,
         shortRoute,
         longRoute,
+        "Daylight: 0",
         fullFuel,
         spentFuel,
         "Route: Short",
         "Route: Long",
         "You need a rest",
         "Companion needs a rest",
-        "Both ready to continue",
+        "Adults ready to continue",
         "Reached the maintenance hut together",
         "Reach the hut together. Leave through the refuge door.",
         "Short left, long right. Look at your companion for help.",
@@ -487,6 +489,29 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "The shutter needs the spare cord from the shelf.",
         "Shutter tied shut. The draft stopped.",
         "Shutter left open. Spent one fuel to warm up.",
+        "1 Marked   2 Service   G Overnight (one day, no fuel)",
+        "F Depart: 1 daylight at arrival   Q Cancel   G Overnight",
+        "F Depart: 2 daylight at arrival   Q Cancel   G Overnight",
+        "E Check the marked line on the hut map",
+        "Check the hut map before taking the marked line. Q Cancel",
+        "Not enough daylight for route + pause. G Overnight   Q Cancel",
+        "Follow the chosen path to the lower shelter. R Restart",
+        "Return to the alcove. E Take the reserved fatigue pause",
+        "Wait for all three at the lower shelter",
+        "Reached the lower shelter together. R Restart chapter",
+        "Rested overnight. Fuel retained. Choose the onward route.",
+        "Day: 1",
+        "Day: 2 (overnight delay)",
+        "Reserved daylight: 0",
+        "Reserved daylight: 1",
+        "Reserved daylight: 2",
+        "Reserved daylight: 3",
+        "Completed legs: 1 / 2",
+        "Completed legs: 2 / 2",
+        "Route: Marked line",
+        "Route: Signed service path",
+        "F Depart: 1 route + 1 fatigue pause   Q Cancel   G Overnight",
+        "F Depart: 2 route + 1 fatigue pause   Q Cancel   G Overnight",
         "F Confirm   Q Decline   T Repeat   G Demonstrate",
         "Repeated   /   F Confirm   Q Decline   T Repeat   G Demonstrate",
         "Companion: I'll carry the urn carefully.",
@@ -499,8 +524,8 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Companion: All right. We'll keep it as is.",
     };
     static_assert(sizeof(labels) / sizeof(labels[0]) == LABEL_COUNT);
-    static_assert(static_cast<usize>(Label::TrailShutterMissed) - static_cast<usize>(Label::TrailRefuge) ==
-                  static_cast<usize>(TrailHint::ShutterMissed));
+    static_assert(static_cast<usize>(Label::ChapterOvernight) - static_cast<usize>(Label::TrailRefuge) ==
+                  static_cast<usize>(TrailHint::Overnight));
     graphics_text::CoverageAtlas atlas;
     text::FontSystem* fontSystemOrNull = nullptr;
     if (atlas.Initialize() != rhi::RasterStatus::Ready ||
@@ -636,19 +661,23 @@ bool Presentation::updateHud(const HudState& hud) noexcept
         const Label bag = isWidow == true
                               ? (isCarryingBag == true ? Label::UrnBagWidow : Label::UrnBagCompanion)
                               : (isCarryingBag == true ? Label::SupplyBagTechnician : Label::SupplyBagCompanion);
-        Label daylight = Label::DaylightInitial;
-        if (hud.hasCompletedLeg == true)
-        {
-            daylight = hud.SelectedRoute == Route::Short ? Label::DaylightShort : Label::DaylightLong;
-        }
-        const Label route = hud.SelectedRoute == Route::Short ? Label::RouteShort : Label::RouteLong;
+        const Label daylight = hud.Daylight == DAYLIGHT_RULES.Initial ? Label::DaylightInitial
+                               : hud.Daylight == 2                    ? Label::DaylightShort
+                               : hud.Daylight == 1                    ? Label::DaylightLong
+                                                                      : Label::DaylightZero;
+        const Label route = hud.Phase == ChapterPhase::SecondLeg || hud.Phase == ChapterPhase::LowerShelter
+                                ? (hud.NextRoute == OnwardRoute::Marked ? Label::RouteMarked : Label::RouteService)
+                                : (hud.SelectedRoute == Route::Short ? Label::RouteShort : Label::RouteLong);
         const Label rest = hud.doesPlayerNeedRest == true
                                ? Label::PlayerRestNeeded
                                : (hud.doesCompanionNeedRest == true ? Label::CompanionRestNeeded : Label::BothReady);
         float32 top = SCREEN_PADDING;
         if (hud.hasArrivedTogether == true)
         {
-            if (addBanner(Label::Together, SCREEN_PADDING, top, SWITCH_ON_COLOR) == false)
+            if (addBanner(hud.Phase == ChapterPhase::LowerShelter ? Label::ChapterArrived : Label::Together,
+                          SCREEN_PADDING,
+                          top,
+                          SWITCH_ON_COLOR) == false)
             {
                 return false;
             }
@@ -660,7 +689,7 @@ bool Presentation::updateHud(const HudState& hud) noexcept
         constexpr usize ROUTE_STATUS_COUNT = 5;
         constexpr usize ARRIVAL_STATUS_COUNT = sizeof(status) / sizeof(status[0]);
         const usize statusCount =
-            hud.hasArrivedTogether == true
+            (hud.hasArrivedTogether == true || hud.Phase != ChapterPhase::FirstLeg)
                 ? ARRIVAL_STATUS_COUNT
                 : (hud.SelectedRoute == Route::Undecided ? REFUGE_STATUS_COUNT : ROUTE_STATUS_COUNT);
         for (usize index = 0; index < statusCount; ++index)
@@ -675,6 +704,20 @@ bool Presentation::updateHud(const HudState& hud) noexcept
         {
             return false;
         }
+        if (hud.Phase != ChapterPhase::FirstLeg)
+        {
+            const Label day = hud.Day == 1 ? Label::DayOne : Label::DayTwo;
+            const Label reserved = static_cast<Label>(static_cast<usize>(Label::ReservedZero) + hud.ReservedDaylight);
+            const Label ledger = hud.Phase == ChapterPhase::LowerShelter ? Label::LedgerTwo : Label::LedgerOne;
+            for (const Label label : {day, reserved, ledger})
+            {
+                if (addBanner(label, SCREEN_PADDING, top, TEXT) == false)
+                {
+                    return false;
+                }
+                top += BANNER_HEIGHT;
+            }
+        }
         prompt = static_cast<Label>(static_cast<usize>(Label::TrailRefuge) + static_cast<usize>(hud.Hint));
     }
     else
@@ -688,6 +731,11 @@ bool Presentation::updateHud(const HudState& hud) noexcept
         {
             prompt = hud.isSwitchOn == true ? Label::UseOff : Label::UseOn;
         }
+    }
+    if ((hud.Hint == TrailHint::MarkedPreview || hud.Hint == TrailHint::ServicePreview) &&
+        (hud.doesPlayerNeedRest == true || hud.doesCompanionNeedRest == true))
+    {
+        prompt = hud.Hint == TrailHint::MarkedPreview ? Label::MarkedFatigueCost : Label::ServiceFatigueCost;
     }
     if (hud.Pointer != PointerState::Captured && hud.hasArrivedTogether == false)
     {
@@ -772,8 +820,9 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     const math::Vector4 bagColor =
         trailOrNull->Profile == PlayableProfile::Widow ? mWidowBagColor : mTechnicianBagColor;
     const math::Affine3 armToWorld = GetCompanionArmTransform(*trailOrNull);
-    if (companionWorld == mCompanionWorld && armToWorld == mCompanionArmToWorld && bagWorld == mBagWorld &&
-        bagColor == mBagColor && trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
+    if (trailOrNull->GirlFeetWorld == mGirlWorld && companionWorld == mCompanionWorld &&
+        armToWorld == mCompanionArmToWorld && bagWorld == mBagWorld && bagColor == mBagColor &&
+        trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
     {
         return rhi::RasterStatus::Ready;
     }
@@ -792,9 +841,11 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
         {
             item.MeshToWorld = armToWorld;
         }
-        else if (role == SurfaceRole::Companion || role == SurfaceRole::Bag)
+        else if (role == SurfaceRole::Companion || role == SurfaceRole::Bag || role == SurfaceRole::Girl)
         {
-            const math::Vector3d world = role == SurfaceRole::Companion ? companionWorld : bagWorld;
+            const math::Vector3d world = role == SurfaceRole::Girl        ? trailOrNull->GirlFeetWorld
+                                         : role == SurfaceRole::Companion ? companionWorld
+                                                                          : bagWorld;
             item.MeshToWorld.Translation = {static_cast<float32>(world.X),
                                             static_cast<float32>(world.Y),
                                             static_cast<float32>(world.Z)};
@@ -806,6 +857,7 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     }
     ++mTrailContentRevision;
     mCompanionWorld = companionWorld;
+    mGirlWorld = trailOrNull->GirlFeetWorld;
     mCompanionArmToWorld = armToWorld;
     mBagWorld = bagWorld;
     mBagColor = bagColor;
@@ -819,8 +871,8 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
     using rhi::RasterStatus;
     if (mTrailWidth == 0)
     {
-        const renderer::RenderGraphPrograms programs = mTrailPackage.GetPrograms(shaders::renderer_composite::Vertex(),
-                                                                                shaders::renderer_composite::Fragment());
+        const renderer::RenderGraphPrograms programs =
+            mTrailPackage.GetPrograms(shaders::renderer_composite::Vertex(), shaders::renderer_composite::Fragment());
         if (IsAccepted(mTrailGraph.Initialize(mDevice, mTrailPackage.GetPlan(), programs, nullptr, width, height)) ==
                 false ||
             WaitForRaster("Trail raster pipelines", [this] { return mTrailGraph.Poll(); }) == false)
@@ -887,9 +939,12 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
         renderer::ViewMapping mapping;
         if (mTrailGraph.GetExportAllocation(mTrailExport, color, aspect) != RasterStatus::Ready ||
             aspect != rhi::TextureAspect::Color ||
-            renderer::ResolveViewMapping({static_cast<float32>(width), static_cast<float32>(height),
-                                          renderer::ScreenFit::Stretch},
-                                         {0, 0, width, height}, width, height, mapping) != RasterStatus::Ready ||
+            renderer::ResolveViewMapping(
+                {static_cast<float32>(width), static_cast<float32>(height), renderer::ScreenFit::Stretch},
+                {0, 0, width, height},
+                width,
+                height,
+                mapping) != RasterStatus::Ready ||
             IsAccepted(mRenderer.PreparePresentation(color, mapping, mTrailComposite)) == false)
         {
             std::fprintf(stderr, "Could not prepare the trail color export for presentation.\n");
@@ -908,7 +963,8 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
         return begun == rhi::DeviceStatus::Skipped ? FrameResult::Skipped : FrameResult::Failed;
     }
     const RasterStatus encoded = mTrailGraph.Encode(mSurface);
-    const RasterStatus composited = encoded == RasterStatus::Ready ? mRenderer.DrawPresentation(mTrailComposite) : encoded;
+    const RasterStatus composited =
+        encoded == RasterStatus::Ready ? mRenderer.DrawPresentation(mTrailComposite) : encoded;
     // The graph uses offscreen depth. Initialize the surface depth before the HUD loads it.
     rhi::RasterPassDescription hudBase;
     hudBase.ColorLoad = rhi::RasterLoad::Load;
@@ -917,13 +973,17 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
     const RasterStatus hud = depth == RasterStatus::Ready ? mOverlayRenderer.Draw(mOverlay, hudBase) : depth;
     const RasterStatus ended = rhi::EndFrame(mDevice, mTrailSubmission);
     const RasterStatus confirmed = ended == RasterStatus::Ready && mTrailGraph.HasUnconfirmedEncoding() == true
-                                      ? mTrailGraph.ConfirmSubmission(mTrailSubmission)
-                                      : ended;
+                                       ? mTrailGraph.ConfirmSubmission(mTrailSubmission)
+                                       : ended;
     if (encoded != RasterStatus::Ready || hud != RasterStatus::Ready || ended != RasterStatus::Ready ||
         IsAccepted(confirmed) == false)
     {
-        std::fprintf(stderr, "Trail frame failed (graph %u, composite %u, HUD %u, submit %u, confirm %u).\n",
-                     static_cast<unsigned>(encoded), static_cast<unsigned>(composited), static_cast<unsigned>(hud), static_cast<unsigned>(ended),
+        std::fprintf(stderr,
+                     "Trail frame failed (graph %u, composite %u, HUD %u, submit %u, confirm %u).\n",
+                     static_cast<unsigned>(encoded),
+                     static_cast<unsigned>(composited),
+                     static_cast<unsigned>(hud),
+                     static_cast<unsigned>(ended),
                      static_cast<unsigned>(confirmed));
         return FrameResult::Failed;
     }
@@ -949,11 +1009,14 @@ FrameResult Presentation::Draw(const Player& player,
     {
         return scene == rhi::RasterStatus::CapacityExceeded ? FrameResult::Skipped : FrameResult::Failed;
     }
-    HudState hud{.Width = width,
-                 .Height = height,
-                 .Pointer = pointer,
-                 .isSwitchOn = player.isSwitchOn,
-                 .isLookingAtSwitch = player.isLookingAtSwitch};
+    HudState hud
+    {
+        .Width = width,
+        .Height = height,
+        .Pointer = pointer,
+        .isSwitchOn = player.isSwitchOn,
+        .isLookingAtSwitch = player.isLookingAtSwitch,
+    };
     if (trailOrNull != nullptr)
     {
         hud.isTrail = true;
@@ -966,6 +1029,12 @@ FrameResult Presentation::Draw(const Player& player,
         hud.SelectedRoute = trailOrNull->SelectedRoute;
         hud.Holder = trailOrNull->Holder;
         hud.Fuel = trailOrNull->Fuel;
+        hud.Daylight = trailOrNull->Daylight;
+        hud.Day = trailOrNull->Day;
+        hud.ReservedDaylight = trailOrNull->ReservedDaylight;
+        hud.Phase = trailOrNull->Phase;
+        hud.NextRoute = trailOrNull->NextRoute;
+        hud.OfferedRoute = trailOrNull->OfferedRoute;
         hud.Hint = trailOrNull->Hint;
         hud.Reply = trailOrNull->Exchange.Reply;
         hud.hasPendingHandoff = trailOrNull->Exchange.hasPendingHandoff;
@@ -976,7 +1045,7 @@ FrameResult Presentation::Draw(const Player& player,
     {
         return FrameResult::Failed;
     }
-    const rhi::DeviceStatus target = rhi::SetFrameTarget(mDevice, mSurface, {.Width = width, .Height = height});
+    const rhi::DeviceStatus target = rhi::SetFrameTarget(mDevice, mSurface, { .Width = width, .Height = height });
     if (target != rhi::DeviceStatus::Ready)
     {
         return target == rhi::DeviceStatus::Skipped ? FrameResult::Skipped : FrameResult::Failed;
