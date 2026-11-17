@@ -52,8 +52,13 @@ private:
         SwitchOn,
         UseOn,
         UseOff,
-        BagWidow,
-        BagCompanion,
+        ProfileWidow,
+        ProfileTechnician,
+        SelectProfile,
+        UrnBagWidow,
+        UrnBagCompanion,
+        SupplyBagTechnician,
+        SupplyBagCompanion,
         DaylightInitial,
         DaylightShort,
         DaylightLong,
@@ -61,8 +66,9 @@ private:
         FuelSpent,
         RouteShort,
         RouteLong,
-        RestNeeded,
-        ReadyToHelp,
+        PlayerRestNeeded,
+        CompanionRestNeeded,
+        BothReady,
         Together,
         TrailRefuge,
         TrailFork,
@@ -70,6 +76,7 @@ private:
         TrailTakeBag,
         TrailShortClimb,
         TrailStepUp,
+        TrailLoadedStepUp,
         TrailNeedsFreeHand,
         TrailStepPathBlocked,
         TrailLandingBlocked,
@@ -111,9 +118,12 @@ private:
         bool isTrail = false;
         bool hasCompletedLeg = false;
         bool hasArrivedTogether = false;
+        bool hasLeftRefuge = false;
+        bool doesPlayerNeedRest = false;
         bool doesCompanionNeedRest = false;
         Route SelectedRoute = Route::Undecided;
-        BagHolder Holder = BagHolder::Widow;
+        PlayableProfile Profile = PlayableProfile::Widow;
+        BagHolder Holder = BagHolder::Player;
         uint32 Fuel = INITIAL_FUEL;
         TrailHint Hint = TrailHint::Refuge;
 
@@ -155,6 +165,9 @@ private:
     RepairCord mCord = RepairCord::OnShelf;
     math::Vector3d mCompanionWorld{};
     math::Vector3d mBagWorld{};
+    math::Vector4 mWidowBagColor{};
+    math::Vector4 mTechnicianBagColor{};
+    math::Vector4 mBagColor{};
     usize mItemCount = 0;
     float32 mFarMetres = 0;
     usize mSwitchItemIndex = 0;

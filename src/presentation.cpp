@@ -187,6 +187,8 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
 bool Presentation::initializeRoom(const Room& room) noexcept
 {
     mShutterHingeWorld = room.GetShutterHingeWorld();
+    mWidowBagColor = room.GetProfile(PlayableProfile::Widow).BagColor;
+    mTechnicianBagColor = room.GetProfile(PlayableProfile::Technician).BagColor;
     const ludus::foundation::BorrowedView<const Surface> surfaces = room.GetSurfaces();
     for (const Surface& surface : surfaces)
     {
@@ -343,8 +345,13 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Switch ON",
         "E   Turn switch on",
         "E   Turn switch off",
-        "Bag: Widow",
-        "Bag: Companion",
+        "Playing: Irish widow",
+        "Playing: Ghanaian technician",
+        "1  Widow   2  Technician",
+        "Urn bag: Widow",
+        "Urn bag: Companion",
+        "Supply bag: Technician",
+        "Supply bag: Companion",
         initial,
         shortRoute,
         longRoute,
@@ -352,8 +359,9 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         spentFuel,
         "Route: Short",
         "Route: Long",
+        "You need a rest",
         "Companion needs a rest",
-        "Companion is ready to help",
+        "Both ready to continue",
         "Reached the maintenance hut together",
         "Reach the hut together. Leave through the refuge door.",
         "Short left, long right. Look at your companion for help.",
@@ -361,6 +369,7 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "E  Take the bag back",
         "Short route. The ledge is ahead.",
         "E  Use your free hand to step up",
+        "E  Step up with the bag",
         "You need a free hand. Hand over the bag or take the long route.",
         "The step path is blocked. Move toward the center of the ledge.",
         "The landing is blocked. Choose a clear spot at the ledge.",
@@ -491,14 +500,21 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     Label prompt = Label::Ramp;
     if (hud.isTrail == true)
     {
-        const Label bag = hud.Holder == BagHolder::Widow ? Label::BagWidow : Label::BagCompanion;
+        const bool isWidow = hud.Profile == PlayableProfile::Widow;
+        const bool isCarryingBag = hud.Holder == BagHolder::Player;
+        const Label profile = isWidow == true ? Label::ProfileWidow : Label::ProfileTechnician;
+        const Label bag = isWidow == true
+                              ? (isCarryingBag == true ? Label::UrnBagWidow : Label::UrnBagCompanion)
+                              : (isCarryingBag == true ? Label::SupplyBagTechnician : Label::SupplyBagCompanion);
         Label daylight = Label::DaylightInitial;
         if (hud.hasCompletedLeg == true)
         {
             daylight = hud.SelectedRoute == Route::Short ? Label::DaylightShort : Label::DaylightLong;
         }
         const Label route = hud.SelectedRoute == Route::Short ? Label::RouteShort : Label::RouteLong;
-        const Label rest = hud.doesCompanionNeedRest == true ? Label::RestNeeded : Label::ReadyToHelp;
+        const Label rest = hud.doesPlayerNeedRest == true
+                               ? Label::PlayerRestNeeded
+                               : (hud.doesCompanionNeedRest == true ? Label::CompanionRestNeeded : Label::BothReady);
         float32 top = SCREEN_PADDING;
         if (hud.hasArrivedTogether == true)
         {
@@ -509,9 +525,9 @@ bool Presentation::updateHud(const HudState& hud) noexcept
             top += BANNER_HEIGHT;
         }
         const Label fuel = hud.Fuel == INITIAL_FUEL ? Label::FuelFull : Label::FuelSpent;
-        const Label status[]{bag, daylight, fuel, route, rest};
-        constexpr usize REFUGE_STATUS_COUNT = 3;
-        constexpr usize ROUTE_STATUS_COUNT = 4;
+        const Label status[]{profile, bag, daylight, fuel, route, rest};
+        constexpr usize REFUGE_STATUS_COUNT = 4;
+        constexpr usize ROUTE_STATUS_COUNT = 5;
         constexpr usize ARRIVAL_STATUS_COUNT = sizeof(status) / sizeof(status[0]);
         const usize statusCount =
             hud.hasArrivedTogether == true
@@ -524,6 +540,10 @@ bool Presentation::updateHud(const HudState& hud) noexcept
                 return false;
             }
             top += BANNER_HEIGHT;
+        }
+        if (hud.hasLeftRefuge == false && addBanner(Label::SelectProfile, SCREEN_PADDING, top, TEXT) == false)
+        {
+            return false;
         }
         prompt = static_cast<Label>(static_cast<usize>(Label::TrailRefuge) + static_cast<usize>(hud.Hint));
     }
@@ -552,8 +572,9 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     if (hud.Pointer == PointerState::Captured)
     {
         const bool canInteract = hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag ||
-                                 hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::CollectCord ||
-                                 hud.Hint == TrailHint::BraceShutter || hud.Hint == TrailHint::AskCompanionToBrace;
+                                 hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::LoadedStepUp ||
+                                 hud.Hint == TrailHint::CollectCord || hud.Hint == TrailHint::BraceShutter ||
+                                 hud.Hint == TrailHint::AskCompanionToBrace;
         const math::Vector4 aim =
             canInteract == true ? SWITCH_ON_COLOR : (hud.isLookingAtSwitch == true ? switchColor : TEXT);
         if (addPanel({centerX - CROSSHAIR_RADIUS,
@@ -598,8 +619,10 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
 
     const math::Vector3d companionWorld = trailOrNull->CompanionFeetWorld;
     const math::Vector3d bagWorld = trailOrNull->GetBagPosition(player);
-    if (companionWorld == mCompanionWorld && bagWorld == mBagWorld && trailOrNull->Shutter == mShutter &&
-        trailOrNull->Cord == mCord)
+    const math::Vector4 bagColor =
+        trailOrNull->Profile == PlayableProfile::Widow ? mWidowBagColor : mTechnicianBagColor;
+    if (companionWorld == mCompanionWorld && bagWorld == mBagWorld && bagColor == mBagColor &&
+        trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
     {
         return rhi::RasterStatus::Ready;
     }
@@ -625,6 +648,10 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
             item.Transform.Translation = {static_cast<float32>(world.X),
                                           static_cast<float32>(world.Y),
                                           static_cast<float32>(world.Z)};
+            if (role == SurfaceRole::Bag)
+            {
+                item.Material.Color = bagColor;
+            }
         }
     }
     const rhi::RasterStatus status = mRenderer.ReplaceSnapshot(mVisibleItems, visibleCount, mRoom);
@@ -632,6 +659,7 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     {
         mCompanionWorld = companionWorld;
         mBagWorld = bagWorld;
+        mBagColor = bagColor;
         mShutter = trailOrNull->Shutter;
         mCord = trailOrNull->Cord;
     }
@@ -667,7 +695,10 @@ FrameResult Presentation::Draw(const Player& player,
         hud.isTrail = true;
         hud.hasCompletedLeg = trailOrNull->hasCompletedLeg;
         hud.hasArrivedTogether = trailOrNull->hasArrivedTogether;
+        hud.hasLeftRefuge = trailOrNull->hasLeftRefuge;
+        hud.doesPlayerNeedRest = trailOrNull->DoesPlayerNeedRest();
         hud.doesCompanionNeedRest = trailOrNull->DoesCompanionNeedRest();
+        hud.Profile = trailOrNull->Profile;
         hud.SelectedRoute = trailOrNull->SelectedRoute;
         hud.Holder = trailOrNull->Holder;
         hud.Fuel = trailOrNull->Fuel;

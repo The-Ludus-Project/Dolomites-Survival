@@ -16,5 +16,15 @@
   "surroundings": "0d13d1e3-04e7-4850-80a5-da8542c55463",
   "landscape_details": "20cc4352-2467-49e0-b8d9-ed6b3062344b",
   "shutter": "3a243357-ca49-4b9b-a5cf-cfc40ee57da8",
-  "repair_cord": "1658d81b-5aef-4b60-af27-350ef38e13ae"
+  "repair_cord": "1658d81b-5aef-4b60-af27-350ef38e13ae",
+  "profiles": {
+    "widow": {
+      "can_step_with_bag": false,
+      "bag_color": [0.68, 0.39, 0.09]
+    },
+    "technician": {
+      "can_step_with_bag": true,
+      "bag_color": [0.19, 0.38, 0.25]
+    }
+  }
 }

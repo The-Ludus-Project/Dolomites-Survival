@@ -2,6 +2,8 @@
 
 #include "room.h"
 
+#include <optional>
+
 namespace dolomites
 {
 enum class Route : uint8
@@ -13,7 +15,7 @@ enum class Route : uint8
 
 enum class BagHolder : uint8
 {
-    Widow,
+    Player,
     Companion,
 };
 
@@ -46,6 +48,7 @@ enum class TrailHint : uint8
     TakeBag,
     ShortClimb,
     StepUp,
+    LoadedStepUp,
     NeedsFreeHand,
     StepPathBlocked,
     LandingBlocked,
@@ -81,18 +84,22 @@ struct TrailState final
 {
     math::Vector3d CompanionFeetWorld{};
     Route SelectedRoute = Route::Undecided;
-    BagHolder Holder = BagHolder::Widow;
+    PlayableProfile Profile = PlayableProfile::Widow;
+    BagHolder Holder = BagHolder::Player;
     TrailHint Hint = TrailHint::Refuge;
     uint32 Daylight = DAYLIGHT_RULES.Initial;
     uint32 Fuel = INITIAL_FUEL;
     ShutterPhase Shutter = ShutterPhase::Idle;
     RepairCord Cord = RepairCord::OnShelf;
+    bool hasLeftRefuge = false;
+    bool hasSteppedWithBag = false;
     bool hasCompletedLeg = false;
     bool hasCompanionArrived = false;
     bool hasArrivedTogether = false;
 
     [[nodiscard]] bool HasResolvedShutter() const noexcept;
     [[nodiscard]] bool HasDraft() const noexcept;
+    [[nodiscard]] bool DoesPlayerNeedRest() const noexcept;
     [[nodiscard]] bool DoesCompanionNeedRest() const noexcept;
     [[nodiscard]] math::Vector3d GetBagPosition(const Player& player) const noexcept;
 };
@@ -102,7 +109,10 @@ class Trail final
 public:
     void Reset(const Room& room, Player& outPlayer) noexcept;
 
-    [[nodiscard]] bool Step(const Room& room, const Controls& controls, Player& inoutPlayer) noexcept;
+    [[nodiscard]] bool Step(const Room& room,
+                            const Controls& controls,
+                            Player& inoutPlayer,
+                            std::optional<PlayableProfile> profileSelection = std::nullopt) noexcept;
     [[nodiscard]] const TrailState& GetState() const noexcept;
 
 private:

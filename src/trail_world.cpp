@@ -92,6 +92,23 @@ constexpr usize BASIS_VALUES = 9;
            Number(value.At(1), outVector.Y) && Number(value.At(2), outVector.Z);
 }
 
+[[nodiscard]] bool ReadProfile(JsonValue value, PlayableProfileRules& outProfile) noexcept
+{
+    math::Vector3 color;
+    bool canStepWithBag = false;
+    if (value.Object() == false || value.Get("can_step_with_bag").Boolean(canStepWithBag) == false ||
+        ReadVector(value.Get("bag_color"), color) == false || color.X < 0 || color.X > 1 || color.Y < 0 ||
+        color.Y > 1 || color.Z < 0 || color.Z > 1)
+    {
+        return false;
+    }
+    outProfile = {
+        .BagColor = {color.X, color.Y, color.Z, 1},
+        .canStepWithBag = canStepWithBag,
+    };
+    return true;
+}
+
 [[nodiscard]] bool ReadRotation(math::Vector3 angles, math::Quaternion& outRotation) noexcept
 {
     math::Quaternion pitch;
@@ -513,6 +530,17 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         ReadMarker(entities, companionId, mCompanionStartWorld) == false ||
         ReadMarker(entities, bagId, mBagStartWorld) == false)
     {
+        return false;
+    }
+
+    const JsonValue profiles = bindings.Root().Get("profiles");
+    if (profiles.Valid() == true &&
+        (profiles.Object() == false || ReadProfile(profiles.Get("widow"), mWidowProfile) == false ||
+         ReadProfile(profiles.Get("technician"), mTechnicianProfile) == false))
+    {
+        std::fprintf(stderr,
+                     "Set both trail profiles in authoring/trail.runtime.json. "
+                     "Each needs can_step_with_bag and three bag_color channels in [0, 1].\n");
         return false;
     }
 

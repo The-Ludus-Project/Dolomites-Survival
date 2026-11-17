@@ -82,6 +82,27 @@ enum class Level : uint8
     Trail,
 };
 
+enum class PlayableProfile : uint8
+{
+    Widow,
+    Technician,
+};
+
+struct PlayableProfileRules final
+{
+    math::Vector4 BagColor;
+    bool canStepWithBag;
+};
+
+inline constexpr PlayableProfileRules WIDOW_PROFILE_DEFAULTS{
+    .BagColor = {0.68F, 0.39F, 0.09F, 1},
+    .canStepWithBag = false,
+};
+inline constexpr PlayableProfileRules TECHNICIAN_PROFILE_DEFAULTS{
+    .BagColor = {0.19F, 0.38F, 0.25F, 1},
+    .canStepWithBag = true,
+};
+
 enum class StepUpResult : uint8
 {
     Accepted,
@@ -131,6 +152,10 @@ public:
     [[nodiscard]] math::Vector3d GetRepairCordWorld() const noexcept
     {
         return mRepairCordWorld;
+    }
+    [[nodiscard]] const PlayableProfileRules& GetProfile(PlayableProfile profile) const noexcept
+    {
+        return profile == PlayableProfile::Widow ? mWidowProfile : mTechnicianProfile;
     }
     [[nodiscard]] const IndexedLandscape& GetTerrain() const noexcept
     {
@@ -197,6 +222,8 @@ private:
     math::Vector3 mShutterHingeWorld{};
     math::Vector3d mShutterCenterWorld{};
     math::Vector3d mRepairCordWorld{};
+    PlayableProfileRules mWidowProfile = WIDOW_PROFILE_DEFAULTS;
+    PlayableProfileRules mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     IndexedLandscape mTerrain;
     IndexedLandscape mSurroundings;
     IndexedLandscape mLandscapeDetails;

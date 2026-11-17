@@ -78,6 +78,8 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mSurfaceCount = 0;
     mHasSurfaceOverflow = false;
     mLevel = level;
+    mWidowProfile = WIDOW_PROFILE_DEFAULTS;
+    mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     mTerrain = {};
     mSurroundings = {};
     mLandscapeDetails = {};
