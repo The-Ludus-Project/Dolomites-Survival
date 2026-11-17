@@ -2,6 +2,9 @@
 
 #include "terrain.h"
 
+#include <ludus/graphics/renderer/atmosphere.hpp>
+#include <ludus/graphics/renderer/light_selection.hpp>
+
 #include <ludus/foundation/base/pointer.hpp>
 #include <ludus/foundation/math/transform.hpp>
 #include <ludus/gameplay/camera/control.hpp>
@@ -14,6 +17,12 @@ struct SceneMesh;
 
 namespace dolomites
 {
+struct WorldLighting final
+{
+    ludus::graphics::renderer::AtmosphereDescription Atmosphere;
+    ludus::graphics::renderer::DirectLight Lights[2]{};
+    ludus::foundation::usize LightCount = 0;
+};
 namespace camera = ludus::gameplay::camera;
 namespace collision = ludus::physics::collision;
 namespace math = ludus::foundation::math;
@@ -182,6 +191,7 @@ public:
     {
         return mHasTerrainCollider;
     }
+    [[nodiscard]] const WorldLighting& GetLighting() const noexcept { return mLighting; }
     [[nodiscard]] ludus::foundation::BorrowedView<const Surface> GetSurfaces() const noexcept;
     [[nodiscard]] bool Step(const Controls& controls, Player& inoutPlayer) const noexcept;
     [[nodiscard]] StepUpResult TryStepUp(math::Vector3d landingWorld, Player& inoutPlayer) const noexcept;
@@ -226,6 +236,7 @@ private:
     PlayableProfileRules mWidowProfile = WIDOW_PROFILE_DEFAULTS;
     PlayableProfileRules mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     IndexedLandscape mTerrain;
+    WorldLighting mLighting;
     IndexedLandscape mSurroundings;
     IndexedLandscape mLandscapeDetails;
     LandscapeAlbedo mLandscapeAlbedo;

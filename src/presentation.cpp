@@ -2,13 +2,13 @@
 
 #include "renderer_composite.h"
 #include "renderer_flat.h"
-#include "renderer_material.h"
 #include "renderer_overlay.h"
 
 #include <ludus/foundation/math/projection.hpp>
 #include <ludus/foundation/math/quaternion.hpp>
 #include <ludus/foundation/math/scalar.hpp>
 #include <ludus/foundation/time/time.hpp>
+#include <ludus/graphics/renderer/views.hpp>
 #include <ludus/graphics/rhi/lifetime.h>
 #include <ludus/graphics/text/text_adapter.hpp>
 
@@ -157,6 +157,11 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
 Presentation::~Presentation()
 {
     mOverlayRenderer.Reset();
+    if (mHasTrailComposite == true)
+    {
+        (void)mRenderer.Release(mTrailComposite);
+    }
+    mTrailGraph.Reset();
     mRenderer.Reset();
     if (mHasDevice == true)
     {
@@ -167,7 +172,8 @@ Presentation::~Presentation()
 
 bool Presentation::Initialize(const rhi::WindowInfo& window,
                               const Room& room,
-                              std::span<const uint8> fontBytes) noexcept
+                              std::span<const uint8> fontBytes,
+                              std::span<const uint8> trailGraphBytes) noexcept
 {
     rhi::DeviceDescription description;
     description.Required.PortableRaster = true;
@@ -190,7 +196,16 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
     const bool hasSurroundings = room.GetSurroundings().Indices.IsEmpty() == false;
     mFarMetres =
         hasSurroundings == true ? LANDSCAPE_FAR_METRES : (hasTerrain == true ? TERRAIN_FAR_METRES : FAR_METRES);
-    const uint32 drawCapacity = static_cast<uint32>(room.GetSurfaces().GetSize() + LANDSCAPE_DRAW_CAPACITY);
+    if (IsAccepted(mOverlayRenderer.Initialize(mDevice,
+                                               shaders::renderer_overlay::Vertex(),
+                                               shaders::renderer_overlay::Fragment())) == false ||
+        WaitForRaster("HUD pipeline", [this] { return mOverlayRenderer.Poll(); }) == false ||
+        mOverlayList.Initialize() != rhi::RasterStatus::Ready)
+    {
+        std::fprintf(stderr, "Could not initialize the game HUD. Verify the selected SDK and rebuild.\n");
+        return false;
+    }
+    const uint32 drawCapacity = trailGraphBytes.empty() == true ? static_cast<uint32>(room.GetSurfaces().GetSize()) : 1;
     const renderer::Limits limits{.Meshes = drawCapacity, .Objects = drawCapacity};
     if (IsAccepted(mRenderer.Initialize(mDevice,
                                         shaders::renderer_flat::Vertex(),
@@ -199,25 +214,19 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         WaitForRaster("Flat scene pipeline", [this] { return mRenderer.Poll(); }) == false ||
         IsAccepted(mRenderer.InitializeViews(shaders::renderer_composite::Vertex(),
                                              shaders::renderer_composite::Fragment())) == false ||
-        WaitForRaster("Reverse-Z view pipeline", [this] { return mRenderer.PollViews(); }) == false ||
-        IsAccepted(mOverlayRenderer.Initialize(mDevice,
-                                               shaders::renderer_overlay::Vertex(),
-                                               shaders::renderer_overlay::Fragment())) == false ||
-        WaitForRaster("HUD pipeline", [this] { return mOverlayRenderer.Poll(); }) == false ||
-        mOverlayList.Initialize() != rhi::RasterStatus::Ready)
+        WaitForRaster("Reverse-Z view pipeline", [this] { return mRenderer.PollViews(); }) == false)
     {
-        std::fprintf(stderr, "Could not initialize room or HUD pipelines.\n");
+        std::fprintf(stderr, "Could not initialize the presentation pipelines. Verify the SDK and rebuild.\n");
         return false;
     }
-    return initializeLandscapeMaterials(room) == true && initializeRoom(room) == true &&
-           initializeText(fontBytes) == true;
+    const bool hasScene = trailGraphBytes.empty() == true
+                              ? initializeRoom(room)
+                              : initializeTrail(room, trailGraphBytes);
+    return hasScene == true && initializeText(fontBytes) == true;
 }
 
 bool Presentation::initializeRoom(const Room& room) noexcept
 {
-    mShutterHingeWorld = room.GetShutterHingeWorld();
-    mWidowBagColor = room.GetProfile(PlayableProfile::Widow).BagColor;
-    mTechnicianBagColor = room.GetProfile(PlayableProfile::Technician).BagColor;
     const ludus::foundation::BorrowedView<const Surface> surfaces = room.GetSurfaces();
     for (const Surface& surface : surfaces)
     {
@@ -236,119 +245,179 @@ bool Presentation::initializeRoom(const Room& room) noexcept
         }
         item.SourceId = mItemCount + 1;
         item.Material.Color = surface.Color;
-        mRoles[mItemCount] = surface.Role;
-        if (surface.Role == SurfaceRole::Shutter)
-        {
-            item.Transform = GetShutterTransform(ShutterPhase::Idle, mShutterHingeWorld);
-        }
         if (surface.Role == SurfaceRole::Switch)
         {
             mSwitchItemIndex = mItemCount;
         }
         ++mItemCount;
     }
-    if (initializeLandscape(room.GetTerrain(), mLandscapeMaterial, "Heightmap terrain") == true &&
-        initializeLandscape(room.GetSurroundings(), mLandscapeMaterial, "Lagazuoi surroundings") == true &&
-        initializeLandscape(room.GetLandscapeDetails(), mLandscapeDetailMaterial, "Lagazuoi trail-side details") ==
-            true)
+    return mRenderer.CreateSnapshot(mItems, mItemCount, mRoom) == rhi::RasterStatus::Ready;
+}
+
+bool Presentation::initializeTrail(const Room& room, std::span<const uint8> graphBytes) noexcept
+{
+    if (mTrailPackage.Decode({graphBytes.data(), graphBytes.size()}) != renderer::RenderGraphPackageStatus::Ready)
     {
-        usize visibleCount = 0;
-        for (usize index = 0; index < mItemCount; ++index)
+        std::fprintf(stderr, "Could not decode the trail render graph. Rebuild with the pinned SDK.\n");
+        return false;
+    }
+    const renderer::RenderGraphPlan plan = mTrailPackage.GetPlan();
+    bool hasExport = false;
+    for (uint32 index = 0; index < plan.Resources.GetSize(); ++index)
+    {
+        if (plan.Resources[index].IsExported == 1)
         {
-            if (mRoles[index] != SurfaceRole::Draft)
+            if (hasExport == true)
             {
-                mVisibleItems[visibleCount++] = mItems[index];
+                std::fprintf(stderr, "The trail raster graph must export one color target. Rebuild with the pinned SDK.\n");
+                return false;
+            }
+            mTrailExport = index;
+            hasExport = true;
+        }
+    }
+    if (hasExport == false)
+    {
+        std::fprintf(stderr, "The trail raster graph has no color export. Rebuild with the pinned SDK.\n");
+        return false;
+    }
+    mLighting = room.GetLighting();
+    mShutterHingeWorld = room.GetShutterHingeWorld();
+    mWidowBagColor = room.GetProfile(PlayableProfile::Widow).BagColor;
+    mTechnicianBagColor = room.GetProfile(PlayableProfile::Technician).BagColor;
+
+    // Faces sharing a runtime transform and visibility are one draw. Collision still uses the original faces.
+    constexpr math::Vector4 WHITE{1, 1, 1, 1};
+    for (const Surface& surface : room.GetSurfaces())
+    {
+        SurfaceGroup& group = mSurfaceGroups[static_cast<usize>(surface.Role)];
+        const uint32 firstVertex = static_cast<uint32>(group.Positions.GetSize());
+        const math::Vector3 edgeA = surface.CornersWorld[1] - surface.CornersWorld[0];
+        const math::Vector3 edgeB = surface.CornersWorld[2] - surface.CornersWorld[0];
+        math::Vector3 normal;
+        if (math::TryNormalize(math::Cross(edgeA, edgeB), normal) != math::MathStatus::Success)
+        {
+            continue; // The legacy pass also produced no fragments from zero-area faces.
+        }
+        const math::Vector4 color = surface.Role == SurfaceRole::Bag ? WHITE : surface.Color;
+        for (usize corner = 0; corner < surface.CornerCount; ++corner)
+        {
+            if (group.Positions.TryAdd(surface.CornersWorld[corner]) == false || group.Normals.TryAdd(normal) == false ||
+                group.Colors.TryAdd(color) == false)
+            {
+                return false;
             }
         }
-        return mRenderer.CreateSnapshot(mVisibleItems, visibleCount, mRoom) == rhi::RasterStatus::Ready;
+        const uint32 indexCount = surface.CornerCount == CORNERS_PER_QUAD ? QUAD_INDEX_COUNT : TRIANGLE_INDEX_COUNT;
+        for (uint32 index = 0; index < indexCount; ++index)
+        {
+            if (group.Indices.TryAdd(firstVertex + FACE_INDICES[index]) == false)
+            {
+                return false;
+            }
+        }
     }
-    return false;
+    constexpr uint32 UNTEXTURED = 0;
+    constexpr uint32 TERRAIN_ALBEDO = 1;
+    constexpr uint32 DETAIL_ALBEDO = 2;
+    // The graph consumes scene-linear reflectance; the existing landscape texture is tagged sRGB.
+    mTrailMaterials[UNTEXTURED].BaseColor = {1, 1, 1};
+    const auto setAlbedo = [this](const LandscapeAlbedo& albedo, uint32 index) noexcept {
+        constexpr usize RGBA_BYTES_PER_TEXEL = 4;
+        mTrailMaterials[index].BaseColor = {1, 1, 1};
+        mTrailMaterials[index].Sampler.Filter = rhi::RasterFilter::Linear;
+        if (albedo.Pixels.IsEmpty() == false)
+        {
+            mTrailMaterials[index].ColorTexture =
+                {albedo.Pixels.GetData(), albedo.Pixels.GetSize(),
+                 static_cast<usize>(albedo.Width) * RGBA_BYTES_PER_TEXEL, albedo.Width, albedo.Height,
+                 rhi::RasterFormat::Rgba8Srgb};
+        }
+        else
+        {
+            mTrailMaterials[index].BaseColor = {0.41F, 0.37F, 0.31F};
+        }
+    };
+    setAlbedo(room.GetLandscapeAlbedo(), TERRAIN_ALBEDO);
+    setAlbedo(room.GetLandscapeDetailAlbedo(), DETAIL_ALBEDO);
+
+    for (usize index = 0; index < SURFACE_GROUP_COUNT; ++index)
+    {
+        const SurfaceGroup& group = mSurfaceGroups[index];
+        if (group.Indices.IsEmpty() == true)
+        {
+            continue;
+        }
+        const uint32 mesh = static_cast<uint32>(mTrailMeshCount++);
+        mTrailMeshes[mesh].Geometry =
+        {
+            .Positions = group.Positions.GetData(),
+            .VertexCount = group.Positions.GetSize(),
+            .Indices = group.Indices.GetData(),
+            .IndexCount = group.Indices.GetSize(),
+            .Normals = group.Normals.GetData(),
+            .Colors = group.Colors.AsView(),
+        };
+        static constexpr uint32 MATERIAL_BINDING[]{UNTEXTURED};
+        mTrailMeshes[mesh].MaterialBindings = MATERIAL_BINDING;
+        mTrailItems[mesh].SourceId = mesh + 1;
+        mTrailItems[mesh].MeshIndex = mesh;
+        mTrailRoles[mesh] = static_cast<SurfaceRole>(index);
+    }
+    constexpr usize PLAYABLE_TERRAIN = 0;
+    constexpr usize SURROUNDING_TERRAIN = 1;
+    constexpr usize TRAIL_DETAILS = 2;
+    return appendLandscape(room.GetTerrain(), TERRAIN_ALBEDO, PLAYABLE_TERRAIN) == true &&
+           appendLandscape(room.GetSurroundings(), TERRAIN_ALBEDO, SURROUNDING_TERRAIN) == true &&
+           appendLandscape(room.GetLandscapeDetails(),
+                           room.GetLandscapeDetailAlbedo().Pixels.IsEmpty() == true ? TERRAIN_ALBEDO : DETAIL_ALBEDO,
+                           TRAIL_DETAILS) == true;
 }
 
-bool Presentation::initializeLandscapeMaterials(const Room& room) noexcept
-{
-    const LandscapeAlbedo& albedo = room.GetLandscapeAlbedo();
-    if (albedo.Pixels.IsEmpty() == true)
-    {
-        return true;
-    }
-    renderer::MaterialProgram program;
-    if (IsAccepted(mRenderer.PrewarmMaterialProgram(shaders::renderer_material::Vertex(),
-                                                    shaders::renderer_material::Fragment(),
-                                                    program)) == false ||
-        WaitForRaster("Landscape material program", [this, program] { return mRenderer.GetStatus(program); }) == false)
-    {
-        return false;
-    }
-    if (createLandscapeMaterial(program, albedo, mLandscapeMaterial) == false)
-    {
-        return false;
-    }
-    const LandscapeAlbedo& detailAlbedo = room.GetLandscapeDetailAlbedo();
-    if (detailAlbedo.Pixels.IsEmpty() == true)
-    {
-        mLandscapeDetailMaterial = mLandscapeMaterial;
-        return true;
-    }
-    return createLandscapeMaterial(program, detailAlbedo, mLandscapeDetailMaterial);
-}
-
-bool Presentation::createLandscapeMaterial(renderer::MaterialProgram program,
-                                           const LandscapeAlbedo& albedo,
-                                           renderer::MaterialVersion& outMaterial) noexcept
-{
-    constexpr usize RGBA_BYTES_PER_TEXEL = 4;
-    // The legacy unlit game pass writes display colours directly to the unorm drawable.
-    // Keep the baked sRGB codes on this path; the editor decodes them before lighting.
-    const rhi::TextureDescription textureDescription{albedo.Width, albedo.Height, rhi::RasterFormat::Rgba8Unorm};
-    const rhi::TextureUpload upload{{albedo.Pixels.GetData(), albedo.Pixels.GetSize()},
-                                    static_cast<usize>(albedo.Width) * RGBA_BYTES_PER_TEXEL};
-    rhi::TextureHandle texture;
-    if (IsAccepted(rhi::CreateTexture(mDevice, textureDescription, upload, texture)) == false)
-    {
-        std::fprintf(stderr, "Could not upload the Lagazuoi landscape texture.\n");
-        return false;
-    }
-    const renderer::MaterialDescription description{.Texture = texture,
-                                                    .Sampler = {.Filter = rhi::RasterFilter::Linear}};
-    const bool hasMaterial =
-        WaitForRaster("Landscape albedo", [this, texture] { return rhi::GetStatus(mDevice, texture); }) == true &&
-        IsAccepted(mRenderer.CreateMaterial(program, description, outMaterial)) == true &&
-        WaitForRaster("Landscape material", [this, &outMaterial] { return mRenderer.GetStatus(outMaterial); }) == true;
-    static_cast<void>(rhi::Destroy(mDevice, texture));
-    return hasMaterial;
-}
-
-bool Presentation::initializeLandscape(const IndexedLandscape& landscape,
-                                       renderer::MaterialVersion material,
-                                       const char* label) noexcept
+bool Presentation::appendLandscape(const IndexedLandscape& landscape, uint32 materialIndex, usize slot) noexcept
 {
     if (landscape.Indices.IsEmpty() == true)
     {
         return true;
     }
-
-    if (landscape.Texcoords.IsEmpty() == false && landscape.Texcoords.GetSize() != landscape.PositionsWorld.GetSize())
+    ludus::foundation::Array<math::Vector3>& normals = mLandscapeNormals[slot];
+    if (normals.TryResize(landscape.PositionsWorld.GetSize(), {}) == false)
     {
         return false;
     }
-    renderer::SceneItem& item = mItems[mItemCount];
-    const renderer::MeshDescription mesh{landscape.PositionsWorld.GetData(),
-                                         landscape.PositionsWorld.GetSize(),
-                                         landscape.Indices.GetData(),
-                                         landscape.Indices.GetSize(),
-                                         landscape.Texcoords.GetData()};
-    if (IsAccepted(mRenderer.CreateMesh(mesh, item.Geometry)) == false ||
-        WaitForRaster(label, [this, &item] { return mRenderer.GetStatus(item.Geometry); }) == false)
+    for (usize start = 0; start < landscape.Indices.GetSize(); start += TRIANGLE_INDEX_COUNT)
     {
-        return false;
+        const uint32 a = landscape.Indices[start];
+        const uint32 b = landscape.Indices[start + 1];
+        const uint32 c = landscape.Indices[start + 2];
+        const math::Vector3 p = landscape.PositionsWorld[a];
+        const math::Vector3 normal = math::Cross(landscape.PositionsWorld[b] - p, landscape.PositionsWorld[c] - p);
+        normals[a] = normals[a] + normal;
+        normals[b] = normals[b] + normal;
+        normals[c] = normals[c] + normal;
     }
-    constexpr math::Vector4 STONE_FALLBACK{0.41F, 0.37F, 0.31F, 1};
-    item.SourceId = mItemCount + 1;
-    item.Material.Color = STONE_FALLBACK;
-    item.Surface = material;
-    mRoles[mItemCount] = SurfaceRole::Decoration;
-    ++mItemCount;
+    for (math::Vector3& normal : normals)
+    {
+        math::Vector3 normalized;
+        normal = math::TryNormalize(normal, normalized) == math::MathStatus::Success
+                     ? normalized
+                     : math::Vector3{0, 1, 0};
+    }
+    const uint32 mesh = static_cast<uint32>(mTrailMeshCount++);
+    mTrailMeshes[mesh].Geometry =
+    {
+        .Positions = landscape.PositionsWorld.GetData(),
+        .VertexCount = landscape.PositionsWorld.GetSize(),
+        .Indices = landscape.Indices.GetData(),
+        .IndexCount = landscape.Indices.GetSize(),
+        .Texcoords = landscape.Texcoords.GetData(),
+        .Normals = normals.GetData(),
+    };
+    static constexpr uint32 LANDSCAPE_MATERIALS[]{0, 1, 2};
+    mTrailMeshes[mesh].MaterialBindings = {&LANDSCAPE_MATERIALS[materialIndex], 1};
+    mTrailItems[mesh].SourceId = mesh + 1;
+    mTrailItems[mesh].MeshIndex = mesh;
+    mTrailRoles[mesh] = SurfaceRole::Decoration;
     return true;
 }
 
@@ -709,48 +778,156 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
         return rhi::RasterStatus::Ready;
     }
     const math::Affine3 shutterToWorld = GetShutterTransform(trailOrNull->Shutter, mShutterHingeWorld);
-    usize visibleCount = 0;
-    for (usize index = 0; index < mItemCount; ++index)
+    for (usize index = 0; index < mTrailMeshCount; ++index)
     {
-        const SurfaceRole role = mRoles[index];
-        if ((role == SurfaceRole::Draft && trailOrNull->HasDraft() == false) ||
-            (role == SurfaceRole::RepairCord && trailOrNull->Cord != RepairCord::OnShelf))
-        {
-            continue;
-        }
-        renderer::SceneItem& item = mVisibleItems[visibleCount++];
-        item = mItems[index];
+        renderer::RenderGraphItem& item = mTrailItems[index];
+        const SurfaceRole role = mTrailRoles[index];
+        item.IsIntentionallyExcluded = (role == SurfaceRole::Draft && trailOrNull->HasDraft() == false) ||
+                                       (role == SurfaceRole::RepairCord && trailOrNull->Cord != RepairCord::OnShelf);
         if (role == SurfaceRole::Shutter)
         {
-            item.Transform = shutterToWorld;
+            item.MeshToWorld = shutterToWorld;
         }
         else if (role == SurfaceRole::CompanionArm)
         {
-            item.Transform = armToWorld;
+            item.MeshToWorld = armToWorld;
         }
         else if (role == SurfaceRole::Companion || role == SurfaceRole::Bag)
         {
             const math::Vector3d world = role == SurfaceRole::Companion ? companionWorld : bagWorld;
-            item.Transform.Translation = {static_cast<float32>(world.X),
-                                          static_cast<float32>(world.Y),
-                                          static_cast<float32>(world.Z)};
+            item.MeshToWorld.Translation = {static_cast<float32>(world.X),
+                                            static_cast<float32>(world.Y),
+                                            static_cast<float32>(world.Z)};
             if (role == SurfaceRole::Bag)
             {
-                item.Material.Color = bagColor;
+                item.SurfaceTint = bagColor;
             }
         }
     }
-    const rhi::RasterStatus status = mRenderer.ReplaceSnapshot(mVisibleItems, visibleCount, mRoom);
-    if (status == rhi::RasterStatus::Ready)
+    ++mTrailContentRevision;
+    mCompanionWorld = companionWorld;
+    mCompanionArmToWorld = armToWorld;
+    mBagWorld = bagWorld;
+    mBagColor = bagColor;
+    mShutter = trailOrNull->Shutter;
+    mCord = trailOrNull->Cord;
+    return rhi::RasterStatus::Ready;
+}
+
+FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width, uint32 height) noexcept
+{
+    using rhi::RasterStatus;
+    if (mTrailWidth == 0)
     {
-        mCompanionWorld = companionWorld;
-        mCompanionArmToWorld = armToWorld;
-        mBagWorld = bagWorld;
-        mBagColor = bagColor;
-        mShutter = trailOrNull->Shutter;
-        mCord = trailOrNull->Cord;
+        const renderer::RenderGraphPrograms programs = mTrailPackage.GetPrograms(shaders::renderer_composite::Vertex(),
+                                                                                shaders::renderer_composite::Fragment());
+        if (IsAccepted(mTrailGraph.Initialize(mDevice, mTrailPackage.GetPlan(), programs, nullptr, width, height)) ==
+                false ||
+            WaitForRaster("Trail raster pipelines", [this] { return mTrailGraph.Poll(); }) == false)
+        {
+            std::fprintf(stderr, "Could not start the trail raster graph. Rebuild with the pinned SDK.\n");
+            return FrameResult::Failed;
+        }
+        mTrailWidth = width;
+        mTrailHeight = height;
     }
-    return status;
+    if (mTrailSubmission.IsNull() == false)
+    {
+        const RasterStatus completed = rhi::GetStatus(mDevice, mTrailSubmission);
+        if (completed != RasterStatus::Ready)
+        {
+            return completed == RasterStatus::Pending ? FrameResult::Skipped : FrameResult::Failed;
+        }
+        mTrailSubmission = {};
+    }
+    if (width != mTrailWidth || height != mTrailHeight)
+    {
+        if (mHasTrailComposite == true && mRenderer.Release(mTrailComposite) != RasterStatus::Ready)
+        {
+            return FrameResult::Failed;
+        }
+        mHasTrailComposite = false;
+        if (IsAccepted(mTrailGraph.Resize(width, height)) == false)
+        {
+            return FrameResult::Failed;
+        }
+        mTrailWidth = width;
+        mTrailHeight = height;
+    }
+
+    view.Atmosphere = mLighting.Atmosphere;
+    // Combine the graph's base exposure with the game camera's daylight adjustment.
+    view.RasterExposureStops = -renderer::ViewDescription::MAXIMUM_RASTER_EXPOSURE_STOPS;
+    renderer::SceneShaderInputs inputs;
+    inputs.Materials = mTrailMaterials;
+    inputs.Lights = {mLighting.Lights, mLighting.LightCount};
+    renderer::RenderGraphReport report;
+    const RasterStatus updated = mTrailGraph.Update({mTrailMeshes, mTrailMeshCount},
+                                                    {mTrailItems, mTrailMeshCount},
+                                                    {&view, 1},
+                                                    ++mViewRevision,
+                                                    renderer::RenderGraphCoveragePolicy::RejectIncomplete,
+                                                    report,
+                                                    &inputs,
+                                                    mTrailContentRevision);
+    if (IsAccepted(updated) == false || report.IsAtmosphereOmitted == true ||
+        WaitForRaster("Trail raster scene", [this] { return mTrailGraph.Poll(); }) == false)
+    {
+        std::fprintf(stderr,
+                     "Could not prepare the trail lighting (status %u, rejection %u). Check the World and graph.\n",
+                     static_cast<unsigned>(updated),
+                     static_cast<unsigned>(mTrailGraph.GetLastRejection()));
+        return FrameResult::Failed;
+    }
+
+    if (mHasTrailComposite == false)
+    {
+        rhi::TextureHandle color;
+        rhi::TextureAspect aspect;
+        renderer::ViewMapping mapping;
+        if (mTrailGraph.GetExportAllocation(mTrailExport, color, aspect) != RasterStatus::Ready ||
+            aspect != rhi::TextureAspect::Color ||
+            renderer::ResolveViewMapping({static_cast<float32>(width), static_cast<float32>(height),
+                                          renderer::ScreenFit::Stretch},
+                                         {0, 0, width, height}, width, height, mapping) != RasterStatus::Ready ||
+            IsAccepted(mRenderer.PreparePresentation(color, mapping, mTrailComposite)) == false)
+        {
+            std::fprintf(stderr, "Could not prepare the trail color export for presentation.\n");
+            return FrameResult::Failed;
+        }
+        mHasTrailComposite = true;
+        if (WaitForRaster("Trail output", [this] { return mRenderer.GetStatus(mTrailComposite); }) == false)
+        {
+            return FrameResult::Failed;
+        }
+    }
+
+    const rhi::DeviceStatus begun = rhi::BeginFrame(mDevice, mSurface);
+    if (begun != rhi::DeviceStatus::Ready)
+    {
+        return begun == rhi::DeviceStatus::Skipped ? FrameResult::Skipped : FrameResult::Failed;
+    }
+    const RasterStatus encoded = mTrailGraph.Encode(mSurface);
+    const RasterStatus composited = encoded == RasterStatus::Ready ? mRenderer.DrawPresentation(mTrailComposite) : encoded;
+    // The graph uses offscreen depth. Initialize the surface depth before the HUD loads it.
+    rhi::RasterPassDescription hudBase;
+    hudBase.ColorLoad = rhi::RasterLoad::Load;
+    hudBase.DepthStore = rhi::RasterStore::Store;
+    const RasterStatus depth = composited == RasterStatus::Ready ? rhi::BeginRasterPass(mDevice, hudBase) : composited;
+    const RasterStatus hud = depth == RasterStatus::Ready ? mOverlayRenderer.Draw(mOverlay, hudBase) : depth;
+    const RasterStatus ended = rhi::EndFrame(mDevice, mTrailSubmission);
+    const RasterStatus confirmed = ended == RasterStatus::Ready && mTrailGraph.HasUnconfirmedEncoding() == true
+                                      ? mTrailGraph.ConfirmSubmission(mTrailSubmission)
+                                      : ended;
+    if (encoded != RasterStatus::Ready || hud != RasterStatus::Ready || ended != RasterStatus::Ready ||
+        IsAccepted(confirmed) == false)
+    {
+        std::fprintf(stderr, "Trail frame failed (graph %u, composite %u, HUD %u, submit %u, confirm %u).\n",
+                     static_cast<unsigned>(encoded), static_cast<unsigned>(composited), static_cast<unsigned>(hud), static_cast<unsigned>(ended),
+                     static_cast<unsigned>(confirmed));
+        return FrameResult::Failed;
+    }
+    return FrameResult::Presented;
 }
 
 FrameResult Presentation::Draw(const Player& player,
@@ -804,6 +981,10 @@ FrameResult Presentation::Draw(const Player& player,
     {
         return target == rhi::DeviceStatus::Skipped ? FrameResult::Skipped : FrameResult::Failed;
     }
+    if (hud.isTrail == true)
+    {
+        return drawTrail(viewDescription, width, height);
+    }
     renderer::PreparedView view;
     renderer::ViewReport report;
     const rhi::RasterStatus prepared = mRenderer.PrepareView(mRoom, viewDescription, view, report);
@@ -828,9 +1009,9 @@ FrameResult Presentation::Draw(const Player& player,
         return begun == rhi::DeviceStatus::Skipped ? FrameResult::Skipped : FrameResult::Failed;
     }
     rhi::RasterPassDescription pass;
-    pass.Clear[0] = hud.isTrail == true ? 0.24F : 0.035F;
-    pass.Clear[1] = hud.isTrail == true ? 0.40F : 0.05F;
-    pass.Clear[2] = hud.isTrail == true ? 0.53F : 0.065F;
+    pass.Clear[0] = 0.035F;
+    pass.Clear[1] = 0.05F;
+    pass.Clear[2] = 0.065F;
     pass.DepthStore = rhi::RasterStore::Store;
     pass.ClearDepth = 0;
     const bool hasDrawn = mRenderer.DrawView(view, pass) == rhi::RasterStatus::Ready &&

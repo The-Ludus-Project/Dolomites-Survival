@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <optional>
 #include <string_view>
 #include <thread>
 
@@ -27,6 +28,93 @@ constexpr uint32 WINDOW_HEIGHT = 600;
 constexpr float64 MAX_CATCH_UP_SECONDS = 0.10;
 constexpr std::chrono::milliseconds IDLE_WAIT{2};
 constexpr uint64 TRACE_STEP_INTERVAL = 30;
+
+struct PlaytestRecord final
+{
+    PlayableProfile Profile;
+    Route SelectedRoute;
+    BagHolder Holder;
+    uint32 Daylight;
+    uint32 Fuel;
+    ShutterPhase Shutter;
+    RepairCord Cord;
+    bool hasLeftRefuge;
+    bool hasPendingHandoff;
+    bool hasArrivedTogether;
+    bool doesPlayerNeedRest;
+    bool doesCompanionNeedRest;
+
+    [[nodiscard]] bool operator==(const PlaytestRecord&) const noexcept = default;
+};
+
+[[nodiscard]] const char* GetShutterName(ShutterPhase phase) noexcept
+{
+    switch (phase)
+    {
+    case ShutterPhase::Idle:
+        return "idle";
+    case ShutterPhase::Gust:
+        return "gust";
+    case ShutterPhase::PlayerBracing:
+        return "player-bracing";
+    case ShutterPhase::CompanionApproaching:
+        return "companion-approaching";
+    case ShutterPhase::CompanionBracing:
+        return "companion-bracing";
+    case ShutterPhase::Repaired:
+        return "repaired";
+    case ShutterPhase::FuelSpent:
+        return "fuel-spent";
+    }
+    return "unknown";
+}
+
+void TracePlaytest(uint64 step,
+                   const TrailState& state,
+                   bool shouldReset,
+                   std::optional<PlaytestRecord>& inoutPrevious) noexcept
+{
+    const PlaytestRecord record{.Profile = state.Profile,
+                                .SelectedRoute = state.SelectedRoute,
+                                .Holder = state.Holder,
+                                .Daylight = state.Daylight,
+                                .Fuel = state.Fuel,
+                                .Shutter = state.Shutter,
+                                .Cord = state.Cord,
+                                .hasLeftRefuge = state.hasLeftRefuge,
+                                .hasPendingHandoff = state.Exchange.hasPendingHandoff,
+                                .hasArrivedTogether = state.hasArrivedTogether,
+                                .doesPlayerNeedRest = state.DoesPlayerNeedRest(),
+                                .doesCompanionNeedRest = state.DoesCompanionNeedRest()};
+    if (shouldReset == false && inoutPrevious == record)
+    {
+        return;
+    }
+    const char* event = shouldReset == true ? "reset" : inoutPrevious.has_value() == true ? "change" : "start";
+    const char* profile = record.Profile == PlayableProfile::Widow ? "widow" : "technician";
+    const char* route = record.SelectedRoute == Route::Undecided ? "undecided" :
+                       record.SelectedRoute == Route::Short ? "short" : "long";
+    const char* cord = record.Cord == RepairCord::OnShelf ? "on-shelf" :
+                      record.Cord == RepairCord::Carried ? "carried" : "used";
+    std::printf("playtest seconds=%.2f event=%s profile=%s shutter=%s cord=%s left_refuge=%d handoff_pending=%d "
+                "bag=%s route=%s daylight=%u fuel=%u together=%d player_rest=%d companion_rest=%d\n",
+                static_cast<float64>(step) * TICK_SECONDS,
+                event,
+                profile,
+                GetShutterName(record.Shutter),
+                cord,
+                record.hasLeftRefuge,
+                record.hasPendingHandoff,
+                record.Holder == BagHolder::Player ? "player" : "companion",
+                route,
+                record.Daylight,
+                record.Fuel,
+                record.hasArrivedTogether,
+                record.doesPlayerNeedRest,
+                record.doesCompanionNeedRest);
+    std::fflush(stdout);
+    inoutPrevious = record;
+}
 
 enum class Action : input::ActionId
 {
@@ -323,7 +411,7 @@ void InstallQuitMenu(const platform::NativeWindowInfo& native) noexcept
     NSApp.mainMenu = bar;
 }
 
-int Run(Level level, bool shouldTrace) noexcept
+int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
 {
     Room room;
     const bool isTrail = level == Level::Trail;
@@ -371,15 +459,31 @@ int Run(Level level, bool shouldTrace) noexcept
         return 1;
     }
     Presentation presentation;
+    NSData* trailGraphOrNull = nil;
+    if (isTrail == true)
+    {
+        NSURL* urlOrNull = [NSBundle.mainBundle URLForResource:@"trail_raster" withExtension:@"lurgrt"];
+        if (urlOrNull != nil)
+        {
+            trailGraphOrNull = [NSData dataWithContentsOfURL:urlOrNull];
+        }
+        if (trailGraphOrNull == nil)
+        {
+            std::fprintf(stderr, "Could not read the bundled trail render graph. Build the game and Run again.\n");
+            return 1;
+        }
+    }
     if (presentation.Initialize(window->GetNativeWindowInfo(),
                                 room,
-                                {static_cast<const uint8*>(fontOrNull.bytes), fontOrNull.length}) == false)
+                                {static_cast<const uint8*>(fontOrNull.bytes), fontOrNull.length},
+                                {static_cast<const uint8*>(trailGraphOrNull.bytes), trailGraphOrNull.length}) == false)
     {
         return 1;
     }
 
     Player player;
     Trail trail;
+    std::optional<PlaytestRecord> previousPlaytestRecord;
     if (isTrail == true)
     {
         trail.Reset(room, player);
@@ -406,6 +510,10 @@ int Run(Level level, bool shouldTrace) noexcept
                         surroundings.Indices.GetSize() / INDICES_PER_TRIANGLE);
         }
         std::fflush(stdout);
+        if (shouldTracePlaytest == true)
+        {
+            TracePlaytest(0, trail.GetState(), false, previousPlaytestRecord);
+        }
     }
     NSSound* gustSoundOrNull = nil;
     if (isTrail == true)
@@ -469,6 +577,10 @@ int Run(Level level, bool shouldTrace) noexcept
                     [gustSoundOrNull stop];
                 }
                 previousShutter = state.Shutter;
+                if (isTrail == true && shouldTracePlaytest == true)
+                {
+                    TracePlaytest(step, state, controls.shouldReset, previousPlaytestRecord);
+                }
                 if (shouldTrace == true)
                 {
                     TraceStep(step, controls, player);
@@ -531,6 +643,7 @@ int Run(Level level, bool shouldTrace) noexcept
 int main(int argc, const char* argv[])
 {
     bool shouldTrace = false;
+    bool shouldTracePlaytest = false;
     dolomites::Level level = dolomites::Level::Trail;
     for (int index = 1; index < argc; ++index)
     {
@@ -539,18 +652,22 @@ int main(int argc, const char* argv[])
         {
             shouldTrace = true;
         }
+        else if (argument == "--trace-playtest")
+        {
+            shouldTracePlaytest = true;
+        }
         else if (argument == "--test-room")
         {
             level = dolomites::Level::TestRoom;
         }
         else
         {
-            std::fprintf(stderr, "Usage: Dolomites_Survival [--test-room] [--trace-input]\n");
+            std::fprintf(stderr, "Usage: Dolomites_Survival [--test-room] [--trace-input] [--trace-playtest]\n");
             return 2;
         }
     }
     @autoreleasepool
     {
-        return dolomites::Run(level, shouldTrace);
+        return dolomites::Run(level, shouldTrace, shouldTracePlaytest);
     }
 }

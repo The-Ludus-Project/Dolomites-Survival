@@ -15,7 +15,7 @@ set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 set(CMAKE_OBJCXX_EXTENSIONS OFF)
 
 find_package(Ludus 0.1.0 EXACT CONFIG REQUIRED COMPONENTS
-    FoundationParsingJson FoundationTime GameplayCamera GraphicsRenderer GraphicsText Input PhysicsCollision Platform Resources SceneCook Text)
+    FoundationParsingJson FoundationTime GameplayCamera GameplayWorld GraphicsRenderer GraphicsText Input PhysicsCollision Platform Resources SceneCook Text)
 set(dolomites_ludus_revision "cbd847a7cf90e3301be169186d75d43cba7572ec")
 if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
    OR NOT Ludus_BUILD_FLAVOR STREQUAL "Development"
@@ -26,8 +26,8 @@ if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
 endif()
 
 add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/trail_world.cpp)
-target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::PhysicsCollision
-    PRIVATE Ludus::FoundationParsingJson Ludus::Resources Ludus::SceneCook)
+target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::GraphicsRenderer Ludus::PhysicsCollision
+    PRIVATE Ludus::FoundationParsingJson Ludus::GameplayWorld Ludus::Resources Ludus::SceneCook)
 target_compile_options(dolomites_room PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
 
 add_executable(Dolomites_Survival MACOSX_BUNDLE src/main.mm src/presentation.cpp)
@@ -50,7 +50,32 @@ target_compile_options(Dolomites_Survival PRIVATE -Wall -Wextra -Wpedantic -Werr
     "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
 # The renderer recipes use ludus_compile_shader and need the pinned Slang compiler.
 ludus_compile_renderer_shaders(TARGET Dolomites_Survival SHADERS
-    renderer_flat renderer_composite renderer_material renderer_overlay)
+    renderer_flat renderer_composite renderer_overlay)
+cmake_path(GET Ludus_SDK_MANIFEST PARENT_PATH ludus_content_directory)
+set(ludus_default_graph "${ludus_content_directory}/render-graphs/default")
+set(trail_graph_source "${CMAKE_CURRENT_BINARY_DIR}/trail-graph-source")
+file(GLOB ludus_default_graph_shaders CONFIGURE_DEPENDS
+    RELATIVE "${ludus_default_graph}" "${ludus_default_graph}/main_shaders/*")
+foreach(asset IN ITEMS main.lushader.json rasterize.lurender.json ${ludus_default_graph_shaders})
+    configure_file("${ludus_default_graph}/${asset}" "${trail_graph_source}/${asset}" COPYONLY)
+endforeach()
+# Keep the SDK graph and its shader recipes. Set the game's baseline display exposure for physical daylight.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ludus_default_graph}/main.lurender.json")
+file(READ "${ludus_default_graph}/main.lurender.json" trail_graph)
+string(JSON configuration GET "${trail_graph}" configurations 0 id)
+string(JSON node_kind GET "${trail_graph}" configurations 0 nodes 5 kind)
+if(NOT configuration STREQUAL "Default" OR NOT node_kind STREQUAL "ToneMap")
+    message(FATAL_ERROR "Review the daylight exposure in the pinned SDK's default render graph.")
+endif()
+string(JSON trail_graph SET "${trail_graph}" configurations 0 nodes 5 exposure 0.01)
+file(CONFIGURE OUTPUT "${trail_graph_source}/main.lurender.json" CONTENT "${trail_graph}\n" @ONLY)
+ludus_compile_render_graph(TARGET Dolomites_Survival NAME trail_raster
+    MANIFEST "${trail_graph_source}/main.lushader.json"
+    RUNTIME_PACKAGE)
+# Mark the generated package for copying into the app alongside the World it renders.
+set_source_files_properties("${trail_raster_RUNTIME_PACKAGE}" PROPERTIES
+    GENERATED TRUE MACOSX_PACKAGE_LOCATION "Resources")
+target_sources(Dolomites_Survival PRIVATE "${trail_raster_RUNTIME_PACKAGE}")
 
 include(CTest)
 if(BUILD_TESTING)
@@ -68,4 +93,10 @@ if(BUILD_TESTING)
             "-Dfixture=${CMAKE_CURRENT_BINARY_DIR}/moved-trail-fixture"
             "-Dtest=$<TARGET_FILE:dolomites_trail_tests>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/move_ledge.cmake")
+    add_test(NAME dolomites_world_lighting
+        COMMAND "${CMAKE_COMMAND}"
+            "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-Dfixture=${CMAKE_CURRENT_BINARY_DIR}/night-trail-fixture"
+            "-Dtest=$<TARGET_FILE:dolomites_trail_tests>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/change_lighting.cmake")
 endif()
