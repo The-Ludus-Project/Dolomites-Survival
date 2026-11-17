@@ -30,6 +30,25 @@ struct Playtest final
         return Tick({}, std::nullopt, action);
     }
 
+    bool TalkToGirl() noexcept
+    {
+        return AimAt(Game.GetState().GirlFeetWorld + math::Vector3d{0, 1, 0}) && Tick({ .shouldInteract = true }) &&
+               Game.GetState().GirlExchangeState.hasPendingChoice == true;
+    }
+
+    bool VerifyLandmark() noexcept
+    {
+        return TalkToGirl() && Choose(BagExchangeAction::Confirm) && Game.GetState().hasVerifiedMarkedLine == true;
+    }
+
+    bool ResolveGirlRest(bool shouldRestHere) noexcept
+    {
+        return Wait(COMPANION_WAIT_TICKS) && TalkToGirl() &&
+               Tick({}, shouldRestHere == true ? PlayableProfile::Widow : PlayableProfile::Technician) &&
+               Choose(BagExchangeAction::Confirm) && Game.GetState().hasChosenGirlRest == true;
+    }
+    static constexpr int COMPANION_WAIT_TICKS = 2400;
+
     bool ConfirmHandoff() noexcept
     {
         return Tick({ .shouldInteract = true }) && Game.GetState().Exchange.hasPendingHandoff == true &&
@@ -603,6 +622,10 @@ bool WalkSecondLeg(Playtest& inoutTest, bool shouldPause) noexcept
                 return false;
             }
         }
+        if (pointsWorld[index] == layout.AlcoveWorld && test.ResolveGirlRest(false) == false)
+        {
+            return false;
+        }
     }
     return test.WalkTo(layout.ArrivalWorld.X, layout.ArrivalWorld.Z) &&
            test.AimAt(layout.RegroupWorld + math::Vector3d{0, 1.3, 0}) && test.Wait(COMPANION_ARRIVAL_TICKS * 2);
@@ -627,12 +650,11 @@ bool TestChapter(Playtest& inoutTest) noexcept
                     state.Hint == TrailHint::NeedsMarker && state.Phase == ChapterPhase::MaintenanceHut &&
                     state.Daylight == 2 && state.CompletedCount == 1,
                 "the marked line requires the saved hut map check without charging") == false ||
-        Require(test.AimAt(test.Level.GetChapter().MapWorld) && test.Tick({ .shouldInteract = true }) &&
-                    state.hasVerifiedMarkedLine == true && test.Choose(BagExchangeAction::Confirm) &&
-                    state.Phase == ChapterPhase::SecondLeg && state.ReservedDaylight == 2 && state.Daylight == 2 &&
-                    state.Fuel == 2 && state.Profile == PlayableProfile::Widow &&
-                    state.Holder == BagHolder::Companion && state.DoesCompanionNeedRest() == true &&
-                    state.CompletedCount == 1,
+        Require(test.VerifyLandmark() && state.hasVerifiedMarkedLine == true && test.Tick({}, PlayableProfile::Widow) &&
+                    test.Choose(BagExchangeAction::Confirm) && state.Phase == ChapterPhase::SecondLeg &&
+                    state.ReservedDaylight == 2 && state.Daylight == 2 && state.Fuel == 2 &&
+                    state.Profile == PlayableProfile::Widow && state.Holder == BagHolder::Companion &&
+                    state.DoesCompanionNeedRest() == true && state.CompletedCount == 1,
                 "departure retains resources, holder and fatigue and reserves both costs") == false ||
         Require(test.Choose(BagExchangeAction::Confirm) && state.ReservedDaylight == 2 && state.Daylight == 2,
                 "repeated departure confirmation does not reserve or charge twice") == false ||
@@ -676,9 +698,13 @@ bool TestChapter(Playtest& inoutTest) noexcept
                     state.Phase == ChapterPhase::MaintenanceHut && state.Hint == TrailHint::InsufficientDaylight &&
                     state.Daylight == 1 && state.ReservedDaylight == 0,
                 "service admission explains insufficient daylight and offers overnight rest") == false ||
-        Require(test.Choose(BagExchangeAction::Demonstrate) && state.Day == 2 && state.Daylight == 3 &&
-                    state.Fuel == 1 && test.Choose(BagExchangeAction::Demonstrate) && state.Day == 2 &&
-                    state.Ledger[0].Day == 1 && state.Ledger[0].Daylight == 1 && state.Ledger[0].Fuel == 1,
+        Require(test.Tick(
+        {
+            .shouldRestOvernight = true,
+        }) &&
+                    state.Day == 2 && state.Daylight == 3 && state.Fuel == 1 &&
+                    test.Tick({ .shouldRestOvernight = true }) && state.Day == 2 && state.Ledger[0].Day == 1 &&
+                    state.Ledger[0].Daylight == 1 && state.Ledger[0].Fuel == 1,
                 "one confirmed overnight delay leaves the accepted first leg and fuel intact") == false ||
         Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
                     state.Phase == ChapterPhase::SecondLeg && state.NextRoute == OnwardRoute::Service &&
@@ -709,6 +735,283 @@ bool TestChapter(Playtest& inoutTest) noexcept
     std::puts("Chapter Run B: technician, skipped, service, bag player, fuel 1, daylight 1, day 2, ledger 2; restart "
               "passed twice.");
     return true;
+}
+
+bool HasSameAcceptedState(const TrailState& before, const TrailState& after) noexcept
+{
+    return before.Profile == after.Profile && before.Holder == after.Holder && before.Day == after.Day &&
+           before.Daylight == after.Daylight && before.Fuel == after.Fuel &&
+           before.ReservedDaylight == after.ReservedDaylight && before.Phase == after.Phase &&
+           before.SelectedRoute == after.SelectedRoute && before.NextRoute == after.NextRoute &&
+           before.Shutter == after.Shutter && before.Cord == after.Cord &&
+           before.CompletedCount == after.CompletedCount && before.Ledger[0] == after.Ledger[0] &&
+           before.Ledger[1] == after.Ledger[1] && before.hasVerifiedMarkedLine == after.hasVerifiedMarkedLine &&
+           before.doesGirlNeedRest == after.doesGirlNeedRest && before.hasChosenGirlRest == after.hasChosenGirlRest &&
+           before.GirlRestDaylightSpent == after.GirlRestDaylightSpent &&
+           before.doesPlayerNeedRest == after.doesPlayerNeedRest &&
+           before.doesCompanionNeedRest == after.doesCompanionNeedRest &&
+           before.hasRestedOvernight == after.hasRestedOvernight;
+}
+
+bool TestGirlPresentation(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState before = test.Game.GetState();
+    const GirlChoice choice = before.GirlExchangeState.Choice;
+    const GirlExchange& exchange = test.Game.GetState().GirlExchangeState;
+    const float64 yaw = test.View.Look.Yaw;
+    if (Require(exchange.hasPendingChoice == true &&
+                    test.Tick(
+                    {
+                        .LookDelta = {35, -12},
+                    }) &&
+                    test.View.Look.Yaw != yaw && exchange.hasPendingChoice == true,
+                "look remains active while listening to the girl") == false ||
+        Require(test.Choose(BagExchangeAction::Repeat) && exchange.isRepeating == true && exchange.GestureAge == 0 &&
+                    exchange.Choice == choice && HasSameAcceptedState(before, test.Game.GetState()),
+                "repeat replays the same girl proposal without accepting or changing resources") == false ||
+        Require(test.Wait(100) && test.Choose(BagExchangeAction::Demonstrate) && exchange.isDemonstrating == true &&
+                    exchange.GestureAge == 0 && exchange.Choice == choice &&
+                    HasSameAcceptedState(before, test.Game.GetState()),
+                "demonstrate replays pointing while preserving resources, bag holder and accepted chapter state") ==
+            false ||
+        Require(test.Wait(100) && HasSameAcceptedState(before, test.Game.GetState()),
+                "the pointing cycle spends no resource and cannot complete an accepted choice") == false)
+    {
+        return false;
+    }
+    std::printf("Girl presentation: profile=%u cue=%u choice=%u holder=%u fuel=%u daylight=%u reserved=%u ledger=%zu; "
+                "repeat and demonstrate unchanged.\n",
+                static_cast<unsigned>(before.Profile),
+                static_cast<unsigned>(exchange.Cue),
+                static_cast<unsigned>(choice),
+                static_cast<unsigned>(before.Holder),
+                before.Fuel,
+                before.Daylight,
+                before.ReservedDaylight,
+                before.CompletedCount);
+    return true;
+}
+
+bool WalkToGirlAlcove(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const ChapterLayout& layout = test.Level.GetChapter();
+    const TrailState& state = test.Game.GetState();
+    const math::Vector3d* pointsWorld =
+        state.NextRoute == OnwardRoute::Marked ? layout.MarkedWorld : layout.ServiceWorld;
+    const usize count = state.NextRoute == OnwardRoute::Marked ? layout.MarkedCount : layout.ServiceCount;
+    for (usize index = 0; index < count; ++index)
+    {
+        if (test.WalkTo(pointsWorld[index].X, pointsWorld[index].Z) == false)
+        {
+            return false;
+        }
+        if (pointsWorld[index] == layout.AlcoveWorld)
+        {
+            return Require(test.Wait(3600) && state.hasRaisedGirlRestCue == true && state.doesGirlNeedRest == true &&
+                               state.GirlMotion == ActorMotion::Waiting &&
+                               state.CompanionMotion == ActorMotion::Waiting && state.hasArrivedTogether == false,
+                           "the girl requests a rest and both independent followers wait at the alcove");
+        }
+    }
+    return false;
+}
+
+bool FinishGirlLeg(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const ChapterLayout& layout = test.Level.GetChapter();
+    return test.WalkTo(layout.RegroupWorld.X, layout.RegroupWorld.Z) &&
+           test.WalkTo(layout.ArrivalWorld.X, layout.ArrivalWorld.Z) &&
+           test.AimAt(layout.RegroupWorld + math::Vector3d{0, 1.3, 0}) && test.Wait(2400);
+}
+
+bool TestGirl(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    if (test.Tick({ .shouldReset = true }) == false || test.Tick({}, PlayableProfile::Widow) == false ||
+        TestShutterRepair(test) == false || TestShort(test) == false || test.TalkToGirl() == false ||
+        TestGirlPresentation(test) == false)
+    {
+        return false;
+    }
+    const TrailState firstHut = state;
+    if (Require(test.Tick({ .shouldHoldGroup = true }) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.GirlExchangeState.hasPendingChoice == false && state.hasVerifiedMarkedLine == false &&
+                    HasSameAcceptedState(firstHut, state),
+                "interruption cancels the girl's stale landmark confirmation") == false ||
+        Require(test.TalkToGirl() && test.WalkTo(2.6, -20.6) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.GirlExchangeState.hasPendingChoice == false && state.hasVerifiedMarkedLine == false &&
+                    state.Holder == BagHolder::Companion,
+                "leaving the girl's reach cancels her proposal without moving the bag") == false ||
+        Require(test.WalkTo(0, -19.1) && test.TalkToGirl() &&
+                    test.AimAt(state.CompanionFeetWorld + math::Vector3d{0, 1.26, 0}) &&
+                    test.Tick({ .shouldInteract = true }) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.GirlExchangeState.hasPendingChoice == false && state.Exchange.hasPendingHandoff == false &&
+                    state.Holder == BagHolder::Companion && state.hasVerifiedMarkedLine == false,
+                "retargeting cancels the girl proposal; F cannot become an adult bag handoff") == false ||
+        Require(test.Tick({ .shouldInteract = true }) && state.Exchange.hasPendingHandoff == true &&
+                    test.AimAt(state.GirlFeetWorld + math::Vector3d{0, 1, 0}) &&
+                    test.Tick({ .shouldInteract = true }, std::nullopt, BagExchangeAction::Confirm) &&
+                    state.Exchange.hasPendingHandoff == false && state.GirlExchangeState.hasPendingChoice == false &&
+                    state.Holder == BagHolder::Companion && HasSameAcceptedState(firstHut, state),
+                "simultaneous retarget and confirm cancels the old actor instead of transferring the bag") == false ||
+        Require(test.VerifyLandmark() && state.Phase == ChapterPhase::MaintenanceHut &&
+                    state.OfferedRoute == OnwardRoute::Undecided && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Phase == ChapterPhase::MaintenanceHut,
+                "landmark confirmation unlocks the line without confirming departure") == false ||
+        Require(test.Tick({}, PlayableProfile::Widow) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.NextRoute == OnwardRoute::Marked && state.ReservedDaylight == 2 &&
+                    state.GirlExchangeState.Reply == GirlReply::None,
+                "the verified marker admits the marked route and reserves fatigue") == false)
+    {
+        return false;
+    }
+    const TrailState departure = state;
+    const math::Vector3d companionBefore = state.CompanionFeetWorld;
+    const math::Vector3d girlBefore = state.GirlFeetWorld;
+    if (Require(test.Tick(
+    {
+        .shouldHoldGroup = true,
+    }) &&
+                    test.Wait(240) && state.CompanionFeetWorld == companionBefore &&
+                    state.GirlFeetWorld == girlBefore && state.CompanionMotion == ActorMotion::Held &&
+                    state.GirlMotion == ActorMotion::Held && state.hasGirlArrived == false &&
+                    state.hasCompanionArrived == false && HasSameAcceptedState(departure, state),
+                "hold cancels movement and both arrivals without touching resources") == false ||
+        Require(test.Tick({ .shouldRegroup = true }) && state.isGroupHeld == false,
+                "regroup resumes each independent route cursor") == false ||
+        WalkToGirlAlcove(test) == false ||
+        Require(test.AimAt(test.Level.GetChapter().ObstructionWorld) && test.Tick({ .shouldInteract = true }) &&
+                    state.Daylight == 1 && state.ReservedDaylight == 1,
+                "the adult's mandatory fatigue pause is separate from the girl's optional rest") == false ||
+        test.TalkToGirl() == false || TestGirlPresentation(test) == false ||
+        Require(test.Tick({}, PlayableProfile::Widow) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.GirlExchangeState.Reply == GirlReply::Unaffordable && state.hasChosenGirlRest == false &&
+                    state.Daylight == state.ReservedDaylight && state.Holder == BagHolder::Companion,
+                "optional girl rest cannot consume the reserved arrival budget") == false ||
+        TestGirlPresentation(test) == false ||
+        Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.hasChosenGirlRest == true && state.doesGirlNeedRest == true &&
+                    state.GirlRestDaylightSpent == 0,
+                "explicit deferral carries the girl's recovery need and leaves resources intact") == false ||
+        FinishGirlLeg(test) == false ||
+        Require(state.Phase == ChapterPhase::LowerShelter && state.CompletedCount == 2 && state.Fuel == 2 &&
+                    state.Daylight == 0 && state.doesGirlNeedRest == true && state.Ledger[1].doesGirlNeedRest == true &&
+                    state.Holder == BagHolder::Companion && state.hasGirlArrived == true &&
+                    state.hasCompanionArrived == true,
+                "all three regroup with the deferred need in the lower-shelter record") == false)
+    {
+        return false;
+    }
+    std::puts("Girl Run A: widow / marked / bag companion / fuel 2 / daylight 0 / girl needs lower-shelter recovery; "
+              "hold, regroup, stale choices and presentation passed.");
+    if (Require(test.Tick({ .shouldReset = true }) && IsChapterReset(test, PlayableProfile::Widow) &&
+                    state.GirlExchangeState.Reply == GirlReply::None && state.hasRaisedGirlRestCue == false &&
+                    state.doesGirlNeedRest == false,
+                "restart clears the girl's accepted and pending cues") == false ||
+        test.Tick({}, PlayableProfile::Technician) == false || TestMissedShutter(test, true) == false ||
+        TestLong(test, false) == false || test.TalkToGirl() == false || TestGirlPresentation(test) == false)
+    {
+        return false;
+    }
+    const TrailState beforeDismiss = state;
+    if (Require(test.Tick({ .shouldRestOvernight = true }) && HasSameAcceptedState(beforeDismiss, state),
+                "an open actor conversation cannot confirm an unrelated overnight command") == false ||
+        Require(test.Choose(BagExchangeAction::Decline) && state.hasVerifiedMarkedLine == false &&
+                    state.GirlExchangeState.hasPendingChoice == false && HasSameAcceptedState(beforeDismiss, state),
+                "dismissal leaves the landmark unverified and the service path available") == false ||
+        Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.Phase == ChapterPhase::MaintenanceHut && state.Hint == TrailHint::InsufficientDaylight &&
+                    state.GirlExchangeState.Reply == GirlReply::None && test.Tick({ .shouldRestOvernight = true }) &&
+                    state.Day == 2 && state.Fuel == 1 && test.Tick({}, PlayableProfile::Technician) &&
+                    test.Choose(BagExchangeAction::Confirm) && state.NextRoute == OnwardRoute::Service &&
+                    state.ReservedDaylight == 2 && state.Daylight == 3,
+                "the unverified service path remains usable after an explicit overnight rest") == false ||
+        WalkToGirlAlcove(test) == false || test.TalkToGirl() == false || TestGirlPresentation(test) == false ||
+        test.Tick({}, PlayableProfile::Widow) == false || TestGirlPresentation(test) == false ||
+        Require(test.Choose(BagExchangeAction::Confirm) && state.hasChosenGirlRest == true &&
+                    state.doesGirlNeedRest == false && state.Daylight == 2 && state.ReservedDaylight == 2 &&
+                    state.GirlRestDaylightSpent == 1 && state.Holder == BagHolder::Player &&
+                    test.Choose(BagExchangeAction::Confirm) && state.Daylight == 2,
+                "one confirmed alcove rest spends one spare daylight once and preserves the player-held bag") ==
+            false ||
+        FinishGirlLeg(test) == false ||
+        Require(state.Phase == ChapterPhase::LowerShelter && state.Day == 2 && state.Fuel == 1 && state.Daylight == 0 &&
+                    state.CompletedCount == 2 && state.Ledger[1].doesGirlNeedRest == false &&
+                    state.Ledger[1].GirlRestDaylightSpent == 1 &&
+                    state.Ledger[1].DaylightSpent == SERVICE_PATH_COST + GIRL_REST_COST &&
+                    state.Holder == BagHolder::Player,
+                "the rested girl's condition and separate rest charge reach the lower shelter") == false)
+    {
+        return false;
+    }
+    std::puts("Girl Run B: technician / service / bag player / fuel 1 / day 2 / daylight 0 / girl rested at alcove; "
+              "repeat and demonstrate preserved resources and bag.");
+    return Require(test.Tick({ .shouldReset = true }) && IsChapterReset(test, PlayableProfile::Technician) &&
+                       state.GirlExchangeState.hasPendingChoice == false && state.GirlRestDaylightSpent == 0 &&
+                       state.isGroupHeld == false,
+                   "second restart restores all actors, resources and an empty girl/chapter history");
+}
+
+bool TestGirlPendingReset(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    if (test.Tick({ .shouldReset = true }) == false || TestShort(test) == false || test.TalkToGirl() == false ||
+        test.Choose(BagExchangeAction::Demonstrate) == false || test.Tick({ .shouldReset = true }) == false ||
+        IsChapterReset(test, PlayableProfile::Widow) == false)
+    {
+        return false;
+    }
+    const TrailState reset = test.Game.GetState();
+    return Require(test.Choose(BagExchangeAction::Confirm) &&
+                       test.Game.GetState().GirlExchangeState.hasPendingChoice == false &&
+                       test.Game.GetState().GirlExchangeState.Reply == GirlReply::None &&
+                       HasSameAcceptedState(reset, test.Game.GetState()),
+                   "reset cancels the demonstrated girl proposal and its stale confirm cannot change the next run");
+}
+
+bool TestGirlBlocked(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    if (test.Tick({ .shouldReset = true }) == false || TestShutterRepair(test) == false || TestShort(test) == false ||
+        test.VerifyLandmark() == false || test.Tick({}, PlayableProfile::Widow) == false ||
+        test.Choose(BagExchangeAction::Confirm) == false || test.Wait(4800) == false)
+    {
+        return false;
+    }
+    const TrailState before = state;
+    if (Require(state.GirlMotion == ActorMotion::Blocked && state.CompanionMotion == ActorMotion::Waiting &&
+                    state.GirlFeetWorld != state.CompanionFeetWorld && state.hasGirlArrived == false &&
+                    state.CompletedCount == 1,
+                "only the girl's route is blocked; the companion reaches the safe waiting point independently") ==
+            false ||
+        Require(test.Tick({ .shouldHoldGroup = true }) && test.Wait(240) && test.Tick({ .shouldRegroup = true }) &&
+                    test.Wait(240) && state.GirlMotion == ActorMotion::Blocked && state.hasArrivedTogether == false &&
+                    state.hasGirlArrived == false && HasSameAcceptedState(before, state),
+                "cancel and regroup do not teleport past an obstruction or accept a stale arrival") == false)
+    {
+        std::fprintf(stderr,
+                     "Blocked case girl=%u at(%.3f,%.3f) companion=%u at(%.3f,%.3f) phase=%u ledger=%zu\n",
+                     static_cast<unsigned>(state.GirlMotion),
+                     state.GirlFeetWorld.X,
+                     state.GirlFeetWorld.Z,
+                     static_cast<unsigned>(state.CompanionMotion),
+                     state.CompanionFeetWorld.X,
+                     state.CompanionFeetWorld.Z,
+                     static_cast<unsigned>(state.Phase),
+                     state.CompletedCount);
+        return false;
+    }
+    std::puts("Girl blocked Run: independent blocked/waiting actors; no arrival, resource charge or stale "
+              "confirmation; hold and regroup preserved state.");
+    return Require(test.Tick({ .shouldReset = true }) && IsChapterReset(test, PlayableProfile::Widow) &&
+                       state.GirlExchangeState.Reply == GirlReply::None && state.GirlMotion == ActorMotion::Idle &&
+                       state.CompanionMotion == ActorMotion::Idle,
+                   "restart clears blocked and interrupted follow paths");
 }
 
 bool MeasureChapterObstruction(const char* root, float64& outStopX, float64& outRenderedMinimumX) noexcept
@@ -762,8 +1065,7 @@ bool TestChapterWorld(const char* original, const char* edited) noexcept
     if (MeasureChapterObstruction(original, originalStopX, originalRenderedX) == false ||
         MeasureChapterObstruction(edited, editedStopX, editedRenderedX) == false ||
         test.Level.Initialize(Level::Trail, edited) == false || test.Tick({ .shouldReset = true }) == false ||
-        TestShort(test) == false || test.AimAt(test.Level.GetChapter().MapWorld) == false ||
-        test.Tick({ .shouldInteract = true }) == false || test.Tick({}, PlayableProfile::Widow) == false ||
+        TestShort(test) == false || test.VerifyLandmark() == false || test.Tick({}, PlayableProfile::Widow) == false ||
         test.Choose(BagExchangeAction::Confirm) == false)
     {
         return false;
@@ -783,7 +1085,8 @@ bool TestChapterWorld(const char* original, const char* edited) noexcept
         {
             return false;
         }
-        if (layout.MarkedWorld[index] == layout.AlcoveWorld && test.Tick({ .shouldInteract = true }) == false)
+        if (layout.MarkedWorld[index] == layout.AlcoveWorld &&
+            (test.Tick({ .shouldInteract = true }) == false || test.ResolveGirlRest(false) == false))
         {
             return false;
         }
@@ -908,6 +1211,20 @@ bool TestEditedLighting(const char* original, const char* edited) noexcept
 
 int main(int argumentCount, const char* arguments[])
 {
+    if (argumentCount == 3 &&
+        (std::string_view{arguments[1]} == "--girl" || std::string_view{arguments[1]} == "--girl-blocked" ||
+         std::string_view{arguments[1]} == "--girl-reset"))
+    {
+        Playtest test;
+        if (test.Level.Initialize(Level::Trail, arguments[2]) == false)
+        {
+            return 1;
+        }
+        const bool isPassed = std::string_view{arguments[1]} == "--girl"         ? TestGirl(test)
+                              : std::string_view{arguments[1]} == "--girl-reset" ? TestGirlPendingReset(test)
+                                                                                 : TestGirlBlocked(test);
+        return isPassed == true ? 0 : 1;
+    }
     if (argumentCount == 4 && std::string_view{arguments[1]} == "--chapter-world")
     {
         return TestChapterWorld(arguments[2], arguments[3]) == true ? 0 : 1;

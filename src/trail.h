@@ -109,6 +109,10 @@ enum class TrailHint : uint8
     WaitForGroup,
     LowerShelter,
     Overnight,
+    TalkToGirl,
+    GirlRestCue,
+    GroupHeld,
+    GroupBlocked,
 };
 
 enum class ChapterPhase : uint8
@@ -125,6 +129,58 @@ enum class OnwardRoute : uint8
     Marked,
     Service,
 };
+
+enum class GirlCue : uint8
+{
+    None,
+    Landmark,
+    Rest
+};
+enum class GirlChoice : uint8
+{
+    None,
+    VerifyLandmark,
+    RestHere,
+    RestLater
+};
+enum class GirlReply : uint8
+{
+    None,
+    Landmark,
+    Verified,
+    Rest,
+    Rested,
+    Deferred,
+    Dismissed,
+    Unaffordable
+};
+enum class ActorMotion : uint8
+{
+    Idle,
+    Walking,
+    Blocked,
+    Held,
+    Waiting,
+    Arrived
+};
+
+/// Actor-scoped proposal. Presentation requests never accept its resource-changing choice.
+struct GirlExchange final
+{
+    GirlCue Cue = GirlCue::None;
+    GirlChoice Choice = GirlChoice::None;
+    GirlReply Reply = GirlReply::None;
+    ChapterPhase Phase = ChapterPhase::FirstLeg;
+    uint32 Generation = 0;
+    uint32 GestureAge = 0;
+    bool hasPendingChoice = false;
+    bool isRepeating = false;
+    bool isDemonstrating = false;
+    [[nodiscard]] bool operator==(const GirlExchange&) const noexcept = default;
+};
+inline constexpr uint32 GIRL_GESTURE_CYCLE_TICKS = 180;
+inline constexpr uint32 GIRL_GESTURE_TARGET_TICKS = 90;
+inline constexpr uint32 GIRL_REST_COST = 1;
 
 inline constexpr usize CHAPTER_LEG_COUNT = 2;
 inline constexpr uint32 MARKED_LINE_COST = 1;
@@ -146,6 +202,9 @@ struct CompletedLeg final
     uint32 DaylightSpent = 0;
     bool doesPlayerNeedRest = false;
     bool doesCompanionNeedRest = false;
+    bool doesGirlNeedRest = false;
+    uint32 GirlRestDaylightSpent = 0;
+    [[nodiscard]] bool operator==(const CompletedLeg&) const noexcept = default;
 };
 
 struct DaylightRules final
@@ -160,6 +219,14 @@ static_assert(DAYLIGHT_RULES.ShortCost <= DAYLIGHT_RULES.Initial && DAYLIGHT_RUL
 
 struct TrailState final
 {
+    GirlExchange GirlExchangeState{};
+    ActorMotion CompanionMotion = ActorMotion::Idle;
+    ActorMotion GirlMotion = ActorMotion::Idle;
+    bool isGroupHeld = false;
+    bool hasRaisedGirlRestCue = false;
+    bool hasChosenGirlRest = false;
+    bool doesGirlNeedRest = false;
+    uint32 GirlRestDaylightSpent = 0;
     math::Vector3d CompanionFeetWorld{};
     math::Vector3d GirlFeetWorld{};
     ChapterPhase Phase = ChapterPhase::FirstLeg;
@@ -209,13 +276,13 @@ public:
     [[nodiscard]] const TrailState& GetState() const noexcept;
 
 private:
-    void updateShelter(const Room& room, const Controls& controls, const Player& player) noexcept;
+    [[nodiscard]] bool updateShelter(const Room& room, const Controls& controls, const Player& player) noexcept;
     void resolveShutter(ShutterPhase outcome) noexcept;
     void updateBagExchange(const Room& room,
                            const Controls& controls,
                            const Player& player,
                            BagExchangeAction action) noexcept;
-    void advanceCompanion(const TrailLedge& ledge) noexcept;
+    [[nodiscard]] bool advanceCompanion(const Room& room) noexcept;
     void applyArrival(const Room& room, const Player& player) noexcept;
     [[nodiscard]] bool stepChapter(const Room& room,
                                    const Controls& controls,
@@ -224,10 +291,15 @@ private:
                                    BagExchangeAction action) noexcept;
     [[nodiscard]] bool advanceGirl(const Room& room) noexcept;
     void recordArrival(OnwardRoute nextRoute, uint32 spent) noexcept;
+    [[nodiscard]] bool updateGirlExchange(const Room& room,
+                                          const Controls& controls,
+                                          const Player& player,
+                                          std::optional<PlayableProfile> selection,
+                                          BagExchangeAction action) noexcept;
+    void updateGroupCommands(const Controls& controls) noexcept;
 
     TrailState mState;
     float64 mShutterSecondsRemaining = 0;
-    usize mBraceWaypoint = 0;
     usize mApproachWaypoint = 0;
     usize mRouteWaypoint = 0;
     usize mGirlWaypoint = 0;
@@ -237,6 +309,9 @@ private:
     uint32 mSecondLegSpent = 0;
     bool mHasPaidPause = false;
     bool mHasChapter = false;
+    uint32 mFollowGeneration = 0;
+    float64 mCompanionVerticalSpeed = 0;
+    float64 mGirlVerticalSpeed = 0;
     StepUpResult mLastStepResult = StepUpResult::Accepted;
 };
 } // namespace dolomites

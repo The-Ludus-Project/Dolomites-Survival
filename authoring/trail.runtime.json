@@ -66,6 +66,20 @@
       "c6c2fdd1-3324-52c2-a567-4804cee9b57b",
       "f910a7ac-23e7-56df-b5c6-fcf69c01728b",
       "d685a7d2-0bda-53dc-aaaf-2ce381890080"
-    ]
+    ],
+    "landmark": "21477954-3df1-5f6c-ae7e-96818a7fbb92",
+    "girl_arm_parts": [
+      "9a16a309-2c7c-57f0-8c13-c2e61e2c661d",
+      "a9767e44-5104-5e1c-a10f-a735600203a8"
+    ],
+    "dialogue": {
+      "landmark_line": "Guarda quel segno. Anche sulla mappa.",
+      "landmark_intent": "She matches the blue diamond to the hut map.",
+      "landmark_accepted": "Si, lo stesso sentiero.",
+      "rest_line": "Sono stanca. Possiamo fermarci qui?",
+      "rest_intent": "She asks for a sheltered rest here or at the lower shelter.",
+      "rest_here": "Grazie. Ci riposiamo qui.",
+      "rest_later": "Va bene. Ci riposiamo al riparo."
+    }
   }
 }

@@ -8,6 +8,7 @@
 #include <ludus/runtime/resources/scene.h>
 
 #include <cstdio>
+#include <cstring>
 #include <string_view>
 
 namespace dolomites
@@ -693,6 +694,50 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
     return true;
 }
 
+[[nodiscard]] bool ReadGirlLine(JsonValue dialogue, std::string_view key, char (&outText)[GIRL_TEXT_BYTES]) noexcept
+{
+    std::string_view line;
+    constexpr unsigned char FIRST_PRINTABLE_CHARACTER = 32;
+    if (dialogue.Get(key).String(line) == false || line.empty() == true || line.size() > MAX_GIRL_TEXT_CHARACTERS)
+    {
+        std::fprintf(stderr,
+                     "Set chapter.dialogue.%.*s to one nonempty line of at most %zu UTF-8 bytes.\n",
+                     static_cast<int>(key.size()),
+                     key.data(),
+                     MAX_GIRL_TEXT_CHARACTERS);
+        return false;
+    }
+    for (const unsigned char character : line)
+    {
+        if (character < FIRST_PRINTABLE_CHARACTER)
+        {
+            std::fprintf(stderr,
+                         "Remove line breaks and control characters from chapter.dialogue.%.*s before Run.\n",
+                         static_cast<int>(key.size()),
+                         key.data());
+            return false;
+        }
+    }
+    std::memcpy(outText, line.data(), line.size());
+    outText[line.size()] = '\0';
+    return true;
+}
+
+[[nodiscard]] bool ReadGirlDialogue(JsonValue dialogue, GirlDialogue& outDialogue) noexcept
+{
+    if (dialogue.Valid() == false)
+    {
+        return true;
+    }
+    return dialogue.Object() == true && ReadGirlLine(dialogue, "landmark_line", outDialogue.LandmarkLine) == true &&
+           ReadGirlLine(dialogue, "landmark_intent", outDialogue.LandmarkIntent) == true &&
+           ReadGirlLine(dialogue, "landmark_accepted", outDialogue.LandmarkAccepted) == true &&
+           ReadGirlLine(dialogue, "rest_line", outDialogue.RestLine) == true &&
+           ReadGirlLine(dialogue, "rest_intent", outDialogue.RestIntent) == true &&
+           ReadGirlLine(dialogue, "rest_here", outDialogue.RestHere) == true &&
+           ReadGirlLine(dialogue, "rest_later", outDialogue.RestLater) == true;
+}
+
 [[nodiscard]] bool ReadChapter(JsonValue entities, JsonValue chapter, ChapterLayout& outLayout) noexcept
 {
     outLayout = {};
@@ -704,6 +749,8 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
         ReadChapterAnchor(entities, chapter, "girl_start", outLayout.GirlStartWorld) == false ||
         ReadChapterAnchor(entities, chapter, "departure", outLayout.DepartureWorld) == false ||
         ReadChapterAnchor(entities, chapter, "map", outLayout.MapWorld) == false ||
+        ReadChapterAnchor(entities, chapter, "landmark", outLayout.LandmarkWorld) == false ||
+        ReadGirlDialogue(chapter.Get("dialogue"), outLayout.Dialogue) == false ||
         ReadChapterAnchor(entities, chapter, "alcove", outLayout.AlcoveWorld) == false ||
         ReadChapterAnchor(entities, chapter, "alcove_obstruction", outLayout.ObstructionWorld) == false ||
         ReadChapterAnchor(entities, chapter, "regroup", outLayout.RegroupWorld) == false ||
@@ -825,6 +872,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     const JsonValue armParts = bindings.Root().Get("companion_arm_parts");
     const JsonValue chapter = bindings.Root().Get("chapter");
     const JsonValue girlParts = chapter.Get("girl_parts");
+    const JsonValue girlArmParts = chapter.Get("girl_arm_parts");
     if (IsVersionOne(world.Root()) == false || IsVersionOne(bindings.Root()) == false || entities.Array() == false ||
         world.Root().Get("schema").String(worldSchema) == false || worldSchema != WORLD_SCHEMA ||
         bindings.Root().Get("ledge").String(ledgeId) == false ||
@@ -898,6 +946,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
 
     usize objectIndex = 0;
     usize girlMeshCount = 0;
+    usize girlArmMeshCount = 0;
     bool hasLedge = false;
     bool hasShutter = false;
     bool hasRepairCord = false;
@@ -979,6 +1028,12 @@ bool Room::loadTrail(const char* assetRoot) noexcept
             role = SurfaceRole::Bag;
             meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mBagStartWorld);
         }
+        else if (IsListed(girlArmParts, id) == true)
+        {
+            ++girlArmMeshCount;
+            role = SurfaceRole::GirlArm;
+            meshToWorld.Translation = meshToWorld.Translation - ConvertToFloat(mChapter.GirlStartWorld);
+        }
         else if (IsListed(girlParts, id) == true)
         {
             ++girlMeshCount;
@@ -1013,9 +1068,10 @@ bool Room::loadTrail(const char* assetRoot) noexcept
             return false;
         }
     }
-    if (mChapter.isEnabled == true && girlMeshCount != girlParts.Count())
+    if (mChapter.isEnabled == true && (girlMeshCount != girlParts.Count() || girlArmParts.Array() == false ||
+                                       girlArmMeshCount == 0 || girlArmMeshCount != girlArmParts.Count()))
     {
-        std::fprintf(stderr, "Restore each distinct girl mesh listed in chapter.girl_parts before Run.\n");
+        std::fprintf(stderr, "Restore the distinct girl meshes in chapter.girl_parts and girl_arm_parts before Run.\n");
         return false;
     }
     if (hasLedge == false)
