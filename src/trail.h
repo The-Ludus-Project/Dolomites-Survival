@@ -19,6 +19,36 @@ enum class BagHolder : uint8
     Companion,
 };
 
+enum class BagExchangeAction : uint8
+{
+    None,
+    Confirm,
+    Decline,
+    Repeat,
+    Demonstrate,
+};
+
+enum class CompanionReply : uint8
+{
+    None,
+    Offer,
+    GiveBack,
+    Demonstrate,
+    Accepted,
+    Returned,
+    Declined,
+};
+
+struct BagExchange final
+{
+    CompanionReply Reply = CompanionReply::None;
+    bool hasPendingHandoff = false;
+    bool isRepeating = false;
+    uint32 GestureAge = 0;
+};
+
+inline constexpr uint32 COMPANION_GESTURE_RAISE_TICKS = 24;
+
 enum class ShutterPhase : uint8
 {
     Idle,
@@ -87,6 +117,7 @@ struct TrailState final
     PlayableProfile Profile = PlayableProfile::Widow;
     BagHolder Holder = BagHolder::Player;
     TrailHint Hint = TrailHint::Refuge;
+    BagExchange Exchange{};
     uint32 Daylight = DAYLIGHT_RULES.Initial;
     uint32 Fuel = INITIAL_FUEL;
     ShutterPhase Shutter = ShutterPhase::Idle;
@@ -112,12 +143,17 @@ public:
     [[nodiscard]] bool Step(const Room& room,
                             const Controls& controls,
                             Player& inoutPlayer,
-                            std::optional<PlayableProfile> profileSelection = std::nullopt) noexcept;
+                            std::optional<PlayableProfile> profileSelection = std::nullopt,
+                            BagExchangeAction bagAction = BagExchangeAction::None) noexcept;
     [[nodiscard]] const TrailState& GetState() const noexcept;
 
 private:
     void updateShelter(const Room& room, const Controls& controls, const Player& player) noexcept;
     void resolveShutter(ShutterPhase outcome) noexcept;
+    void updateBagExchange(const Room& room,
+                           const Controls& controls,
+                           const Player& player,
+                           BagExchangeAction action) noexcept;
     void advanceCompanion(const TrailLedge& ledge) noexcept;
     void applyArrival(const Player& player) noexcept;
 

@@ -38,6 +38,10 @@ enum class Action : input::ActionId
     Crouch,
     SelectWidow,
     SelectTechnician,
+    ConfirmHandoff,
+    DeclineHandoff,
+    RepeatCompanion,
+    DemonstrateHandoff,
 };
 
 constexpr input::Binding BINDINGS[]{
@@ -61,6 +65,10 @@ constexpr input::Binding BINDINGS[]{
     {.Action = static_cast<input::ActionId>(Action::Crouch), .PhysicalKey = input::Key::KeyC},
     {.Action = static_cast<input::ActionId>(Action::SelectWidow), .PhysicalKey = input::Key::Digit1},
     {.Action = static_cast<input::ActionId>(Action::SelectTechnician), .PhysicalKey = input::Key::Digit2},
+    {.Action = static_cast<input::ActionId>(Action::ConfirmHandoff), .PhysicalKey = input::Key::KeyF},
+    {.Action = static_cast<input::ActionId>(Action::DeclineHandoff), .PhysicalKey = input::Key::KeyQ},
+    {.Action = static_cast<input::ActionId>(Action::RepeatCompanion), .PhysicalKey = input::Key::KeyT},
+    {.Action = static_cast<input::ActionId>(Action::DemonstrateHandoff), .PhysicalKey = input::Key::KeyG},
 };
 
 class CocoaInput final
@@ -148,6 +156,28 @@ public:
             }
         }
         return std::nullopt;
+    }
+
+    [[nodiscard]] BagExchangeAction GetBagExchangeAction() const noexcept
+    {
+        if (mPointer != PointerState::Captured)
+        {
+            return BagExchangeAction::None;
+        }
+        // When commands coincide, favor the actions that preserve the current holder.
+        if (getAction(Action::DeclineHandoff).Pressed == true)
+        {
+            return BagExchangeAction::Decline;
+        }
+        if (getAction(Action::RepeatCompanion).Pressed == true)
+        {
+            return BagExchangeAction::Repeat;
+        }
+        if (getAction(Action::DemonstrateHandoff).Pressed == true)
+        {
+            return BagExchangeAction::Demonstrate;
+        }
+        return getAction(Action::ConfirmHandoff).Pressed == true ? BagExchangeAction::Confirm : BagExchangeAction::None;
     }
 
     [[nodiscard]] bool Consume(uint64 step, Controls& outControls) noexcept
@@ -419,7 +449,8 @@ int Run(Level level, bool shouldTrace) noexcept
                     return 1;
                 }
                 const std::optional<PlayableProfile> profileSelection = inputBridge.GetProfileSelection();
-                if ((isTrail == true ? trail.Step(room, controls, player, profileSelection)
+                const BagExchangeAction bagAction = inputBridge.GetBagExchangeAction();
+                if ((isTrail == true ? trail.Step(room, controls, player, profileSelection, bagAction)
                                      : room.Step(controls, player)) == false)
                 {
                     std::fprintf(stderr,
@@ -443,12 +474,13 @@ int Run(Level level, bool shouldTrace) noexcept
                     TraceStep(step, controls, player);
                     if (isTrail == true && (controls.shouldInteract == true || controls.shouldReset == true ||
                                             controls.shouldToggleCrouch == true || hasShutterChanged == true ||
-                                            profileSelection.has_value() == true || step % TRACE_STEP_INTERVAL == 0))
+                                            profileSelection.has_value() == true ||
+                                            bagAction != BagExchangeAction::None || step % TRACE_STEP_INTERVAL == 0))
                     {
                         const char* profileName = state.Profile == PlayableProfile::Widow ? "widow" : "technician";
                         std::printf("trail tick=%llu profile=%s route=%u holder=%u daylight=%u fuel=%u shutter=%u "
                                     "cord=%u hint=%u crouched=%d profile-locked=%d together=%d player-rest=%d "
-                                    "companion-rest=%d\n",
+                                    "companion-rest=%d exchange-action=%u reply=%u pending=%d repeated=%d\n",
                                     static_cast<unsigned long long>(step),
                                     profileName,
                                     static_cast<unsigned>(state.SelectedRoute),
@@ -462,7 +494,11 @@ int Run(Level level, bool shouldTrace) noexcept
                                     state.hasLeftRefuge,
                                     state.hasArrivedTogether,
                                     state.DoesPlayerNeedRest(),
-                                    state.DoesCompanionNeedRest());
+                                    state.DoesCompanionNeedRest(),
+                                    static_cast<unsigned>(bagAction),
+                                    static_cast<unsigned>(state.Exchange.Reply),
+                                    state.Exchange.hasPendingHandoff,
+                                    state.Exchange.isRepeating);
                         std::fflush(stdout);
                     }
                 }

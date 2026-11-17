@@ -42,13 +42,13 @@ The pinned SDK exposes triangle rendering and collision but has no public terrai
 - In the refuge, press **1** for the Irish widow or **2** for the Ghanaian technician. The profile locks when you leave the refuge.
 - Take the spare repair cord from the shelf on the left with **E**. Approach the wooden shutter beside the door. A wind gust, swinging panel and draft mark the brace window.
 - Aim at the shutter and press **E** to brace it. You can still look around. Press **E** to ask the companion to take over, then aim back at the shutter and press **E** to tie it shut. Repair uses the cord and preserves both fuel units. Let the gust expire, walk out the refuge door, or step away while bracing to spend one fuel warming up before departure.
-- Follow the companion outside. Aim at him and press **E** to hand him the bag or take it back while the route is undecided.
+- Follow the companion outside. Aim at him and press **E** to offer the bag or ask for it back. While the exchange is open, **F** confirms the transfer, **Q** declines, **T** repeats the line and gesture, and **G** demonstrates the exchange. You can look around and take time to decide. Walking out of reach dismisses the offer.
 - The orange trail on the left has a ledge. Press **E** there to step up. The technician can keep the supply bag and will need a rest at the hut if he climbs while carrying it. The widow needs to hand the urn bag to the companion to make the climb. Completing the short trail costs one daylight unit.
 - The blue trail on the right accepts either bag holder. Completing it costs two daylight units.
 - Enter the hut and wait for the companion. The arrival panel shows the profile, route, bag holder, remaining daylight and fuel, and who needs a rest.
 - Press **R** to keep the selected profile, reopen profile selection, and restart with the bag in the player’s hands, two fuel and three daylight units. The cord and shutter return to their opening states. **Esc** releases the pointer. **Cmd+Q** closes the game.
 
-The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. Companion route waypoints and route checkpoints live in `src/trail_layout.h`. The `profiles` section of [trail.runtime.json](authoring/trail.runtime.json) sets loaded-step eligibility and the RGB color of each bag. Both profiles use the same controls, ledge collision and reversible handoff.
+The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. Companion route waypoints and route checkpoints live in `src/trail_layout.h`. The `profiles` section of [trail.runtime.json](authoring/trail.runtime.json) sets loaded-step eligibility and the RGB color of each bag. Both profiles use the same controls, ledge collision and confirmed handoff in either direction.
 
 ## Verification
 
@@ -63,6 +63,8 @@ Milestone 3 profile comparison in the native macOS Metal game launched by Editor
 | Widow, long with the bag | Widow | Neither |
 
 With the same **E** input at the ledge, the technician landed at Y = 2.000 m, Z = −6.661 m and the loaded widow stayed at Y = 1.400 m, Z = −5.838 m. The widow reached the same landing after the handoff. Restart kept each selected profile and reopened selection.
+
+In the native fork exchange, **T** replayed the same reply and raised-hand gesture. **G** showed where to pass the bag. Both kept the bag with its current holder, whether that was the widow or the companion. Declining kept the holder too. Confirming transferred the bag in each direction. The offer stayed open past the refuge's nine-second gust window.
 
 The Milestone 2 playtest verified fuel carryover on both routes.
 

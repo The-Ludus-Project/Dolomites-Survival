@@ -13,6 +13,7 @@ using namespace trail_layout;
 constexpr float64 COMPANION_SPEED_METRES_PER_SECOND = 2.4;
 constexpr float64 LOADED_COMPANION_SPEED_METRES_PER_SECOND = 1.9;
 constexpr float64 COMPANION_REACH_METRES = 2.4;
+constexpr float64 EXCHANGE_REACH_METRES = 2.6;
 constexpr float64 COMPANION_AIM_RADIUS_METRES = 0.63;
 constexpr float64 COMPANION_AIM_HEIGHT_METRES = 1.26;
 constexpr float64 CORD_AIM_RADIUS_METRES = 0.26;
@@ -26,10 +27,10 @@ constexpr float64 PLAYER_BRACE_EXTENSION_SECONDS = 6.0;
 constexpr float64 COMPANION_BRACE_SECONDS = 8.0;
 constexpr math::Vector3d COMPANION_BRACE_OFFSET_WORLD{-0.48, 0, 0.76};
 
-[[nodiscard]] bool IsWithinShutterReach(const Player& player, math::Vector3d shutterWorld, float64 reach) noexcept
+[[nodiscard]] bool IsWithinHorizontalReach(const Player& player, math::Vector3d targetWorld, float64 reach) noexcept
 {
-    const float64 x = player.FeetWorld.X - shutterWorld.X;
-    const float64 z = player.FeetWorld.Z - shutterWorld.Z;
+    const float64 x = player.FeetWorld.X - targetWorld.X;
+    const float64 z = player.FeetWorld.Z - targetWorld.Z;
     return x * x + z * z <= reach * reach;
 }
 
@@ -139,7 +140,7 @@ void Trail::updateShelter(const Room& room, const Controls& controls, const Play
 {
     const math::Vector3d centerWorld = room.GetShutterCenterWorld();
     const bool isOutside = player.FeetWorld.Z <= REFUGE_EXIT_Z;
-    const bool isInReach = IsWithinShutterReach(player, centerWorld, SHUTTER_REACH_METRES);
+    const bool isInReach = IsWithinHorizontalReach(player, centerWorld, SHUTTER_REACH_METRES);
     if (isOutside == true || (mState.Shutter == ShutterPhase::PlayerBracing && isInReach == false))
     {
         resolveShutter(ShutterPhase::FuelSpent);
@@ -159,7 +160,7 @@ void Trail::updateShelter(const Room& room, const Controls& controls, const Play
     {
         const bool isAtDoor =
             player.FeetWorld.Z <= DOOR_APPROACH_Z && math::Abs(player.FeetWorld.X) <= DOOR_HALF_WIDTH_METRES;
-        if (isAtDoor == false && IsWithinShutterReach(player, centerWorld, GUST_TRIGGER_REACH_METRES) == false)
+        if (isAtDoor == false && IsWithinHorizontalReach(player, centerWorld, GUST_TRIGGER_REACH_METRES) == false)
         {
             mState.Hint = isAimingAtCord == true && shouldCollect == false
                               ? TrailHint::CollectCord
@@ -232,6 +233,62 @@ void Trail::updateShelter(const Room& room, const Controls& controls, const Play
     }
 }
 
+void Trail::updateBagExchange(const Room& room,
+                              const Controls& controls,
+                              const Player& player,
+                              BagExchangeAction action) noexcept
+{
+    BagExchange& exchange = mState.Exchange;
+    if (mState.SelectedRoute != Route::Undecided || player.FeetWorld.Z > REFUGE_EXIT_Z ||
+        player.FeetWorld.Z < FORK_EXIT_Z ||
+        IsWithinHorizontalReach(player, mState.CompanionFeetWorld, EXCHANGE_REACH_METRES) == false)
+    {
+        exchange = {};
+        return;
+    }
+
+    if (exchange.GestureAge < COMPANION_GESTURE_RAISE_TICKS)
+    {
+        ++exchange.GestureAge;
+    }
+    const bool isCarryingBag = mState.Holder == BagHolder::Player;
+    const CompanionReply proposal = isCarryingBag == true ? CompanionReply::Offer : CompanionReply::GiveBack;
+
+    // Once open, the exchange stays available in reach even if the player looks away.
+    if (exchange.hasPendingHandoff == true)
+    {
+        switch (action)
+        {
+            case BagExchangeAction::Confirm:
+                mState.Holder = isCarryingBag == true ? BagHolder::Companion : BagHolder::Player;
+                exchange = {.Reply = isCarryingBag == true ? CompanionReply::Accepted : CompanionReply::Returned};
+                break;
+            case BagExchangeAction::Decline:
+                exchange = {.Reply = CompanionReply::Declined};
+                break;
+            case BagExchangeAction::Repeat:
+                exchange = {.Reply = proposal, .hasPendingHandoff = true, .isRepeating = true};
+                break;
+            case BagExchangeAction::Demonstrate:
+                exchange = {.Reply = CompanionReply::Demonstrate, .hasPendingHandoff = true};
+                break;
+            case BagExchangeAction::None:
+                break;
+        }
+    }
+
+    const math::Vector3d aimPointWorld = mState.CompanionFeetWorld + math::Vector3d{0, COMPANION_AIM_HEIGHT_METRES, 0};
+    if (exchange.hasPendingHandoff == false &&
+        room.IsAimingAt(player, aimPointWorld, COMPANION_AIM_RADIUS_METRES, COMPANION_REACH_METRES) == true)
+    {
+        mState.Hint = mState.Holder == BagHolder::Player ? TrailHint::GiveBag : TrailHint::TakeBag;
+        if (controls.shouldInteract == true && action == BagExchangeAction::None)
+        {
+            exchange = {.Reply = proposal, .hasPendingHandoff = true};
+        }
+    }
+}
+
 void Trail::advanceCompanion(const TrailLedge& ledge) noexcept
 {
     const float64 speed = mState.Holder == BagHolder::Companion ? LOADED_COMPANION_SPEED_METRES_PER_SECOND
@@ -283,7 +340,8 @@ void Trail::applyArrival(const Player& player) noexcept
 bool Trail::Step(const Room& room,
                  const Controls& controls,
                  Player& inoutPlayer,
-                 std::optional<PlayableProfile> profileSelection) noexcept
+                 std::optional<PlayableProfile> profileSelection,
+                 BagExchangeAction bagAction) noexcept
 {
     if (controls.shouldReset == true)
     {
@@ -390,19 +448,9 @@ bool Trail::Step(const Room& room,
         else
         {
             mState.Hint = TrailHint::Fork;
-            const math::Vector3d aimPoint =
-                mState.CompanionFeetWorld + math::Vector3d{0, COMPANION_AIM_HEIGHT_METRES, 0};
-            if (inoutPlayer.FeetWorld.Z >= FORK_EXIT_Z &&
-                room.IsAimingAt(inoutPlayer, aimPoint, COMPANION_AIM_RADIUS_METRES, COMPANION_REACH_METRES) == true)
-            {
-                if (controls.shouldInteract == true)
-                {
-                    mState.Holder = mState.Holder == BagHolder::Player ? BagHolder::Companion : BagHolder::Player;
-                }
-                mState.Hint = mState.Holder == BagHolder::Player ? TrailHint::GiveBag : TrailHint::TakeBag;
-            }
         }
     }
+    updateBagExchange(room, controls, inoutPlayer, bagAction);
     if (isRouteLocked == true)
     {
         mState.Hint = TrailHint::RouteLocked;

@@ -17,9 +17,22 @@ struct Playtest final
     Trail Game;
     Player View;
 
-    bool Tick(const Controls& controls = {}, std::optional<PlayableProfile> profileSelection = std::nullopt) noexcept
+    bool Tick(const Controls& controls = {},
+              std::optional<PlayableProfile> profileSelection = std::nullopt,
+              BagExchangeAction bagAction = BagExchangeAction::None) noexcept
     {
-        return Game.Step(Level, controls, View, profileSelection);
+        return Game.Step(Level, controls, View, profileSelection, bagAction);
+    }
+
+    bool Choose(BagExchangeAction action) noexcept
+    {
+        return Tick({}, std::nullopt, action);
+    }
+
+    bool ConfirmHandoff() noexcept
+    {
+        return Tick({.shouldInteract = true}) && Game.GetState().Exchange.hasPendingHandoff == true &&
+               Choose(BagExchangeAction::Confirm);
     }
 
     bool Wait(int ticks) noexcept
@@ -98,7 +111,8 @@ bool IsReset(const Playtest& test, PlayableProfile expectedProfile = PlayablePro
            state.Daylight == DAYLIGHT_RULES.Initial && state.Hint == TrailHint::Refuge && state.Fuel == INITIAL_FUEL &&
            state.Shutter == ShutterPhase::Idle && state.Cord == RepairCord::OnShelf && state.HasDraft() == false &&
            state.hasCompletedLeg == false && state.hasCompanionArrived == false && state.hasArrivedTogether == false &&
-           state.DoesPlayerNeedRest() == false && state.DoesCompanionNeedRest() == false;
+           state.DoesPlayerNeedRest() == false && state.DoesCompanionNeedRest() == false &&
+           state.Exchange.hasPendingHandoff == false && state.Exchange.Reply == CompanionReply::None;
 }
 
 constexpr float64 FORK_TEST_Z = 1.70;
@@ -335,6 +349,56 @@ bool TestMissedShutter(Playtest& inoutTest, bool shouldStepClear) noexcept
                    "face the trail from the refuge doorway");
 }
 
+bool TestCompanionExchange(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    const BagExchange& exchange = state.Exchange;
+    constexpr math::Vector3d LOOK_AWAY_WORLD{4.0, EYE_HEIGHT_METRES, FORK_TEST_Z};
+    constexpr math::Vector3d LOOK_FORWARD_WORLD{0, EYE_HEIGHT_METRES, 0};
+    constexpr float64 BEYOND_EXCHANGE_REACH_X = 3.2;
+
+    return Require(test.Tick({.shouldReset = true}) && IsReset(test) && test.WalkTo(0, FORK_TEST_Z) && test.Wait(120),
+                   "start at the fork with the player holding the bag") &&
+           Require(test.Choose(BagExchangeAction::Confirm) && state.Holder == BagHolder::Player &&
+                       exchange.hasPendingHandoff == false,
+                   "confirmation needs a pending handoff") &&
+           Require(test.Tick({.shouldInteract = true}) && test.Tick({.shouldInteract = true}) &&
+                       exchange.Reply == CompanionReply::Offer && exchange.hasPendingHandoff == true &&
+                       state.Holder == BagHolder::Player,
+                   "opening an offer and pressing use again preserve the holder") &&
+           Require(test.AimAt(LOOK_AWAY_WORLD) && test.View.Look.Yaw < 0 && test.Wait(COMPANION_ARRIVAL_TICKS) &&
+                       exchange.hasPendingHandoff == true && state.Holder == BagHolder::Player,
+                   "a fork offer survives looking away and waiting longer than the shutter window") &&
+           Require(test.Choose(BagExchangeAction::Demonstrate) && exchange.Reply == CompanionReply::Demonstrate &&
+                       exchange.GestureAge == 0 && state.Holder == BagHolder::Player,
+                   "demonstrating the offer plays a gesture and preserves the player holder") &&
+           Require(test.Choose(BagExchangeAction::Repeat) && exchange.Reply == CompanionReply::Offer &&
+                       exchange.GestureAge == 0 && exchange.isRepeating == true && state.Holder == BagHolder::Player,
+                   "repeat restores the offer and preserves the player holder") &&
+           Require(test.Choose(BagExchangeAction::Decline) && exchange.Reply == CompanionReply::Declined &&
+                       exchange.hasPendingHandoff == false && state.Holder == BagHolder::Player,
+                   "declining the offer leaves the bag with the player") &&
+           Require(test.AimAt(LOOK_FORWARD_WORLD) && test.ConfirmHandoff() &&
+                       exchange.Reply == CompanionReply::Accepted && state.Holder == BagHolder::Companion &&
+                       test.Choose(BagExchangeAction::Confirm) && state.Holder == BagHolder::Companion,
+                   "confirmation transfers the bag once") &&
+           Require(test.Tick({.shouldInteract = true}) && test.Choose(BagExchangeAction::Repeat) &&
+                       exchange.Reply == CompanionReply::GiveBack && exchange.isRepeating == true &&
+                       state.Holder == BagHolder::Companion,
+                   "repeating the return proposal preserves the companion holder") &&
+           Require(test.Choose(BagExchangeAction::Demonstrate) && exchange.Reply == CompanionReply::Demonstrate &&
+                       exchange.hasPendingHandoff == true && state.Holder == BagHolder::Companion,
+                   "demonstrating the return preserves the companion holder") &&
+           Require(test.Choose(BagExchangeAction::Confirm) && exchange.Reply == CompanionReply::Returned &&
+                       state.Holder == BagHolder::Player,
+                   "confirming the return gives the bag back") &&
+           Require(test.Tick({.shouldInteract = true}) && exchange.hasPendingHandoff == true &&
+                       test.WalkTo(BEYOND_EXCHANGE_REACH_X, FORK_TEST_Z) && test.Choose(BagExchangeAction::Confirm) &&
+                       exchange.hasPendingHandoff == false && state.Holder == BagHolder::Player,
+                   "walking out of reach dismisses an unconfirmed offer");
+}
+
 bool TestLong(Playtest& inoutTest, bool shouldGiveBag) noexcept
 {
     Playtest& test = inoutTest;
@@ -342,16 +406,14 @@ bool TestLong(Playtest& inoutTest, bool shouldGiveBag) noexcept
     const BagHolder expectedHolder = shouldGiveBag == true ? BagHolder::Companion : BagHolder::Player;
     if (Require(test.WalkTo(0, FORK_TEST_Z) && test.Wait(120) && state.Hint == TrailHint::GiveBag,
                 "aim at the companion at the fork") == false ||
-        Require(test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Companion &&
-                    state.Hint == TrailHint::TakeBag,
+        Require(test.ConfirmHandoff() && state.Holder == BagHolder::Companion && state.Hint == TrailHint::TakeBag,
                 "give the bag to the companion") == false ||
-        Require(test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Player,
+        Require(test.ConfirmHandoff() && state.Holder == BagHolder::Player,
                 "take the same bag back before route commitment") == false)
     {
         return false;
     }
-    if (shouldGiveBag == true &&
-        Require(test.Tick({.shouldInteract = true}), "give the bag for the long route") == false)
+    if (shouldGiveBag == true && Require(test.ConfirmHandoff(), "give the bag for the long route") == false)
     {
         return false;
     }
@@ -409,8 +471,8 @@ bool TestShort(Playtest& inoutTest, bool shouldCarryBag = false) noexcept
                         state.SelectedRoute == Route::Undecided && state.Daylight == DAYLIGHT_RULES.Initial &&
                         state.hasSteppedWithBag == false && test.View.FeetWorld == feetBeforeUseWorld,
                     "the widow stays below the ledge while carrying the bag") == false ||
-            Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(0, FORK_TEST_Z) &&
-                        test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Companion,
+            Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(0, FORK_TEST_Z) && test.ConfirmHandoff() &&
+                        state.Holder == BagHolder::Companion,
                     "return from the ledge and hand off the bag") == false ||
             Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, stepApproachZ) &&
                         state.Hint == TrailHint::StepUp,
@@ -556,11 +618,11 @@ int main(int argumentCount, const char* arguments[])
         TestMissedShutter(test, false) == false || TestLong(test, true) == false ||
         Require(test.Game.GetState().Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
                 "long route carries one fuel after timing out") == false ||
-        TestTechnician(test) == false)
+        TestTechnician(test) == false || TestCompanionExchange(test) == false)
     {
         return 1;
     }
     std::puts("Passed terrain collision, crouch clearance, both profiles, profile locking, bag handoff, both routes, "
-              "arrival fatigue, shutter outcomes, and restart.");
+              "companion choices, arrival fatigue, shutter outcomes, and restart.");
     return 0;
 }
