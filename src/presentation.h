@@ -57,6 +57,8 @@ private:
         DaylightInitial,
         DaylightShort,
         DaylightLong,
+        FuelFull,
+        FuelSpent,
         RouteShort,
         RouteLong,
         RestNeeded,
@@ -76,6 +78,17 @@ private:
         TrailRouteLocked,
         TrailWaitAtHut,
         TrailArrived,
+        TrailFindCord,
+        TrailCollectCord,
+        TrailApproachShutter,
+        TrailGustApproach,
+        TrailBraceShutter,
+        TrailAskCompanionToBrace,
+        TrailWaitForBrace,
+        TrailTieShutter,
+        TrailNeedCord,
+        TrailShutterRepaired,
+        TrailShutterMissed,
         Count,
     };
 
@@ -101,6 +114,7 @@ private:
         bool doesCompanionNeedRest = false;
         Route SelectedRoute = Route::Undecided;
         BagHolder Holder = BagHolder::Widow;
+        uint32 Fuel = INITIAL_FUEL;
         TrailHint Hint = TrailHint::Refuge;
 
         [[nodiscard]] bool operator==(const HudState&) const noexcept = default;
@@ -134,7 +148,11 @@ private:
     renderer::PreparedOverlay mOverlay{};
     bool mHasOverlay = false;
     renderer::SceneItem mItems[MAX_DRAW_ITEMS]{};
+    renderer::SceneItem mVisibleItems[MAX_DRAW_ITEMS]{};
     SurfaceRole mRoles[MAX_DRAW_ITEMS]{};
+    math::Vector3 mShutterHingeWorld{};
+    ShutterPhase mShutter = ShutterPhase::Idle;
+    RepairCord mCord = RepairCord::OnShelf;
     math::Vector3d mCompanionWorld{};
     math::Vector3d mBagWorld{};
     usize mItemCount = 0;

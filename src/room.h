@@ -38,6 +38,9 @@ enum class SurfaceRole : uint8
     Companion,
     Bag,
     Ledge,
+    Shutter,
+    RepairCord,
+    Draft,
 };
 
 inline constexpr usize CORNERS_PER_QUAD = 4;
@@ -117,6 +120,18 @@ public:
     {
         return mCompanionStartWorld;
     }
+    [[nodiscard]] math::Vector3 GetShutterHingeWorld() const noexcept
+    {
+        return mShutterHingeWorld;
+    }
+    [[nodiscard]] math::Vector3d GetShutterCenterWorld() const noexcept
+    {
+        return mShutterCenterWorld;
+    }
+    [[nodiscard]] math::Vector3d GetRepairCordWorld() const noexcept
+    {
+        return mRepairCordWorld;
+    }
     [[nodiscard]] const IndexedLandscape& GetTerrain() const noexcept
     {
         return mTerrain;
@@ -161,6 +176,7 @@ private:
                                     const math::Affine3& meshToWorld,
                                     math::Vector4 color,
                                     SurfaceRole role) noexcept;
+    void addShutterDraft() noexcept;
     void addSurface(const Surface& surface) noexcept;
     [[nodiscard]] bool cook(SurfaceRole role, collision::TriangleMesh& outMesh) const noexcept;
     [[nodiscard]] bool moveAlong(math::Vector3d displacementWorld, Player& inoutPlayer) const noexcept;
@@ -178,6 +194,9 @@ private:
     math::Vector3d mPlayerStartWorld{};
     math::Vector3d mCompanionStartWorld{};
     math::Vector3d mBagStartWorld{};
+    math::Vector3 mShutterHingeWorld{};
+    math::Vector3d mShutterCenterWorld{};
+    math::Vector3d mRepairCordWorld{};
     IndexedLandscape mTerrain;
     IndexedLandscape mSurroundings;
     IndexedLandscape mLandscapeDetails;

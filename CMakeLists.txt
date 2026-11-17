@@ -36,11 +36,13 @@ set_target_properties(Dolomites_Survival PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.ludus.dolomites-survival")
 set(trail_world_files authoring/trail.world.json authoring/trail.runtime.json)
 set(trail_catalog assets/catalog.json)
+set(shutter_gust assets/audio/shutter-gust.wav)
+set_source_files_properties(${shutter_gust} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 file(GLOB trail_artifacts CONFIGURE_DEPENDS assets/objects/*.bin)
 set_source_files_properties(${trail_world_files} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/authoring")
 set_source_files_properties(${trail_catalog} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets")
 set_source_files_properties(${trail_artifacts} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets/objects")
-target_sources(Dolomites_Survival PRIVATE ${trail_world_files} ${trail_catalog} ${trail_artifacts})
+target_sources(Dolomites_Survival PRIVATE ${trail_world_files} ${trail_catalog} ${trail_artifacts} ${shutter_gust})
 target_link_libraries(Dolomites_Survival PRIVATE dolomites_room
     Ludus::FoundationTime Ludus::GraphicsRenderer Ludus::GraphicsText Ludus::Input Ludus::Platform Ludus::Text
     "-framework AppKit" "-framework CoreGraphics")
