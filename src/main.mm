@@ -49,6 +49,17 @@ struct PlaytestRecord final
     bool hasArrivedTogether;
     bool doesPlayerNeedRest;
     bool doesCompanionNeedRest;
+    GirlCue GirlCueState;
+    GirlChoice GirlChoiceState;
+    GirlReply GirlReplyState;
+    ActorMotion CompanionMotion;
+    ActorMotion GirlMotion;
+    uint32 GirlRestSpent;
+    bool hasPendingGirl;
+    bool isGirlRepeating;
+    bool isGirlDemonstrating;
+    bool doesGirlNeedRest;
+    bool hasVerifiedMarker;
 
     [[nodiscard]] bool operator==(const PlaytestRecord&) const noexcept = default;
 };
@@ -100,6 +111,17 @@ void TracePlaytest(uint64 step,
         .hasArrivedTogether = state.hasArrivedTogether,
         .doesPlayerNeedRest = state.DoesPlayerNeedRest(),
         .doesCompanionNeedRest = state.DoesCompanionNeedRest(),
+        .GirlCueState = state.GirlExchangeState.Cue,
+        .GirlChoiceState = state.GirlExchangeState.Choice,
+        .GirlReplyState = state.GirlExchangeState.Reply,
+        .CompanionMotion = state.CompanionMotion,
+        .GirlMotion = state.GirlMotion,
+        .GirlRestSpent = state.GirlRestDaylightSpent,
+        .hasPendingGirl = state.GirlExchangeState.hasPendingChoice,
+        .isGirlRepeating = state.GirlExchangeState.isRepeating,
+        .isGirlDemonstrating = state.GirlExchangeState.isDemonstrating,
+        .doesGirlNeedRest = state.doesGirlNeedRest,
+        .hasVerifiedMarker = state.hasVerifiedMarkedLine,
     };
     if (shouldReset == false && inoutPrevious == record)
     {
@@ -115,7 +137,9 @@ void TracePlaytest(uint64 step,
                                                             : "used";
     std::printf("playtest seconds=%.2f event=%s profile=%s shutter=%s cord=%s left_refuge=%d handoff_pending=%d "
                 "bag=%s route=%s daylight=%u fuel=%u together=%d player_rest=%d companion_rest=%d "
-                "phase=%u onward=%u day=%u reserved=%u ledger=%zu girl_arrived=%d\n",
+                "phase=%u onward=%u day=%u reserved=%u ledger=%zu girl_arrived=%d "
+                "girl_cue=%u girl_choice=%u girl_reply=%u companion_motion=%u girl_motion=%u girl_rest_spent=%u "
+                "girl_pending=%d girl_repeat=%d girl_demonstrate=%d girl_needs_rest=%d marker_verified=%d\n",
                 static_cast<float64>(step) * TICK_SECONDS,
                 event,
                 profile,
@@ -135,7 +159,18 @@ void TracePlaytest(uint64 step,
                 record.Day,
                 record.ReservedDaylight,
                 record.CompletedCount,
-                static_cast<int>(record.hasGirlArrived));
+                static_cast<int>(record.hasGirlArrived),
+                static_cast<unsigned>(record.GirlCueState),
+                static_cast<unsigned>(record.GirlChoiceState),
+                static_cast<unsigned>(record.GirlReplyState),
+                static_cast<unsigned>(record.CompanionMotion),
+                static_cast<unsigned>(record.GirlMotion),
+                record.GirlRestSpent,
+                static_cast<int>(record.hasPendingGirl),
+                static_cast<int>(record.isGirlRepeating),
+                static_cast<int>(record.isGirlDemonstrating),
+                static_cast<int>(record.doesGirlNeedRest),
+                static_cast<int>(record.hasVerifiedMarker));
     std::fflush(stdout);
     inoutPrevious = record;
 }
@@ -154,9 +189,15 @@ enum class Action : input::ActionId
     DeclineHandoff,
     RepeatCompanion,
     DemonstrateHandoff,
+    Overnight,
+    HoldGroup,
+    Regroup,
 };
 
 constexpr input::Binding BINDINGS[]{
+    { .Action = static_cast<input::ActionId>(Action::Overnight), .PhysicalKey = input::Key::KeyN },
+    { .Action = static_cast<input::ActionId>(Action::HoldGroup), .PhysicalKey = input::Key::KeyX },
+    { .Action = static_cast<input::ActionId>(Action::Regroup), .PhysicalKey = input::Key::KeyH },
     {
         .Action = static_cast<input::ActionId>(Action::Forward),
         .Kind = input::ActionKind::Axis1D,
@@ -326,6 +367,9 @@ public:
             .shouldInteract = getAction(Action::Interact).Pressed,
             .shouldReset = getAction(Action::Reset).Pressed,
             .shouldToggleCrouch = getAction(Action::Crouch).Pressed,
+            .shouldRestOvernight = getAction(Action::Overnight).Pressed,
+            .shouldHoldGroup = getAction(Action::HoldGroup).Pressed,
+            .shouldRegroup = getAction(Action::Regroup).Pressed,
         };
         mDelta = {};
         return true;

@@ -51,6 +51,7 @@ enum class SurfaceRole : uint8
     Shutter,
     RepairCord,
     Girl,
+    GirlArm,
     Draft,
 };
 
@@ -72,6 +73,9 @@ struct Controls final
     bool shouldInteract = false;
     bool shouldReset = false;
     bool shouldToggleCrouch = false;
+    bool shouldRestOvernight = false;
+    bool shouldHoldGroup = false;
+    bool shouldRegroup = false;
 };
 
 struct Player final
@@ -137,6 +141,20 @@ struct TrailLedge final
 };
 
 inline constexpr usize MAX_CHAPTER_WAYPOINTS = 8;
+inline constexpr usize MAX_GIRL_TEXT_CHARACTERS = 64;
+inline constexpr usize GIRL_TEXT_BYTES = MAX_GIRL_TEXT_CHARACTERS + 1;
+
+/// Short authored Latin text, shaped once with the other HUD labels.
+struct GirlDialogue final
+{
+    char LandmarkLine[GIRL_TEXT_BYTES] = "Guarda quel segno. Anche sulla mappa.";
+    char LandmarkIntent[GIRL_TEXT_BYTES] = "She matches the blue diamond to the hut map.";
+    char LandmarkAccepted[GIRL_TEXT_BYTES] = "Si, lo stesso sentiero.";
+    char RestLine[GIRL_TEXT_BYTES] = "Sono stanca. Possiamo fermarci qui?";
+    char RestIntent[GIRL_TEXT_BYTES] = "She asks for a sheltered rest here or at the lower shelter.";
+    char RestHere[GIRL_TEXT_BYTES] = "Grazie. Ci riposiamo qui.";
+    char RestLater[GIRL_TEXT_BYTES] = "Va bene. Ci riposiamo al riparo.";
+};
 
 /// Saved World anchors and routes for the continuation inside the playable patch.
 struct ChapterLayout final
@@ -144,6 +162,7 @@ struct ChapterLayout final
     math::Vector3d GirlStartWorld{};
     math::Vector3d DepartureWorld{};
     math::Vector3d MapWorld{};
+    math::Vector3d LandmarkWorld{};
     math::Vector3d AlcoveWorld{};
     math::Vector3d ObstructionWorld{};
     math::Vector3d RegroupWorld{};
@@ -152,6 +171,7 @@ struct ChapterLayout final
     math::Vector3d ServiceWorld[MAX_CHAPTER_WAYPOINTS]{};
     usize MarkedCount = 0;
     usize ServiceCount = 0;
+    GirlDialogue Dialogue{};
     bool isEnabled = false;
 };
 

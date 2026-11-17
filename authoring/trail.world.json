@@ -4412,6 +4412,150 @@
           0.24
         ]
       }
+    },
+    {
+      "id": "21477954-3df1-5f6c-ae7e-96818a7fbb92",
+      "name": "Girl landmark · blue diamond",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/dd8bf2d7-17ba-5ada-b91b-216a911e2df2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -5,
+          2.2,
+          -28
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.12
+        ]
+      }
+    },
+    {
+      "id": "fa31fe0f-fd41-56d9-9bdb-70d02de241e5",
+      "name": "Hut map · matching blue diamond",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/dd8bf2d7-17ba-5ada-b91b-216a911e2df2",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          1.7,
+          -20.84
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ],
+        "scale": [
+          0.22,
+          0.22,
+          0.025
+        ]
+      }
+    },
+    {
+      "id": "9a16a309-2c7c-57f0-8c13-c2e61e2c661d",
+      "name": "Girl · pointing arm",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/0cc1f529-7d08-561c-9d32-e56fffba370d",
+        "material": "material/4d173fba-e69b-5e84-802c-56644bc7c9c8",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.55,
+          0.79,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.12,
+          0.44,
+          0.13
+        ]
+      }
+    },
+    {
+      "id": "a9767e44-5104-5e1c-a10f-a735600203a8",
+      "name": "Girl · open palm",
+      "components": {},
+      "scene": {
+        "mesh": "mesh/b4deb325-5acc-5652-9b3f-9f59dd9e7a2a",
+        "material": "material/715630ce-70f7-52b2-8557-f8baaebc16ca",
+        "parent": "",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          -0.55,
+          0.53,
+          5.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.13,
+          0.13,
+          0.14
+        ]
+      }
     }
   ]
 }

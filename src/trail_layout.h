@@ -36,13 +36,16 @@ inline constexpr math::Vector3d COMPANION_APPROACH[]{
     COMPANION_FORK_WORLD,
 };
 
+inline constexpr math::Vector3d COMPANION_HUT_APPROACH_WORLD{0.9, MERGE_Y, -16.5};
+inline constexpr math::Vector3d COMPANION_HUT_ARRIVAL_WORLD{0.9, MERGE_Y, -19.5};
+
 inline constexpr math::Vector3d LONG_WAYPOINTS[]{
     {LONG_CENTER_X, 0, FORK_EXIT_Z},
     {LONG_TRAIL[1].CenterX, LONG_TRAIL[1].Elevation, LONG_TRAIL[1].Depth},
     {LONG_TRAIL[2].CenterX, LONG_TRAIL[2].Elevation, LONG_TRAIL[2].Depth},
     {LONG_TRAIL[3].CenterX, LONG_TRAIL[3].Elevation, LONG_TRAIL[3].Depth},
     {LONG_CENTER_X, MERGE_Y, MERGE_Z},
-    {0.9, MERGE_Y, -16.5},
-    {0.9, MERGE_Y, -19.5},
+    COMPANION_HUT_APPROACH_WORLD,
+    COMPANION_HUT_ARRIVAL_WORLD,
 };
 } // namespace dolomites::trail_layout

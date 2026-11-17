@@ -25,7 +25,7 @@ if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
         "Found ${Ludus_SOURCE_REVISION} (${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}).")
 endif()
 
-add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/trail_world.cpp)
+add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/girl.cpp src/trail_world.cpp)
 target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::GraphicsRenderer Ludus::PhysicsCollision
     PRIVATE Ludus::FoundationParsingJson Ludus::GameplayWorld Ludus::Resources Ludus::SceneCook)
 target_compile_options(dolomites_room PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
@@ -87,6 +87,14 @@ if(BUILD_TESTING)
     target_link_libraries(dolomites_trail_tests PRIVATE dolomites_room)
     target_compile_options(dolomites_trail_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
     add_test(NAME dolomites_trail COMMAND dolomites_trail_tests "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_girl COMMAND dolomites_trail_tests --girl "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_girl_reset COMMAND dolomites_trail_tests --girl-reset "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_girl_blocked
+        COMMAND "${CMAKE_COMMAND}"
+            "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-Dfixture=${CMAKE_CURRENT_BINARY_DIR}/blocked-girl-fixture"
+            "-Dtest=$<TARGET_FILE:dolomites_trail_tests>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/block_girl.cmake")
     add_test(NAME dolomites_world_ledge
         COMMAND "${CMAKE_COMMAND}"
             "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"

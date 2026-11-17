@@ -99,6 +99,48 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
     return armToWorld;
 }
 
+[[nodiscard]] math::Affine3 GetGirlArmTransform(const TrailState& trail, const ChapterLayout& chapter) noexcept
+{
+    constexpr math::Vector3 SHOULDER_GIRL{0.25F, 1.02F, 0};
+    constexpr float32 GESTURE_RAISE_TICKS = 24;
+    const GirlExchange& exchange = trail.GirlExchangeState;
+    math::Affine3 armToWorld;
+    const math::Vector3 feetWorld{static_cast<float32>(trail.GirlFeetWorld.X),
+                                  static_cast<float32>(trail.GirlFeetWorld.Y),
+                                  static_cast<float32>(trail.GirlFeetWorld.Z)};
+    if (exchange.Cue != GirlCue::None && exchange.Reply != GirlReply::Dismissed)
+    {
+        const math::Vector3d targetWorld = exchange.Cue == GirlCue::Rest                     ? chapter.AlcoveWorld
+                                           : exchange.GestureAge < GIRL_GESTURE_TARGET_TICKS ? chapter.LandmarkWorld
+                                                                                             : chapter.MapWorld;
+        const math::Vector3d offsetWorld = targetWorld - trail.GirlFeetWorld;
+        math::Vector3 directionWorld{static_cast<float32>(offsetWorld.X) - SHOULDER_GIRL.X,
+                                     static_cast<float32>(offsetWorld.Y) - SHOULDER_GIRL.Y,
+                                     static_cast<float32>(offsetWorld.Z) - SHOULDER_GIRL.Z};
+        const float32 length = math::Sqrt(math::Dot(directionWorld, directionWorld));
+        if (length > 0)
+        {
+            directionWorld = directionWorld / length;
+            const float32 progress = math::Min(static_cast<float32>(exchange.GestureAge) / GESTURE_RAISE_TICKS, 1.0F);
+            directionWorld = math::Vector3{0, -1, 0} * (1 - progress) + directionWorld * progress;
+            const float32 blendedLength = math::Sqrt(math::Dot(directionWorld, directionWorld));
+            if (blendedLength > 0)
+            {
+                armToWorld.Columns[1] = -directionWorld / blendedLength;
+            }
+            math::Vector3 rightWorld{armToWorld.Columns[1].Z, 0, -armToWorld.Columns[1].X};
+            const float32 rightLength = math::Sqrt(math::Dot(rightWorld, rightWorld));
+            if (rightLength > 0)
+            {
+                armToWorld.Columns[0] = rightWorld / rightLength;
+                armToWorld.Columns[2] = math::Cross(armToWorld.Columns[0], armToWorld.Columns[1]);
+            }
+        }
+    }
+    armToWorld.Translation = feetWorld + SHOULDER_GIRL - math::TransformVector(armToWorld, SHOULDER_GIRL);
+    return armToWorld;
+}
+
 [[nodiscard]] bool IsAccepted(rhi::RasterStatus status) noexcept
 {
     return status == rhi::RasterStatus::Ready || status == rhi::RasterStatus::Pending;
@@ -221,7 +263,8 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
     }
     const bool hasScene =
         trailGraphBytes.empty() == true ? initializeRoom(room) : initializeTrail(room, trailGraphBytes);
-    return hasScene == true && initializeText(fontBytes) == true;
+    mChapter = room.GetChapter();
+    return hasScene == true && initializeText(fontBytes, mChapter.Dialogue) == true;
 }
 
 bool Presentation::initializeRoom(const Room& room) noexcept
@@ -422,7 +465,7 @@ bool Presentation::appendLandscape(const IndexedLandscape& landscape, uint32 mat
     return true;
 }
 
-bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
+bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDialogue& dialogue) noexcept
 {
     constexpr usize STATUS_TEXT_BYTES = 32;
     char initial[STATUS_TEXT_BYTES]{};
@@ -438,7 +481,7 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
     const std::string_view labels[]{
         "Click the room to capture the mouse",
         "Mouse capture failed. Click the room to retry.",
-        "WASD Move   Mouse Look   C Crouch   E Use   R Reset   Esc Release",
+        "WASD Move   E Use   R Reset   X Wait   H Regroup   Esc Release",
         "Follow the marked ramp to the switch",
         "Switch OFF",
         "Switch ON",
@@ -489,17 +532,21 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "The shutter needs the spare cord from the shelf.",
         "Shutter tied shut. The draft stopped.",
         "Shutter left open. Spent one fuel to warm up.",
-        "1 Marked   2 Service   G Overnight (one day, no fuel)",
-        "F Depart: 1 daylight at arrival   Q Cancel   G Overnight",
-        "F Depart: 2 daylight at arrival   Q Cancel   G Overnight",
-        "E Check the marked line on the hut map",
-        "Check the hut map before taking the marked line. Q Cancel",
-        "Not enough daylight for route + pause. G Overnight   Q Cancel",
+        "1 Marked   2 Service   N Overnight (one day, no fuel)",
+        "F Depart: 1 daylight at arrival   Q Cancel   N Overnight",
+        "F Depart: 2 daylight at arrival   Q Cancel   N Overnight",
+        "Look at the girl. E Ask about her landmark",
+        "Ask the girl to match her landmark to the map. Q Cancel",
+        "Not enough daylight for route + pause. N Overnight   Q Cancel",
         "Follow the chosen path to the lower shelter. R Restart",
         "Return to the alcove. E Take the reserved fatigue pause",
         "Wait for all three at the lower shelter",
         "Reached the lower shelter together. R Restart chapter",
         "Rested overnight. Fuel retained. Choose the onward route.",
+        "E Listen to the girl",
+        "The girl signals a rest. Return to her at the alcove.",
+        "Group waiting. H Continue to the next regroup point",
+        "A follower is blocked. Return to them; H Regroup",
         "Day: 1",
         "Day: 2 (overnight delay)",
         "Reserved daylight: 0",
@@ -510,8 +557,8 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Completed legs: 2 / 2",
         "Route: Marked line",
         "Route: Signed service path",
-        "F Depart: 1 route + 1 fatigue pause   Q Cancel   G Overnight",
-        "F Depart: 2 route + 1 fatigue pause   Q Cancel   G Overnight",
+        "F Depart: 1 route + 1 fatigue pause   Q Cancel   N Overnight",
+        "F Depart: 2 route + 1 fatigue pause   Q Cancel   N Overnight",
         "F Confirm   Q Decline   T Repeat   G Demonstrate",
         "Repeated   /   F Confirm   Q Decline   T Repeat   G Demonstrate",
         "Companion: I'll carry the urn carefully.",
@@ -522,10 +569,41 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes) noexcept
         "Companion: I've got the bag.",
         "Companion: The bag is back with you.",
         "Companion: All right. We'll keep it as is.",
+        dialogue.LandmarkLine,
+        dialogue.LandmarkIntent,
+        dialogue.LandmarkAccepted,
+        dialogue.RestLine,
+        dialogue.RestIntent,
+        dialogue.RestHere,
+        dialogue.RestLater,
+        "F Verify her landmark   Q Leave it unverified",
+        "1 Rest here (1 spare daylight)   2 Lower shelter   Q Leave",
+        "F Confirm rest here (1 spare daylight)   2 Lower shelter",
+        "F Confirm recovery at lower shelter (no cost)   1 Rest here",
+        "T Repeat   G Demonstrate   Q Leave",
+        "Repeated   /   T Repeat   G Demonstrate   Q Leave",
+        "Watch her hand   /   T Repeat   G Demonstrate   Q Leave",
+        "You leave the conversation. Resources and bag unchanged.",
+        "Marked line verified. The service path remains available.",
+        "She has rested here. The reserved arrival budget is safe.",
+        "She still needs rest at the lower shelter.",
+        "No spare daylight. Choose 2 to recover at the lower shelter.",
+        "Widow: Let's compare your marker with the map.",
+        "Technician: Let's check that mark against the map.",
+        "Widow: We'll stop and rest here together.",
+        "Technician: We'll use our spare time for a rest here.",
+        "Widow: We'll rest together at the lower shelter.",
+        "Technician: We'll recover when we reach the shelter.",
+        "Girl needs rest. E Listen when looking at her.",
+        "Girl recovered at the alcove",
+        "Companion blocked. Return and regroup with H.",
+        "Girl blocked. Return and regroup with H.",
+        "Group waiting. H Continue along the authored passage",
+
     };
     static_assert(sizeof(labels) / sizeof(labels[0]) == LABEL_COUNT);
-    static_assert(static_cast<usize>(Label::ChapterOvernight) - static_cast<usize>(Label::TrailRefuge) ==
-                  static_cast<usize>(TrailHint::Overnight));
+    static_assert(static_cast<usize>(Label::ChapterGroupBlocked) - static_cast<usize>(Label::TrailRefuge) ==
+                  static_cast<usize>(TrailHint::GroupBlocked));
     graphics_text::CoverageAtlas atlas;
     text::FontSystem* fontSystemOrNull = nullptr;
     if (atlas.Initialize() != rhi::RasterStatus::Ready ||
@@ -718,6 +796,22 @@ bool Presentation::updateHud(const HudState& hud) noexcept
                 top += BANNER_HEIGHT;
             }
         }
+        for (const Label label : {hud.isGroupHeld == true ? Label::GroupWaiting : Label::Count,
+                                  hud.CompanionMotion == ActorMotion::Blocked ? Label::CompanionBlocked : Label::Count,
+                                  hud.GirlMotion == ActorMotion::Blocked ? Label::GirlBlocked : Label::Count,
+                                  hud.hasRaisedGirlRestCue == true
+                                      ? (hud.doesGirlNeedRest == true ? Label::GirlNeedsRecovery : Label::GirlRecovered)
+                                      : Label::Count})
+        {
+            if (label != Label::Count)
+            {
+                if (addBanner(label, SCREEN_PADDING, top, TEXT) == false)
+                {
+                    return false;
+                }
+                top += BANNER_HEIGHT;
+            }
+        }
         prompt = static_cast<Label>(static_cast<usize>(Label::TrailRefuge) + static_cast<usize>(hud.Hint));
     }
     else
@@ -741,12 +835,41 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     {
         prompt = hud.Pointer == PointerState::Failed ? Label::CaptureFailed : Label::Capture;
     }
-    const bool hasCompanionReply = hud.Pointer == PointerState::Captured && hud.Reply != CompanionReply::None;
+    const bool hasGirlReply = hud.Girl.Reply != GirlReply::None;
+    const bool hasCompanionReply =
+        hasGirlReply == false && hud.Pointer == PointerState::Captured && hud.Reply != CompanionReply::None;
     const bool canOpenHandoff = hud.Hint == TrailHint::GiveBag || hud.Hint == TrailHint::TakeBag;
     const Label handoffHint = prompt;
     if (hasCompanionReply == true)
     {
         prompt = getCompanionLabel(hud);
+    }
+    if (hasGirlReply == true)
+    {
+        switch (hud.Girl.Reply)
+        {
+            case GirlReply::Landmark:
+                prompt = Label::GirlLandmarkLine;
+                break;
+            case GirlReply::Verified:
+                prompt = Label::GirlVerifiedLine;
+                break;
+            case GirlReply::Rest:
+            case GirlReply::Unaffordable:
+                prompt = Label::GirlRestLine;
+                break;
+            case GirlReply::Rested:
+                prompt = Label::GirlRestedLine;
+                break;
+            case GirlReply::Deferred:
+                prompt = Label::GirlDeferredLine;
+                break;
+            case GirlReply::Dismissed:
+                prompt = Label::GirlDismissed;
+                break;
+            case GirlReply::None:
+                break;
+        }
     }
     const auto addCenteredBanner = [&](Label label, float32 top) noexcept {
         const float32 left = math::Max(SCREEN_PADDING, centerX - labelWidth(label) * 0.5F - BANNER_PADDING);
@@ -757,6 +880,47 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     if (addCenteredBanner(prompt, promptTop) == false)
     {
         return false;
+    }
+    if (hasGirlReply == true && hud.Girl.Reply != GirlReply::Dismissed)
+    {
+        const Label intent = hud.Girl.Reply == GirlReply::Unaffordable ? Label::GirlNoSpareDaylight
+                             : hud.Girl.Reply == GirlReply::Verified   ? Label::GirlVerifiedIntent
+                             : hud.Girl.Reply == GirlReply::Rested     ? Label::GirlRestedIntent
+                             : hud.Girl.Reply == GirlReply::Deferred   ? Label::GirlDeferredIntent
+                             : hud.Girl.Cue == GirlCue::Landmark       ? Label::GirlLandmarkIntent
+                                                                       : Label::GirlRestIntent;
+        if (addCenteredBanner(intent, promptTop + BANNER_HEIGHT) == false)
+        {
+            return false;
+        }
+        if (hud.Girl.hasPendingChoice == true)
+        {
+            const Label choices = hud.Girl.Cue == GirlCue::Landmark          ? Label::GirlVerifyChoices
+                                  : hud.Girl.Choice == GirlChoice::RestHere  ? Label::GirlRestHereSelected
+                                  : hud.Girl.Choice == GirlChoice::RestLater ? Label::GirlRestLaterSelected
+                                                                             : Label::GirlRestChoices;
+            const Label keys = hud.Girl.isRepeating == true       ? Label::GirlRepeatKeys
+                               : hud.Girl.isDemonstrating == true ? Label::GirlDemonstrateKeys
+                                                                  : Label::GirlPresentationKeys;
+            if (addCenteredBanner(choices, promptTop + BANNER_HEIGHT * 2) == false ||
+                addCenteredBanner(keys, promptTop + BANNER_HEIGHT * 2 + BANNER_HEIGHT) == false)
+            {
+                return false;
+            }
+            const bool isWidow = hud.Profile == PlayableProfile::Widow;
+            const Label voice = hud.Girl.Choice == GirlChoice::VerifyLandmark
+                                    ? (isWidow == true ? Label::WidowVerifyGirl : Label::TechnicianVerifyGirl)
+                                : hud.Girl.Choice == GirlChoice::RestHere
+                                    ? (isWidow == true ? Label::WidowRestHere : Label::TechnicianRestHere)
+                                : hud.Girl.Choice == GirlChoice::RestLater
+                                    ? (isWidow == true ? Label::WidowRestLater : Label::TechnicianRestLater)
+                                    : Label::Count;
+            if (voice != Label::Count &&
+                addCenteredBanner(voice, promptTop + BANNER_HEIGHT * 2 + BANNER_HEIGHT * 2) == false)
+            {
+                return false;
+            }
+        }
     }
     if (hasCompanionReply == true && (hud.hasPendingHandoff == true || canOpenHandoff == true))
     {
@@ -769,7 +933,8 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     }
     if (hud.Pointer == PointerState::Captured)
     {
-        const bool canInteract = canOpenHandoff == true || hud.hasPendingHandoff == true ||
+        const bool canInteract = hud.Hint == TrailHint::TalkToGirl || hud.Girl.hasPendingChoice == true ||
+                                 canOpenHandoff == true || hud.hasPendingHandoff == true ||
                                  hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::LoadedStepUp ||
                                  hud.Hint == TrailHint::CollectCord || hud.Hint == TrailHint::BraceShutter ||
                                  hud.Hint == TrailHint::AskCompanionToBrace;
@@ -820,9 +985,10 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     const math::Vector4 bagColor =
         trailOrNull->Profile == PlayableProfile::Widow ? mWidowBagColor : mTechnicianBagColor;
     const math::Affine3 armToWorld = GetCompanionArmTransform(*trailOrNull);
-    if (trailOrNull->GirlFeetWorld == mGirlWorld && companionWorld == mCompanionWorld &&
-        armToWorld == mCompanionArmToWorld && bagWorld == mBagWorld && bagColor == mBagColor &&
-        trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
+    const math::Affine3 girlArmToWorld = GetGirlArmTransform(*trailOrNull, mChapter);
+    if (girlArmToWorld == mGirlArmToWorld && trailOrNull->GirlFeetWorld == mGirlWorld &&
+        companionWorld == mCompanionWorld && armToWorld == mCompanionArmToWorld && bagWorld == mBagWorld &&
+        bagColor == mBagColor && trailOrNull->Shutter == mShutter && trailOrNull->Cord == mCord)
     {
         return rhi::RasterStatus::Ready;
     }
@@ -836,6 +1002,10 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
         if (role == SurfaceRole::Shutter)
         {
             item.MeshToWorld = shutterToWorld;
+        }
+        else if (role == SurfaceRole::GirlArm)
+        {
+            item.MeshToWorld = girlArmToWorld;
         }
         else if (role == SurfaceRole::CompanionArm)
         {
@@ -858,6 +1028,7 @@ rhi::RasterStatus Presentation::updateScene(const Player& player, const TrailSta
     ++mTrailContentRevision;
     mCompanionWorld = companionWorld;
     mGirlWorld = trailOrNull->GirlFeetWorld;
+    mGirlArmToWorld = girlArmToWorld;
     mCompanionArmToWorld = armToWorld;
     mBagWorld = bagWorld;
     mBagColor = bagColor;
@@ -1039,6 +1210,13 @@ FrameResult Presentation::Draw(const Player& player,
         hud.Reply = trailOrNull->Exchange.Reply;
         hud.hasPendingHandoff = trailOrNull->Exchange.hasPendingHandoff;
         hud.isRepeating = trailOrNull->Exchange.isRepeating;
+        hud.Girl = trailOrNull->GirlExchangeState;
+        hud.Girl.GestureAge = 0; // Gesture animation does not change the shaped HUD text.
+        hud.GirlMotion = trailOrNull->GirlMotion;
+        hud.CompanionMotion = trailOrNull->CompanionMotion;
+        hud.hasRaisedGirlRestCue = trailOrNull->hasRaisedGirlRestCue;
+        hud.doesGirlNeedRest = trailOrNull->doesGirlNeedRest;
+        hud.isGroupHeld = trailOrNull->isGroupHeld;
     }
     renderer::ViewDescription viewDescription;
     if (ComputeView(player, width, height, mFarMetres, viewDescription) == false || updateHud(hud) == false)

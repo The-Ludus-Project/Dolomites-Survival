@@ -6,11 +6,13 @@ The next chapter follows the playable adult, the Lebanese companion, and the loc
 
 This is the repository design for M5. The personal *Multilingual Survival Game Context* owns the broader cast and setting, and the *Dolomites Survival Prototype Brief* owns the milestone sequence. Both describe the girl as game controlled and the descent as a fictional route inspired by Lagazuoi. The route, costs, recovery choices, and cue timing below are proposed implementation decisions. Confirm or adjust them using the pending [M4 observations](milestone-4-playtest.md).
 
-## Implementation boundary for #22
+## Chapter foundation and girl conversations (#22–#23)
 
-The chapter foundation adds the saved second-leg World, three-person regrouping, resource reservations, two accepted-arrival records, and full restart. It uses a direct hut-map check to admit the marked line until #23 replaces that action with the girl's landmark exchange. One explicit overnight cold rest prevents a daylight admission dead end; the other shelter and girl recovery choices remain #24. The runtime ledger survives a leg transition and valid binding reload, and is cleared by chapter restart. It is not a persistent save file.
+The chapter foundation adds the saved second-leg World, three-person regrouping, resource reservations, two accepted-arrival records, and full restart. The girl's confirmed landmark exchange now admits the marked line, with repeat and demonstrate kept separate from acceptance. One explicit overnight cold rest prevents a daylight admission dead end; the other shelter and girl recovery choices remain #24. The runtime ledger survives a leg transition and valid binding reload, and is cleared by chapter restart. It is not a persistent save file.
 
-The separate follower standing slots prevent arrival at a shared anchor from placing the companion inside the player's camera. The girl's first-leg bypass and second-leg movements use the public collision controller with distinct waypoint cursors. Advanced crowd avoidance, interruptible shared actions, and richer cue-driven following remain #23 and the qualified Ludus adoption cards.
+The separate follower standing slots prevent arrival at a shared anchor from placing the companion inside the player's camera. The girl's first-leg bypass and second-leg movements use the public collision controller with distinct waypoint cursors. The companion now uses collision-aware walking and step queries too. Hold/regroup cancels pending commands and actor arrivals, then resumes each cursor without teleporting. Navigation-mesh detours, crowd avoidance and shared action adoption remain later engine work.
+
+The girl waits at the alcove until the player confirms rest here or recovery at the lower shelter. Rest here spends only unreserved daylight; deferral carries her need and the distinct optional-rest charge into the completed-leg record. Richer lower-shelter recovery and the full outcome report remain #24. The maintenance overnight key is N, keeping G demonstration free of resource effects. The first-time M4 sessions are still deferred.
 
 ## Playable sequence
 
@@ -134,7 +136,7 @@ Record real prerequisites using GitHub Blocked by. The chapter's implementation 
 | [#24 recovery consequences](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/24) | Shelter choices, fatigue, ledger, recovery paths, and native acceptance matrix | #22 chapter state and #23 girl cue outcomes |
 | [#25 shared SDK adoption](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/25) | Replace game adapters after public-SDK qualification | Ludus #1623 and #1624 |
 
-Cards #22–#24 are the implementation children of #10. Card #25 tracks subsequent shared-engine adoption. The cards have priority P2. #22 is in implementation; #23–#25 remain the subsequent scoped outcomes. The maintainer authorized #22 while the two fresh M4 player sessions remain deferred.
+Cards #22–#24 are the implementation children of #10. Card #25 tracks subsequent shared-engine adoption. The cards have priority P2. #22 is merged; #23 adds the girl interactions and #24–#25 remain subsequent scoped outcomes. The maintainer authorized #22 while the two fresh M4 player sessions remain deferred.
 
 ## Acceptance and evidence
 

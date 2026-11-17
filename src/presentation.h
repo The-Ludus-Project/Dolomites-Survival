@@ -112,6 +112,10 @@ private:
         ChapterWait,
         ChapterArrived,
         ChapterOvernight,
+        ChapterTalkGirl,
+        ChapterGirlRestCue,
+        ChapterGroupHeld,
+        ChapterGroupBlocked,
         DayOne,
         DayTwo,
         ReservedZero,
@@ -134,6 +138,36 @@ private:
         CompanionAccepted,
         CompanionReturned,
         CompanionDeclined,
+        GirlLandmarkLine,
+        GirlLandmarkIntent,
+        GirlVerifiedLine,
+        GirlRestLine,
+        GirlRestIntent,
+        GirlRestedLine,
+        GirlDeferredLine,
+        GirlVerifyChoices,
+        GirlRestChoices,
+        GirlRestHereSelected,
+        GirlRestLaterSelected,
+        GirlPresentationKeys,
+        GirlRepeatKeys,
+        GirlDemonstrateKeys,
+        GirlDismissed,
+        GirlVerifiedIntent,
+        GirlRestedIntent,
+        GirlDeferredIntent,
+        GirlNoSpareDaylight,
+        WidowVerifyGirl,
+        TechnicianVerifyGirl,
+        WidowRestHere,
+        TechnicianRestHere,
+        WidowRestLater,
+        TechnicianRestLater,
+        GirlNeedsRecovery,
+        GirlRecovered,
+        CompanionBlocked,
+        GirlBlocked,
+        GroupWaiting,
         Count,
     };
 
@@ -173,6 +207,12 @@ private:
         CompanionReply Reply = CompanionReply::None;
         bool hasPendingHandoff = false;
         bool isRepeating = false;
+        GirlExchange Girl{};
+        ActorMotion CompanionMotion = ActorMotion::Idle;
+        ActorMotion GirlMotion = ActorMotion::Idle;
+        bool hasRaisedGirlRestCue = false;
+        bool doesGirlNeedRest = false;
+        bool isGroupHeld = false;
 
         [[nodiscard]] bool operator==(const HudState&) const noexcept = default;
     };
@@ -181,7 +221,7 @@ private:
     [[nodiscard]] bool initializeTrail(const Room& room, std::span<const uint8> graphBytes) noexcept;
     [[nodiscard]] bool appendLandscape(const IndexedLandscape& landscape, uint32 materialIndex, usize slot) noexcept;
     [[nodiscard]] FrameResult drawTrail(renderer::ViewDescription view, uint32 width, uint32 height) noexcept;
-    [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes) noexcept;
+    [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes, const GirlDialogue& dialogue) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
     [[nodiscard]] static Label getCompanionLabel(const HudState& hud) noexcept;
@@ -231,6 +271,8 @@ private:
     RepairCord mCord = RepairCord::OnShelf;
     math::Vector3d mCompanionWorld{};
     math::Vector3d mGirlWorld{};
+    math::Affine3 mGirlArmToWorld;
+    ChapterLayout mChapter;
     math::Affine3 mCompanionArmToWorld{};
     math::Vector3d mBagWorld{};
     math::Vector4 mWidowBagColor{};
