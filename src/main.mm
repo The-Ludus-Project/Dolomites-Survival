@@ -36,6 +36,8 @@ enum class Action : input::ActionId
     Reset,
     Release,
     Crouch,
+    SelectWidow,
+    SelectTechnician,
 };
 
 constexpr input::Binding BINDINGS[]{
@@ -57,6 +59,8 @@ constexpr input::Binding BINDINGS[]{
     {.Action = static_cast<input::ActionId>(Action::Reset), .PhysicalKey = input::Key::KeyR},
     {.Action = static_cast<input::ActionId>(Action::Release), .PhysicalKey = input::Key::Escape},
     {.Action = static_cast<input::ActionId>(Action::Crouch), .PhysicalKey = input::Key::KeyC},
+    {.Action = static_cast<input::ActionId>(Action::SelectWidow), .PhysicalKey = input::Key::Digit1},
+    {.Action = static_cast<input::ActionId>(Action::SelectTechnician), .PhysicalKey = input::Key::Digit2},
 };
 
 class CocoaInput final
@@ -128,6 +132,22 @@ public:
     [[nodiscard]] PointerState GetPointerState() const noexcept
     {
         return mPointer;
+    }
+
+    [[nodiscard]] std::optional<PlayableProfile> GetProfileSelection() const noexcept
+    {
+        if (mPointer == PointerState::Captured)
+        {
+            if (getAction(Action::SelectWidow).Pressed == true)
+            {
+                return PlayableProfile::Widow;
+            }
+            if (getAction(Action::SelectTechnician).Pressed == true)
+            {
+                return PlayableProfile::Technician;
+            }
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] bool Consume(uint64 step, Controls& outControls) noexcept
@@ -393,8 +413,14 @@ int Run(Level level, bool shouldTrace) noexcept
             {
                 Controls controls;
                 ++step;
-                if (inputBridge.Consume(step, controls) == false ||
-                    (isTrail == true ? trail.Step(room, controls, player) : room.Step(controls, player)) == false)
+                if (inputBridge.Consume(step, controls) == false)
+                {
+                    std::fprintf(stderr, "Could not read input.\n");
+                    return 1;
+                }
+                const std::optional<PlayableProfile> profileSelection = inputBridge.GetProfileSelection();
+                if ((isTrail == true ? trail.Step(room, controls, player, profileSelection)
+                                     : room.Step(controls, player)) == false)
                 {
                     std::fprintf(stderr,
                                  "The room simulation failed at tick %llu.\n",
@@ -417,11 +443,14 @@ int Run(Level level, bool shouldTrace) noexcept
                     TraceStep(step, controls, player);
                     if (isTrail == true && (controls.shouldInteract == true || controls.shouldReset == true ||
                                             controls.shouldToggleCrouch == true || hasShutterChanged == true ||
-                                            step % TRACE_STEP_INTERVAL == 0))
+                                            profileSelection.has_value() == true || step % TRACE_STEP_INTERVAL == 0))
                     {
-                        std::printf("trail tick=%llu route=%u holder=%u daylight=%u fuel=%u shutter=%u cord=%u hint=%u "
-                                    "crouched=%d together=%d rest=%d\n",
+                        const char* profileName = state.Profile == PlayableProfile::Widow ? "widow" : "technician";
+                        std::printf("trail tick=%llu profile=%s route=%u holder=%u daylight=%u fuel=%u shutter=%u "
+                                    "cord=%u hint=%u crouched=%d profile-locked=%d together=%d player-rest=%d "
+                                    "companion-rest=%d\n",
                                     static_cast<unsigned long long>(step),
+                                    profileName,
                                     static_cast<unsigned>(state.SelectedRoute),
                                     static_cast<unsigned>(state.Holder),
                                     state.Daylight,
@@ -430,7 +459,9 @@ int Run(Level level, bool shouldTrace) noexcept
                                     static_cast<unsigned>(state.Cord),
                                     static_cast<unsigned>(state.Hint),
                                     player.isCrouched,
+                                    state.hasLeftRefuge,
                                     state.hasArrivedTogether,
+                                    state.DoesPlayerNeedRest(),
                                     state.DoesCompanionNeedRest());
                         std::fflush(stdout);
                     }

@@ -1,6 +1,6 @@
 # Dolomites Survival
 
-Dolomites Survival is a standalone first-person prototype for Apple silicon macOS. The prototype starts with a shutter encounter in the refuge, then follows one of two trails to the maintenance hut. The shutter outcome determines the fuel carried into the hut, and handing off the bag changes traversal and companion fatigue. The installed Ludus SDK supplies the window, keyboard actions, camera math, collision queries, Metal renderer and text overlays.
+Dolomites Survival is a standalone first-person prototype for Apple silicon macOS. The prototype starts with a shutter encounter in the refuge, then follows one of two trails to the maintenance hut. The shutter outcome determines the fuel carried into the hut. The Irish widow and the Ghanaian technician face different tradeoffs when carrying the bag on the short route. The installed Ludus SDK supplies the window, keyboard actions, camera math, collision queries, Metal renderer and text overlays.
 
 ## Build and launch
 
@@ -39,21 +39,32 @@ The pinned SDK exposes triangle rendering and collision but has no public terrai
 ## Controls and walkthrough
 
 - Click the game window to capture the pointer. Use the mouse to look, **WASD** to move, and **C** to crouch or stand. The low shelf inside the refuge is a place to try standing clearance.
+- In the refuge, press **1** for the Irish widow or **2** for the Ghanaian technician. The profile locks when you leave the refuge.
 - Take the spare repair cord from the shelf on the left with **E**. Approach the wooden shutter beside the door. A wind gust, swinging panel and draft mark the brace window.
 - Aim at the shutter and press **E** to brace it. You can still look around. Press **E** to ask the companion to take over, then aim back at the shutter and press **E** to tie it shut. Repair uses the cord and preserves both fuel units. Let the gust expire, walk out the refuge door, or step away while bracing to spend one fuel warming up before departure.
 - Follow the companion outside. Aim at him and press **E** to hand him the bag or take it back while the route is undecided.
-- The orange trail on the left has a ledge. With a free hand, press **E** at the ledge to step up. Completing the short trail costs one daylight unit.
+- The orange trail on the left has a ledge. Press **E** there to step up. The technician can keep the supply bag and will need a rest at the hut if he climbs while carrying it. The widow needs to hand the urn bag to the companion to make the climb. Completing the short trail costs one daylight unit.
 - The blue trail on the right accepts either bag holder. Completing it costs two daylight units.
-- Enter the hut and wait for the companion. The arrival panel shows the route, bag holder, remaining daylight and fuel, and whether the companion needs a rest.
-- Press **R** to restore the cord to the shelf, reset the shutter, and start with two fuel, three daylight units, and the bag in the widow’s hands. **Esc** releases the pointer. **Cmd+Q** closes the game.
+- Enter the hut and wait for the companion. The arrival panel shows the profile, route, bag holder, remaining daylight and fuel, and who needs a rest.
+- Press **R** to keep the selected profile, reopen profile selection, and restart with the bag in the player’s hands, two fuel and three daylight units. The cord and shutter return to their opening states. **Esc** releases the pointer. **Cmd+Q** closes the game.
 
-The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. Companion route waypoints and route checkpoints live in `src/trail_layout.h`.
+The initial daylight and fixed leg costs live in `DAYLIGHT_RULES` in `src/trail.h`. Companion route waypoints and route checkpoints live in `src/trail_layout.h`. The `profiles` section of [trail.runtime.json](authoring/trail.runtime.json) sets loaded-step eligibility and the RGB color of each bag. Both profiles use the same controls, ledge collision and reversible handoff.
 
 ## Verification
 
-`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the trail and shutter tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests check heightmap dimensions, landing and walking on the imported slope, all 240 perimeter vertices, render-only surroundings, crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting. They also cover cord use, view movement while bracing, stepping clear, the gust timeout, and a single fuel charge across repeated interactions and arrival.
+`ctest --preset ludus-local-macos-clang-development --output-on-failure` runs the Milestone 0 room tests, the trail and shutter tests, and a World-edit regression. The regression moves the ledge in a temporary World and measures both the drawn riser and the player's collision stop. The trail tests check heightmap dimensions, landing and walking on the imported slope, all 240 perimeter vertices, render-only surroundings, crouch clearance, bag transfer in both directions, step eligibility, both routes, both bag holders on the long route, a single daylight charge per leg, waiting for the companion and restarting. They also cover profile selection, locked selection on the trail, who needs a rest at the hut, cord use, view movement while bracing, stepping clear, the gust timeout, and a single fuel charge across repeated interactions and arrival.
 
-In the native macOS Metal game launched by Editor Run, both players reached the hut in all four cases.
+Milestone 3 profile comparison in the native macOS Metal game launched by Editor **Run**.
+
+| Profile and route | Bag at the hut | Who needs a rest |
+| --- | --- | --- |
+| Technician, short with the bag | Technician | Technician |
+| Widow, short after handoff | Companion | Companion |
+| Widow, long with the bag | Widow | Neither |
+
+With the same **E** input at the ledge, the technician landed at Y = 2.000 m, Z = −6.661 m and the loaded widow stayed at Y = 1.400 m, Z = −5.838 m. The widow reached the same landing after the handoff. Restart kept each selected profile and reopened selection.
+
+The Milestone 2 playtest verified fuel carryover on both routes.
 
 | Shutter outcome | Short route fuel | Long route fuel |
 | --- | --- | --- |

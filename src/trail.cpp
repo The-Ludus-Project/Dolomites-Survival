@@ -82,6 +82,11 @@ bool TrailState::HasDraft() const noexcept
     return Shutter != ShutterPhase::Idle && Shutter != ShutterPhase::Repaired;
 }
 
+bool TrailState::DoesPlayerNeedRest() const noexcept
+{
+    return hasArrivedTogether == true && hasSteppedWithBag == true;
+}
+
 bool TrailState::DoesCompanionNeedRest() const noexcept
 {
     return hasArrivedTogether == true && Holder == BagHolder::Companion;
@@ -104,7 +109,7 @@ math::Vector3d TrailState::GetBagPosition(const Player& player) const noexcept
 void Trail::Reset(const Room& room, Player& outPlayer) noexcept
 {
     outPlayer = Player{.FeetWorld = room.GetPlayerStartWorld()};
-    mState = TrailState{.CompanionFeetWorld = room.GetCompanionStartWorld()};
+    mState = TrailState{.CompanionFeetWorld = room.GetCompanionStartWorld(), .Profile = mState.Profile};
     mShutterSecondsRemaining = 0;
     mBraceWaypoint = 0;
     mApproachWaypoint = 0;
@@ -275,7 +280,10 @@ void Trail::applyArrival(const Player& player) noexcept
     }
 }
 
-bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer) noexcept
+bool Trail::Step(const Room& room,
+                 const Controls& controls,
+                 Player& inoutPlayer,
+                 std::optional<PlayableProfile> profileSelection) noexcept
 {
     if (controls.shouldReset == true)
     {
@@ -292,6 +300,12 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
     {
         return false;
     }
+    if (mState.hasLeftRefuge == false && profileSelection.has_value() == true)
+    {
+        mState.Profile = *profileSelection;
+    }
+    mState.hasLeftRefuge = mState.hasLeftRefuge || inoutPlayer.FeetWorld.Z <= REFUGE_EXIT_Z;
+
     if (mState.HasResolvedShutter() == false)
     {
         updateShelter(room, controls, inoutPlayer);
@@ -326,7 +340,8 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
     {
         mLastStepResult = StepUpResult::Accepted;
     }
-    if (isAtStep == true && mState.Holder == BagHolder::Widow)
+    const bool isCarryingBag = mState.Holder == BagHolder::Player;
+    if (isAtStep == true && isCarryingBag == true && room.GetProfile(mState.Profile).canStepWithBag == false)
     {
         mState.Hint = TrailHint::NeedsFreeHand;
     }
@@ -342,6 +357,7 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
             if (mLastStepResult == StepUpResult::Accepted)
             {
                 mState.SelectedRoute = Route::Short;
+                mState.hasSteppedWithBag = isCarryingBag;
             }
         }
         if (mState.SelectedRoute == Route::Undecided)
@@ -355,7 +371,7 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
                     mState.Hint = TrailHint::LandingBlocked;
                     break;
                 default:
-                    mState.Hint = TrailHint::StepUp;
+                    mState.Hint = isCarryingBag == true ? TrailHint::LoadedStepUp : TrailHint::StepUp;
                     break;
             }
         }
@@ -381,9 +397,9 @@ bool Trail::Step(const Room& room, const Controls& controls, Player& inoutPlayer
             {
                 if (controls.shouldInteract == true)
                 {
-                    mState.Holder = mState.Holder == BagHolder::Widow ? BagHolder::Companion : BagHolder::Widow;
+                    mState.Holder = mState.Holder == BagHolder::Player ? BagHolder::Companion : BagHolder::Player;
                 }
-                mState.Hint = mState.Holder == BagHolder::Widow ? TrailHint::GiveBag : TrailHint::TakeBag;
+                mState.Hint = mState.Holder == BagHolder::Player ? TrailHint::GiveBag : TrailHint::TakeBag;
             }
         }
     }

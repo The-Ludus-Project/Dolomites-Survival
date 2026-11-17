@@ -17,9 +17,9 @@ struct Playtest final
     Trail Game;
     Player View;
 
-    bool Tick(const Controls& controls = {}) noexcept
+    bool Tick(const Controls& controls = {}, std::optional<PlayableProfile> profileSelection = std::nullopt) noexcept
     {
-        return Game.Step(Level, controls, View);
+        return Game.Step(Level, controls, View, profileSelection);
     }
 
     bool Wait(int ticks) noexcept
@@ -88,16 +88,17 @@ bool Require(bool isTrue, const char* scenario) noexcept
     return isTrue;
 }
 
-bool IsReset(const Playtest& test) noexcept
+bool IsReset(const Playtest& test, PlayableProfile expectedProfile = PlayableProfile::Widow) noexcept
 {
     const TrailState& state = test.Game.GetState();
     return test.View.FeetWorld == test.Level.GetPlayerStartWorld() && test.View.Look.Yaw == 0 &&
            test.View.isCrouched == false && state.CompanionFeetWorld == test.Level.GetCompanionStartWorld() &&
-           state.Holder == BagHolder::Widow && state.SelectedRoute == Route::Undecided &&
+           state.Profile == expectedProfile && state.hasLeftRefuge == false && state.hasSteppedWithBag == false &&
+           state.Holder == BagHolder::Player && state.SelectedRoute == Route::Undecided &&
            state.Daylight == DAYLIGHT_RULES.Initial && state.Hint == TrailHint::Refuge && state.Fuel == INITIAL_FUEL &&
            state.Shutter == ShutterPhase::Idle && state.Cord == RepairCord::OnShelf && state.HasDraft() == false &&
            state.hasCompletedLeg == false && state.hasCompanionArrived == false && state.hasArrivedTogether == false &&
-           state.DoesCompanionNeedRest() == false;
+           state.DoesPlayerNeedRest() == false && state.DoesCompanionNeedRest() == false;
 }
 
 constexpr float64 FORK_TEST_Z = 1.70;
@@ -338,13 +339,13 @@ bool TestLong(Playtest& inoutTest, bool shouldGiveBag) noexcept
 {
     Playtest& test = inoutTest;
     const TrailState& state = test.Game.GetState();
-    const BagHolder expectedHolder = shouldGiveBag == true ? BagHolder::Companion : BagHolder::Widow;
+    const BagHolder expectedHolder = shouldGiveBag == true ? BagHolder::Companion : BagHolder::Player;
     if (Require(test.WalkTo(0, FORK_TEST_Z) && test.Wait(120) && state.Hint == TrailHint::GiveBag,
                 "aim at the companion at the fork") == false ||
         Require(test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Companion &&
                     state.Hint == TrailHint::TakeBag,
                 "give the bag to the companion") == false ||
-        Require(test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Widow,
+        Require(test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Player,
                 "take the same bag back before route commitment") == false)
     {
         return false;
@@ -374,11 +375,12 @@ bool TestLong(Playtest& inoutTest, bool shouldGiveBag) noexcept
                    "re-entering the merge never charges a second leg") &&
            Require(test.WalkTo(0, MERGE_Z - 1.0) && test.WalkTo(0, -19.1), "enter the hut") &&
            Require(test.Wait(COMPANION_ARRIVAL_TICKS) && state.hasArrivedTogether == true &&
-                       state.hasCompanionArrived == true && state.DoesCompanionNeedRest() == shouldGiveBag,
+                       state.hasCompanionArrived == true && state.DoesPlayerNeedRest() == false &&
+                       state.DoesCompanionNeedRest() == shouldGiveBag,
                    "both arrive and rest depends on the long-route bag holder");
 }
 
-bool TestShort(Playtest& inoutTest) noexcept
+bool TestShort(Playtest& inoutTest, bool shouldCarryBag = false) noexcept
 {
     Playtest& test = inoutTest;
     const TrailState& state = test.Game.GetState();
@@ -386,34 +388,74 @@ bool TestShort(Playtest& inoutTest) noexcept
     const float64 stepTopY = test.Level.GetLedge().GetTopWorld(0).Y;
     const float64 stepApproachZ = stepFrontZ + 0.34;
     if (Require(test.WalkTo(0, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) &&
-                    test.WalkTo(SHORT_CENTER_X, stepApproachZ),
-                "carry the bag to the short-route ledge") == false ||
-        Require(test.Tick({.shouldInteract = true}) && state.Hint == TrailHint::NeedsFreeHand &&
-                    state.SelectedRoute == Route::Undecided && state.Daylight == DAYLIGHT_RULES.Initial,
-                "the bag prevents the assisted step and leaves the route open") == false ||
-        Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(0, FORK_TEST_Z) &&
-                    test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Companion,
-                "return from the ledge and hand off the bag") == false ||
-        Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, stepApproachZ) &&
-                    state.Hint == TrailHint::StepUp,
-                "free hands expose the assisted step") == false ||
-        Require(test.Tick({.shouldInteract = true}) && state.SelectedRoute == Route::Short &&
-                    test.View.FeetWorld.Z < stepFrontZ && math::Abs(test.View.FeetWorld.Y - stepTopY) < 0.01,
-                "clear the ledge and land on the upper trail") == false)
+                    test.WalkTo(SHORT_CENTER_X, stepApproachZ) && state.Holder == BagHolder::Player,
+                "carry the bag to the short-route ledge") == false)
     {
         return false;
     }
-    return Require(state.Daylight == DAYLIGHT_RULES.Initial, "committing the short route leaves daylight intact") &&
+    if (shouldCarryBag == true)
+    {
+        if (Require(test.Tick({}, PlayableProfile::Widow) && state.Profile == PlayableProfile::Technician &&
+                        state.hasLeftRefuge == true && state.Hint == TrailHint::LoadedStepUp,
+                    "the technician can step with the bag and cannot switch profiles on the trail") == false)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        const math::Vector3d feetBeforeUseWorld = test.View.FeetWorld;
+        if (Require(test.Tick({.shouldInteract = true}) && state.Hint == TrailHint::NeedsFreeHand &&
+                        state.SelectedRoute == Route::Undecided && state.Daylight == DAYLIGHT_RULES.Initial &&
+                        state.hasSteppedWithBag == false && test.View.FeetWorld == feetBeforeUseWorld,
+                    "the widow stays below the ledge while carrying the bag") == false ||
+            Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(0, FORK_TEST_Z) &&
+                        test.Tick({.shouldInteract = true}) && state.Holder == BagHolder::Companion,
+                    "return from the ledge and hand off the bag") == false ||
+            Require(test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, stepApproachZ) &&
+                        state.Hint == TrailHint::StepUp,
+                    "free hands expose the assisted step") == false)
+        {
+            return false;
+        }
+    }
+
+    constexpr float64 LANDING_TOLERANCE_METRES = 0.01;
+    const BagHolder expectedHolder = shouldCarryBag == true ? BagHolder::Player : BagHolder::Companion;
+    return Require(test.Tick({.shouldInteract = true}) && state.SelectedRoute == Route::Short &&
+                       state.Holder == expectedHolder && state.hasSteppedWithBag == shouldCarryBag &&
+                       test.View.FeetWorld.Z < stepFrontZ &&
+                       math::Abs(test.View.FeetWorld.Y - stepTopY) < LANDING_TOLERANCE_METRES,
+                   "clear the same ledge and land on the upper trail") &&
+           Require(state.Daylight == DAYLIGHT_RULES.Initial, "committing the short route leaves daylight intact") &&
            Require(test.WalkTo(SHORT_CENTER_X, MERGE_Z - 0.6) && state.hasCompletedLeg == true &&
                        state.Daylight == DAYLIGHT_RULES.Initial - DAYLIGHT_RULES.ShortCost,
                    "charge the short route when it is completed") &&
            Require(test.WalkTo(0, MERGE_Z - 1.0) && test.WalkTo(0, -19.1) && state.hasArrivedTogether == false &&
-                       state.Hint == TrailHint::WaitAtHut,
+                       state.Hint == TrailHint::WaitAtHut && state.DoesPlayerNeedRest() == false,
                    "arriving alone shows the wait prompt") &&
            Require(test.Wait(COMPANION_ARRIVAL_TICKS) && state.Hint == TrailHint::Arrived &&
-                       state.hasArrivedTogether == true && state.DoesCompanionNeedRest() == true,
-                   "the companion reaches the hut and needs rest after carrying the bag");
+                       state.hasArrivedTogether == true && state.Holder == expectedHolder &&
+                       state.DoesPlayerNeedRest() == shouldCarryBag &&
+                       state.DoesCompanionNeedRest() == (expectedHolder == BagHolder::Companion),
+                   "hut arrival reports the actual bag holder and who needs rest");
 }
+
+bool TestTechnician(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    return Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart before changing profile") &&
+           Require(test.Tick({}, PlayableProfile::Technician) && state.Profile == PlayableProfile::Technician &&
+                       state.Holder == BagHolder::Player,
+                   "select the technician at the refuge") &&
+           TestShort(test, true) &&
+           Require(test.Tick({.shouldReset = true}) && IsReset(test, PlayableProfile::Technician),
+                   "restart keeps the profile and clears route fatigue") &&
+           Require(test.Tick({}, PlayableProfile::Widow) && state.Profile == PlayableProfile::Widow,
+                   "restart reopens profile selection");
+}
+
 bool MeasureLedge(const char* source, float64& outFrontZ, float64& outStopZ) noexcept
 {
     Playtest test;
@@ -513,11 +555,12 @@ int main(int argumentCount, const char* arguments[])
         Require(test.Tick({.shouldReset = true}) && IsReset(test), "restart after spending fuel") == false ||
         TestMissedShutter(test, false) == false || TestLong(test, true) == false ||
         Require(test.Game.GetState().Fuel == INITIAL_FUEL - MISSED_SHUTTER_FUEL_COST,
-                "long route carries one fuel after timing out") == false)
+                "long route carries one fuel after timing out") == false ||
+        TestTechnician(test) == false)
     {
         return 1;
     }
-    std::puts("Passed terrain collision, crouch clearance, bag handoff, both routes, daylight, arrival, companion "
-              "rest, shutter outcomes, fuel on both routes, and restart.");
+    std::puts("Passed terrain collision, crouch clearance, both profiles, profile locking, bag handoff, both routes, "
+              "arrival fatigue, shutter outcomes, and restart.");
     return 0;
 }
