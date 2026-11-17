@@ -136,7 +136,7 @@ Record real prerequisites using GitHub Blocked by. The chapter's implementation 
 | [#24 recovery consequences](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/24) | Shelter choices, fatigue, ledger, recovery paths, and native acceptance matrix | #22 chapter state and #23 girl cue outcomes |
 | [#25 shared SDK adoption](https://github.com/The-Ludus-Project/Dolomites-Survival/issues/25) | Replace game adapters after public-SDK qualification | Ludus #1623 and #1624 |
 
-Cards #22–#24 are the implementation children of #10. Card #25 tracks subsequent shared-engine adoption. The cards have priority P2. #22 is merged; #23 adds the girl interactions and #24–#25 remain subsequent scoped outcomes. The maintainer authorized #22 while the two fresh M4 player sessions remain deferred.
+Cards #22–#24 are the implementation children of #10. Card #25 tracks subsequent shared-engine adoption. The cards have priority P2. #22 is merged; #23 is merged; #24 adds confirmed recovery, cost breakdowns and the chapter outcome, while #25 remains subsequent shared-engine adoption. The maintainer authorized #22 while the two fresh M4 player sessions remain deferred.
 
 ## Acceptance and evidence
 

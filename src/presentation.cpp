@@ -198,6 +198,10 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
 
 Presentation::~Presentation()
 {
+    if (mFontSystemOrNull != nullptr)
+    {
+        (void)text::DestroyFontSystem(mFontSystemOrNull);
+    }
     mOverlayRenderer.Reset();
     if (mHasTrailComposite == true)
     {
@@ -500,6 +504,7 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         "Daylight: 0",
         fullFuel,
         spentFuel,
+        "Fuel: 0",
         "Route: Short",
         "Route: Long",
         "You need a rest",
@@ -532,16 +537,16 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         "The shutter needs the spare cord from the shelf.",
         "Shutter tied shut. The draft stopped.",
         "Shutter left open. Spent one fuel to warm up.",
-        "1 Marked   2 Service   N Overnight (one day, no fuel)",
-        "F Depart: 1 daylight at arrival   Q Cancel   N Overnight",
-        "F Depart: 2 daylight at arrival   Q Cancel   N Overnight",
+        "B Warm / V Continue / N Overnight | 1 Marked / 2 Service",
+        "F Continue + depart: 1 daylight at arrival   Q Cancel   N Overnight",
+        "F Continue + depart: 2 daylight at arrival   Q Cancel   N Overnight",
         "Look at the girl. E Ask about her landmark",
         "Ask the girl to match her landmark to the map. Q Cancel",
         "Not enough daylight for route + pause. N Overnight   Q Cancel",
         "Follow the chosen path to the lower shelter. R Restart",
         "Return to the alcove. E Take the reserved fatigue pause",
         "Wait for all three at the lower shelter",
-        "Reached the lower shelter together. R Restart chapter",
+        "B Heated recovery / N Cold overnight / V Finish without heating",
         "Rested overnight. Fuel retained. Choose the onward route.",
         "E Listen to the girl",
         "The girl signals a rest. Return to her at the alcove.",
@@ -549,6 +554,7 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         "A follower is blocked. Return to them; H Regroup",
         "Day: 1",
         "Day: 2 (overnight delay)",
+        "Day: 3 (two overnight delays)",
         "Reserved daylight: 0",
         "Reserved daylight: 1",
         "Reserved daylight: 2",
@@ -557,8 +563,8 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         "Completed legs: 2 / 2",
         "Route: Marked line",
         "Route: Signed service path",
-        "F Depart: 1 route + 1 fatigue pause   Q Cancel   N Overnight",
-        "F Depart: 2 route + 1 fatigue pause   Q Cancel   N Overnight",
+        "F Continue + depart: 1 route + 1 fatigue pause   Q Cancel   N Overnight",
+        "F Continue + depart: 2 route + 1 fatigue pause   Q Cancel   N Overnight",
         "F Confirm   Q Decline   T Repeat   G Demonstrate",
         "Repeated   /   F Confirm   Q Decline   T Repeat   G Demonstrate",
         "Companion: I'll carry the urn carefully.",
@@ -599,26 +605,27 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         "Companion blocked. Return and regroup with H.",
         "Girl blocked. Return and regroup with H.",
         "Group waiting. H Continue along the authored passage",
+        "abcdefghijklmnopqrstuvwxyz0123456789",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
 
     };
     static_assert(sizeof(labels) / sizeof(labels[0]) == LABEL_COUNT);
     static_assert(static_cast<usize>(Label::ChapterGroupBlocked) - static_cast<usize>(Label::TrailRefuge) ==
                   static_cast<usize>(TrailHint::GroupBlocked));
-    graphics_text::CoverageAtlas atlas;
-    text::FontSystem* fontSystemOrNull = nullptr;
-    if (atlas.Initialize() != rhi::RasterStatus::Ready ||
-        text::CreateFontSystem({}, &fontSystemOrNull) != text::Status::Ok)
+    if (mCoverage.Initialize() != rhi::RasterStatus::Ready ||
+        text::CreateFontSystem({}, &mFontSystemOrNull) != text::Status::Ok)
     {
         std::fprintf(stderr, "Could not initialize the text atlas.\n");
         return false;
     }
-    text::FontId font;
-    bool isReady = text::LoadFont(fontSystemOrNull, fontBytes, 0, &font) == text::Status::Ok;
+    bool isReady = text::LoadFont(mFontSystemOrNull, fontBytes, 0, &mFont) == text::Status::Ok;
     for (usize index = 0; index < LABEL_COUNT && isReady == true; ++index)
     {
         text::LayoutId layout;
         TextRun& run = mLabels[index];
-        const text::Status shaped = text::ShapeLatin(fontSystemOrNull, font, labels[index], FONT_PIXEL_HEIGHT, &layout);
+        const text::Status shaped =
+            text::ShapeLatin(mFontSystemOrNull, mFont, labels[index], FONT_PIXEL_HEIGHT, &layout);
         if (shaped != text::Status::Ok)
         {
             std::fprintf(stderr,
@@ -628,8 +635,8 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
             isReady = false;
             break;
         }
-        const rhi::RasterStatus prepared = graphics_text::PrepareText(atlas,
-                                                                      fontSystemOrNull,
+        const rhi::RasterStatus prepared = graphics_text::PrepareText(mCoverage,
+                                                                      mFontSystemOrNull,
                                                                       layout,
                                                                       FONT_VERSION,
                                                                       run.Quads,
@@ -647,16 +654,44 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         {
             run.Width = math::Max(run.Width, run.Quads[glyph].Rectangle.Z);
         }
-        (void)text::DestroyLayout(fontSystemOrNull, layout);
+        (void)text::DestroyLayout(mFontSystemOrNull, layout);
     }
-    (void)text::DestroyFontSystem(fontSystemOrNull);
-    if (isReady == false || IsAccepted(atlas.Publish(mDevice, mAtlas)) == false ||
+    if (isReady == false || IsAccepted(mCoverage.Publish(mDevice, mAtlas)) == false ||
         WaitForRaster("Text atlas", [this] { return rhi::GetStatus(mDevice, mAtlas); }) == false)
     {
         std::fprintf(stderr, "Could not prepare readable room labels.\n");
         return false;
     }
     return true;
+}
+
+bool Presentation::appendReportLine(std::string_view line,
+                                    math::Vector2 baseline,
+                                    math::Vector4 color,
+                                    const HudState& hud) noexcept
+{
+    text::LayoutId layout;
+    if (text::ShapeLatin(mFontSystemOrNull, mFont, line, FONT_PIXEL_HEIGHT, &layout) != text::Status::Ok)
+    {
+        return false;
+    }
+    TextRun run;
+    const usize previousGlyphCount = mCoverage.GlyphCount();
+    const rhi::RasterStatus status = graphics_text::PrepareText(mCoverage,
+                                                                mFontSystemOrNull,
+                                                                layout,
+                                                                FONT_VERSION,
+                                                                run.Quads,
+                                                                MAX_LABEL_GLYPHS,
+                                                                run.Count);
+    (void)text::DestroyLayout(mFontSystemOrNull, layout);
+    // ASCII report glyphs are prewarmed before the one immutable texture upload.
+    if (status != rhi::RasterStatus::Ready || previousGlyphCount != mCoverage.GlyphCount())
+    {
+        return false;
+    }
+    return graphics_text::AppendText(mOverlayList, run.Quads, run.Count, baseline, color, hud.Width, hud.Height) ==
+           rhi::RasterStatus::Ready;
 }
 
 bool Presentation::appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept
@@ -723,6 +758,30 @@ bool Presentation::updateHud(const HudState& hud) noexcept
                appendLabel(label, {left + BANNER_PADDING, top + LABEL_BASELINE}, color, hud);
     };
 
+    constexpr float32 REPORT_LINE_HEIGHT = 34;
+    if (hud.Shelter.isModal == true)
+    {
+        if (addPanel({SCREEN_PADDING,
+                      SCREEN_PADDING,
+                      width - SCREEN_PADDING,
+                      SCREEN_PADDING + REPORT_LINE_HEIGHT * static_cast<float32>(hud.Shelter.Count + 1)},
+                     PANEL) == false)
+        {
+            return false;
+        }
+        for (usize index = 0; index < hud.Shelter.Count; ++index)
+        {
+            if (appendReportLine(hud.Shelter.Lines[index].GetView(),
+                                 {SCREEN_PADDING + BANNER_PADDING,
+                                  SCREEN_PADDING + REPORT_LINE_HEIGHT * static_cast<float32>(index + 1)},
+                                 TEXT,
+                                 hud) == false)
+            {
+                return false;
+            }
+        }
+        return publishHud(hud);
+    }
     const math::Vector4 switchColor = hud.isSwitchOn == true ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR;
     const float32 bottomTop = height - SCREEN_PADDING - BANNER_HEIGHT;
     if (addBanner(Label::Controls, SCREEN_PADDING, bottomTop, TEXT) == false)
@@ -761,7 +820,9 @@ bool Presentation::updateHud(const HudState& hud) noexcept
             }
             top += BANNER_HEIGHT;
         }
-        const Label fuel = hud.Fuel == INITIAL_FUEL ? Label::FuelFull : Label::FuelSpent;
+        const Label fuel = hud.Fuel == INITIAL_FUEL ? Label::FuelFull
+                           : hud.Fuel == 0          ? Label::FuelZero
+                                                    : Label::FuelSpent;
         const Label status[]{profile, bag, daylight, fuel, route, rest};
         constexpr usize REFUGE_STATUS_COUNT = 4;
         constexpr usize ROUTE_STATUS_COUNT = 5;
@@ -784,7 +845,7 @@ bool Presentation::updateHud(const HudState& hud) noexcept
         }
         if (hud.Phase != ChapterPhase::FirstLeg)
         {
-            const Label day = hud.Day == 1 ? Label::DayOne : Label::DayTwo;
+            const Label day = hud.Day == 1 ? Label::DayOne : hud.Day == 2 ? Label::DayTwo : Label::DayThree;
             const Label reserved = static_cast<Label>(static_cast<usize>(Label::ReservedZero) + hud.ReservedDaylight);
             const Label ledger = hud.Phase == ChapterPhase::LowerShelter ? Label::LedgerTwo : Label::LedgerOne;
             for (const Label label : {day, reserved, ledger})
@@ -954,6 +1015,23 @@ bool Presentation::updateHud(const HudState& hud) noexcept
             return false;
         }
     }
+    if (hud.Shelter.Count > 0)
+    {
+        const float32 feedbackTop = bottomTop - BANNER_HEIGHT;
+        if (addPanel({SCREEN_PADDING, feedbackTop, width - SCREEN_PADDING, bottomTop}, PANEL) == false ||
+            appendReportLine(hud.Shelter.Lines[0].GetView(),
+                             {SCREEN_PADDING + BANNER_PADDING, feedbackTop + LABEL_BASELINE},
+                             TEXT,
+                             hud) == false)
+        {
+            return false;
+        }
+    }
+    return publishHud(hud);
+}
+
+bool Presentation::publishHud(const HudState& hud) noexcept
+{
     if (IsAccepted(mOverlayRenderer.Prepare(mOverlayList, mAtlas, mOverlay)) == false)
     {
         return false;
@@ -1190,6 +1268,10 @@ FrameResult Presentation::Draw(const Player& player,
     };
     if (trailOrNull != nullptr)
     {
+        if (MakeShelterText(*trailOrNull, hud.Shelter) == false)
+        {
+            return FrameResult::Failed;
+        }
         hud.isTrail = true;
         hud.hasCompletedLeg = trailOrNull->hasCompletedLeg;
         hud.hasArrivedTogether = trailOrNull->hasArrivedTogether;

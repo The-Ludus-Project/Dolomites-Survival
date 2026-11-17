@@ -15,7 +15,7 @@ set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 set(CMAKE_OBJCXX_EXTENSIONS OFF)
 
 find_package(Ludus 0.1.0 EXACT CONFIG REQUIRED COMPONENTS
-    FoundationParsingJson FoundationTime GameplayCamera GameplayWorld GraphicsRenderer GraphicsText Input PhysicsCollision Platform Resources SceneCook Text)
+    FoundationParsingJson FoundationStrings FoundationTime GameplayCamera GameplayWorld GraphicsRenderer GraphicsText Input PhysicsCollision Platform Resources SceneCook Text)
 set(dolomites_ludus_revision "cbd847a7cf90e3301be169186d75d43cba7572ec")
 if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
    OR NOT Ludus_BUILD_FLAVOR STREQUAL "Development"
@@ -25,8 +25,8 @@ if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
         "Found ${Ludus_SOURCE_REVISION} (${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}).")
 endif()
 
-add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/girl.cpp src/trail_world.cpp)
-target_link_libraries(dolomites_room PUBLIC Ludus::GameplayCamera Ludus::GraphicsRenderer Ludus::PhysicsCollision
+add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/girl.cpp src/recovery.cpp src/chapter_report.cpp src/trail_world.cpp)
+target_link_libraries(dolomites_room PUBLIC Ludus::FoundationStrings Ludus::GameplayCamera Ludus::GraphicsRenderer Ludus::PhysicsCollision
     PRIVATE Ludus::FoundationParsingJson Ludus::GameplayWorld Ludus::Resources Ludus::SceneCook)
 target_compile_options(dolomites_room PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
 
@@ -87,6 +87,7 @@ if(BUILD_TESTING)
     target_link_libraries(dolomites_trail_tests PRIVATE dolomites_room)
     target_compile_options(dolomites_trail_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
     add_test(NAME dolomites_trail COMMAND dolomites_trail_tests "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_recovery COMMAND dolomites_trail_tests --recovery "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME dolomites_girl COMMAND dolomites_trail_tests --girl "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME dolomites_girl_reset COMMAND dolomites_trail_tests --girl-reset "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME dolomites_girl_blocked

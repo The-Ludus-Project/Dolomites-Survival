@@ -1,3 +1,4 @@
+#include "../src/chapter_report.h"
 #include "../src/trail.h"
 #include "../src/trail_layout.h"
 
@@ -554,7 +555,8 @@ bool IsChapterReset(const Playtest& test, PlayableProfile profile) noexcept
            state.Day == 1 && state.ReservedDaylight == 0 && state.NextRoute == OnwardRoute::Undecided &&
            state.OfferedRoute == OnwardRoute::Undecided &&
            state.GirlFeetWorld == test.Level.GetChapter().GirlStartWorld && state.hasGirlArrived == false &&
-           state.hasVerifiedMarkedLine == false && state.hasRestedOvernight == false;
+           state.hasVerifiedMarkedLine == false && state.hasRestedOvernight == false && state.Recovery.Count == 0 &&
+           state.Recovery.hasPending == false && state.Recovery.hasFinished == false && state.ReportPage == 0;
 }
 
 bool ProbeChapterObstruction(Playtest& inoutTest) noexcept
@@ -702,9 +704,9 @@ bool TestChapter(Playtest& inoutTest) noexcept
         {
             .shouldRestOvernight = true,
         }) &&
-                    state.Day == 2 && state.Daylight == 3 && state.Fuel == 1 &&
-                    test.Tick({ .shouldRestOvernight = true }) && state.Day == 2 && state.Ledger[0].Day == 1 &&
-                    state.Ledger[0].Daylight == 1 && state.Ledger[0].Fuel == 1,
+                    test.Choose(BagExchangeAction::Confirm) && state.Day == 2 && state.Daylight == 3 &&
+                    state.Fuel == 1 && test.Tick({ .shouldRestOvernight = true }) && state.Day == 2 &&
+                    state.Ledger[0].Day == 1 && state.Ledger[0].Daylight == 1 && state.Ledger[0].Fuel == 1,
                 "one confirmed overnight delay leaves the accepted first leg and fuel intact") == false ||
         Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
                     state.Phase == ChapterPhase::SecondLeg && state.NextRoute == OnwardRoute::Service &&
@@ -827,6 +829,309 @@ bool FinishGirlLeg(Playtest& inoutTest) noexcept
            test.AimAt(layout.RegroupWorld + math::Vector3d{0, 1.3, 0}) && test.Wait(2400);
 }
 
+bool AcceptRecovery(Playtest& inoutTest, RecoveryChoice choice) noexcept
+{
+    const TrailState before = inoutTest.Game.GetState();
+    const Controls controls
+    {
+        .shouldRestOvernight = choice == RecoveryChoice::Overnight,
+        .shouldWarmRecover = choice == RecoveryChoice::Warm,
+        .shouldContinueLoad = choice == RecoveryChoice::Continue || choice == RecoveryChoice::Finish,
+    };
+    const TrailState& state = inoutTest.Game.GetState();
+    return Require(inoutTest.Tick(controls) && state.Recovery.hasPending == true &&
+                       HasSameAcceptedState(before, state) && state.Recovery.Count == before.Recovery.Count &&
+                       inoutTest.Choose(BagExchangeAction::Repeat) &&
+                       inoutTest.Choose(BagExchangeAction::Demonstrate) && HasSameAcceptedState(before, state) &&
+                       inoutTest.Wait(60) && inoutTest.Choose(BagExchangeAction::Confirm) &&
+                       state.Recovery.hasPending == false && state.Recovery.Count == before.Recovery.Count + 1,
+                   "recovery previews and presentation preserve resources; F accepts one record");
+}
+
+bool TestRecoveryController() noexcept
+{
+    Recovery recovery;
+    RecoveryContext context;
+    context.Resources.isPlayerTired = true;
+    recovery.Offer(RecoveryChoice::Warm, context);
+    RecoveryResources preserved = context.Resources;
+    ++context.Generation;
+    if (Require(recovery.Accept(context, preserved) == false && preserved == context.Resources &&
+                    recovery.GetState().Count == 0 && recovery.GetState().Status == RecoveryStatus::Stale,
+                "a stale addressed recovery cannot commit and preserves output") == false)
+    {
+        return false;
+    }
+    context.Resources.Daylight = 0;
+    recovery.Offer(RecoveryChoice::Warm, context);
+    if (Require(recovery.GetState().Status == RecoveryStatus::NoDaylight && recovery.GetState().hasPending == false,
+                "zero daylight cannot underflow a warm recovery") == false)
+    {
+        return false;
+    }
+    context.Site = RecoverySite::Lower;
+    context.Resources.Fuel = 0;
+    context.Resources.isGirlTired = true;
+    recovery.Offer(RecoveryChoice::Warm, context);
+    if (Require(recovery.GetState().Status == RecoveryStatus::NoFuel && recovery.Accept(context, preserved) == false,
+                "zero fuel explains heating shortage without charging") == false)
+    {
+        return false;
+    }
+    recovery.Offer(RecoveryChoice::Finish, context);
+    if (Require(recovery.GetState().Status == RecoveryStatus::NeedsRecovery,
+                "a tired girl cannot be silently marked recovered") == false)
+    {
+        return false;
+    }
+    recovery.Offer(RecoveryChoice::Overnight, context);
+    if (Require(recovery.Accept(context, preserved) && preserved.Fuel == 0 && preserved.Day == 2 &&
+                    preserved.Daylight == DAYLIGHT_RULES.Initial && preserved.isGirlTired == false &&
+                    preserved.isPlayerTired == false && recovery.Accept(context, preserved) == false &&
+                    recovery.GetState().Count == 1 && recovery.GetState().hasFinished == true,
+                "cold overnight completes recovery with zero fuel exactly once") == false)
+    {
+        return false;
+    }
+    recovery.Reset();
+    context.Resources = { .Day = 2, .Daylight = 0, .Fuel = 1 };
+    recovery.Offer(RecoveryChoice::Warm, context);
+    if (Require(recovery.GetState().Choice == RecoveryChoice::Finish && recovery.Accept(context, preserved) &&
+                    preserved == context.Resources && recovery.GetState().hasFinished == true,
+                "heating an already recovered party becomes a free finish") == false)
+    {
+        return false;
+    }
+    recovery.Reset();
+    context.Site = RecoverySite::Maintenance;
+    context.Resources.Daylight = DAYLIGHT_RULES.Initial;
+    recovery.Offer(RecoveryChoice::Warm, context);
+    --context.Resources.Fuel;
+    preserved = context.Resources;
+    if (Require(recovery.Accept(context, preserved) == false && preserved == context.Resources &&
+                    recovery.GetState().Count == 0,
+                "a resource change invalidates the captured preview before acceptance") == false)
+    {
+        return false;
+    }
+    recovery.Offer(RecoveryChoice::Overnight, context);
+    recovery.Reset();
+    return Require(recovery.Accept(context, preserved) == false && recovery.GetState().Count == 0 &&
+                       recovery.GetState().hasPending == false,
+                   "reset discards a pending overnight and its confirmation");
+}
+
+bool TestRecovery(Playtest& inoutTest) noexcept
+{
+    Playtest& test = inoutTest;
+    const TrailState& state = test.Game.GetState();
+    if (TestRecoveryController() == false)
+    {
+        return false;
+    }
+    constexpr uint32 EXAMPLE_COUNT = 7;
+    constexpr uint32 LOADED_TECHNICIAN_CASE = 3;
+    constexpr uint32 OVERNIGHT_WIDOW_CASE = 4;
+    constexpr uint32 LAST_FUEL_CASE = 5;
+    constexpr uint32 ALCOVE_CASE = 6;
+    for (uint32 example = 0; example < EXAMPLE_COUNT; ++example)
+    {
+        const PlayableProfile profile = example == LOADED_TECHNICIAN_CASE || example == LAST_FUEL_CASE
+                                            ? PlayableProfile::Technician
+                                            : PlayableProfile::Widow;
+        const PlayableProfile previousProfile = state.Profile;
+        if (Require(test.Tick({ .shouldReset = true }) && IsChapterReset(test, previousProfile),
+                    "restart empties recovery, report, ledger and outstanding resource reservations") == false ||
+            test.Tick({}, profile) == false)
+        {
+            return false;
+        }
+        const bool shouldRepair = example == 0 || example == LOADED_TECHNICIAN_CASE;
+        const bool shouldShort = example < 2 || example == LOADED_TECHNICIAN_CASE;
+        if ((shouldRepair == true ? TestShutterRepair(test) : TestMissedShutter(test, true)) == false ||
+            (shouldShort == true ? TestShort(test, profile == PlayableProfile::Technician) : TestLong(test, false)) ==
+                false ||
+            state.Phase != ChapterPhase::MaintenanceHut)
+        {
+            return false;
+        }
+        const CompletedLeg first = state.Ledger[0];
+        if (test.VerifyLandmark() == false)
+        {
+            return false;
+        }
+        // Cancelling, leaving reach, actor retarget and regroup invalidate proposals.
+        const TrailState before = state;
+        if (Require(test.Tick({ .shouldWarmRecover = true }) && test.Choose(BagExchangeAction::Decline) &&
+                        test.Choose(BagExchangeAction::Confirm) && HasSameAcceptedState(before, state) &&
+                        test.Tick({ .shouldWarmRecover = true }) && test.Tick({ .shouldHoldGroup = true }) &&
+                        test.Choose(BagExchangeAction::Confirm) && HasSameAcceptedState(before, state),
+                    "cancelled and regroup-invalidated recovery confirmations are inert") == false)
+        {
+            return false;
+        }
+        if (example == 0 || example == LOADED_TECHNICIAN_CASE || example == LAST_FUEL_CASE)
+        {
+            if (AcceptRecovery(test, RecoveryChoice::Warm) == false)
+            {
+                return false;
+            }
+            const TrailState accepted = state;
+            if (Require(test.Choose(BagExchangeAction::Confirm) && test.Tick({ .shouldWarmRecover = true }) &&
+                            test.Choose(BagExchangeAction::Confirm) && HasSameAcceptedState(accepted, state) &&
+                            state.Recovery.Count == accepted.Recovery.Count,
+                        "held confirmation or reopening accepted warm recovery cannot double-charge") == false)
+            {
+                return false;
+            }
+        }
+        else if (example < OVERNIGHT_WIDOW_CASE)
+        {
+            if (AcceptRecovery(test, RecoveryChoice::Continue) == false)
+            {
+                return false;
+            }
+        }
+        if (example == LAST_FUEL_CASE)
+        {
+            if (Require(state.Fuel == 0 && state.Daylight == 0 && test.Tick({}, PlayableProfile::Technician) &&
+                            test.Choose(BagExchangeAction::Confirm) && state.Hint == TrailHint::InsufficientDaylight &&
+                            state.ReservedDaylight == 0,
+                        "zero-daylight departure explains the shortage and offers overnight") == false)
+            {
+                return false;
+            }
+        }
+        if (example >= OVERNIGHT_WIDOW_CASE && AcceptRecovery(test, RecoveryChoice::Overnight) == false)
+        {
+            return false;
+        }
+        const bool shouldService = example >= OVERNIGHT_WIDOW_CASE;
+        const bool shouldPause = example == 1;
+        if (test.Tick({}, shouldService == true ? PlayableProfile::Technician : PlayableProfile::Widow) == false ||
+            test.Choose(BagExchangeAction::Confirm) == false || state.Phase != ChapterPhase::SecondLeg ||
+            WalkToGirlAlcove(test) == false)
+        {
+            return false;
+        }
+        if (shouldPause == true)
+        {
+            const uint32 daylight = state.Daylight;
+            if (Require(test.Tick({ .shouldInteract = true }) && test.Tick({ .shouldInteract = true }) &&
+                            state.Daylight == daylight - FATIGUE_PAUSE_COST &&
+                            state.ReservedDaylight == MARKED_LINE_COST,
+                        "reserved adult pause charged once independently from route") == false)
+            {
+                return false;
+            }
+        }
+        if (test.ResolveGirlRest(example == ALCOVE_CASE) == false || FinishGirlLeg(test) == false)
+        {
+            return false;
+        }
+        const uint32 arrivalDay = example >= OVERNIGHT_WIDOW_CASE ? 2 : 1;
+        const uint32 arrivalDaylight = example == OVERNIGHT_WIDOW_CASE || example == LAST_FUEL_CASE ? 1 : 0;
+        const uint32 arrivalFuel = example == LAST_FUEL_CASE ? 0 : 1;
+        const CompletedLeg lower = state.Ledger[1];
+        if (Require(state.Phase == ChapterPhase::LowerShelter && state.CompletedCount == CHAPTER_LEG_COUNT &&
+                        state.Day == arrivalDay && state.Daylight == arrivalDaylight && state.Fuel == arrivalFuel &&
+                        state.ReservedDaylight == 0 && state.Ledger[0] == first &&
+                        lower.RouteDaylightSpent == (shouldService == true ? SERVICE_PATH_COST : MARKED_LINE_COST) &&
+                        lower.AdultPauseDaylightSpent == (shouldPause == true ? FATIGUE_PAUSE_COST : 0) &&
+                        lower.GirlRestDaylightSpent == (example == ALCOVE_CASE ? GIRL_REST_COST : 0) &&
+                        lower.DaylightSpent ==
+                            lower.RouteDaylightSpent + lower.AdultPauseDaylightSpent + lower.GirlRestDaylightSpent &&
+                        state.doesGirlNeedRest == (example != ALCOVE_CASE),
+                    "design example arrival matches separate route, pause and optional girl rest charges") == false)
+        {
+            return false;
+        }
+        std::printf("Recovery Run %u arrival: profile=%u day=%u daylight=%u fuel=%u girl_need=%d route_cost=%u "
+                    "pause_cost=%u girl_cost=%u\n",
+                    example + 1,
+                    static_cast<unsigned>(profile),
+                    state.Day,
+                    state.Daylight,
+                    state.Fuel,
+                    static_cast<int>(state.doesGirlNeedRest),
+                    lower.RouteDaylightSpent,
+                    lower.AdultPauseDaylightSpent,
+                    lower.GirlRestDaylightSpent);
+        if (test.Wait(120) == false)
+        {
+            return false;
+        }
+        if (example != ALCOVE_CASE)
+        {
+            const TrailState tiredGirl = state;
+            if (Require(test.Tick({ .shouldContinueLoad = true }) &&
+                            state.Recovery.Status == RecoveryStatus::NeedsRecovery &&
+                            test.Choose(BagExchangeAction::Confirm) && HasSameAcceptedState(tiredGirl, state),
+                        "finishing with a tired girl requires heating or overnight recovery") == false)
+            {
+                return false;
+            }
+        }
+        if (example == LAST_FUEL_CASE)
+        {
+            const TrailState emptyFuel = state;
+            if (Require(test.Tick({ .shouldWarmRecover = true }) && state.Recovery.Status == RecoveryStatus::NoFuel &&
+                            test.Choose(BagExchangeAction::Confirm) && HasSameAcceptedState(emptyFuel, state),
+                        "last-fuel case offers free overnight and cannot heat with zero fuel") == false ||
+                AcceptRecovery(test, RecoveryChoice::Overnight) == false)
+            {
+                return false;
+            }
+        }
+        else if (AcceptRecovery(test, example == ALCOVE_CASE ? RecoveryChoice::Finish : RecoveryChoice::Warm) == false)
+        {
+            return false;
+        }
+        const uint32 finalDay = example == LAST_FUEL_CASE ? arrivalDay + 1 : arrivalDay;
+        const uint32 finalDaylight = example == LAST_FUEL_CASE ? DAYLIGHT_RULES.Initial : arrivalDaylight;
+        const uint32 finalFuel = example == ALCOVE_CASE ? arrivalFuel : 0;
+        if (Require(state.Recovery.hasFinished == true && state.Day == finalDay && state.Daylight == finalDaylight &&
+                        state.Fuel == finalFuel && state.doesGirlNeedRest == false &&
+                        state.DoesPlayerNeedRest() == false && state.DoesCompanionNeedRest() == false &&
+                        state.Ledger[0] == first && state.Ledger[1] == lower,
+                    "lower shelter recovery completes the chapter and preserves both immutable arrivals") == false)
+        {
+            return false;
+        }
+        const TrailState finished = state;
+        if (Require(test.Choose(BagExchangeAction::Confirm) && test.Tick({ .shouldRestOvernight = true }) &&
+                        test.Choose(BagExchangeAction::Confirm) && HasSameAcceptedState(finished, state) &&
+                        state.Recovery == finished.Recovery,
+                    "finished chapter cannot spend fuel, roll days or mutate the outcome") == false)
+        {
+            return false;
+        }
+        for (uint32 page = 0; page < REPORT_PAGE_COUNT; ++page)
+        {
+            ShelterText report;
+            if (Require(MakeShelterText(state, report) && report.isModal == true && report.Count > 0 &&
+                            state.ReportPage == page && test.Wait(60) && test.Tick({ .shouldNextReportPage = true }),
+                        "each outcome page fits bounded text and is presentation-only") == false)
+            {
+                return false;
+            }
+        }
+        std::printf("Recovery Run %u finished: day=%u daylight=%u fuel=%u girl_need=%d records=%zu ledger=%zu\n",
+                    example + 1,
+                    state.Day,
+                    state.Daylight,
+                    state.Fuel,
+                    static_cast<int>(state.doesGirlNeedRest),
+                    state.Recovery.Count,
+                    state.CompletedCount);
+        if (test.Wait(120) == false)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool TestGirl(Playtest& inoutTest) noexcept
 {
     Playtest& test = inoutTest;
@@ -926,9 +1231,9 @@ bool TestGirl(Playtest& inoutTest) noexcept
         Require(test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
                     state.Phase == ChapterPhase::MaintenanceHut && state.Hint == TrailHint::InsufficientDaylight &&
                     state.GirlExchangeState.Reply == GirlReply::None && test.Tick({ .shouldRestOvernight = true }) &&
-                    state.Day == 2 && state.Fuel == 1 && test.Tick({}, PlayableProfile::Technician) &&
-                    test.Choose(BagExchangeAction::Confirm) && state.NextRoute == OnwardRoute::Service &&
-                    state.ReservedDaylight == 2 && state.Daylight == 3,
+                    test.Choose(BagExchangeAction::Confirm) && state.Day == 2 && state.Fuel == 1 &&
+                    test.Tick({}, PlayableProfile::Technician) && test.Choose(BagExchangeAction::Confirm) &&
+                    state.NextRoute == OnwardRoute::Service && state.ReservedDaylight == 2 && state.Daylight == 3,
                 "the unverified service path remains usable after an explicit overnight rest") == false ||
         WalkToGirlAlcove(test) == false || test.TalkToGirl() == false || TestGirlPresentation(test) == false ||
         test.Tick({}, PlayableProfile::Widow) == false || TestGirlPresentation(test) == false ||
@@ -1224,6 +1529,11 @@ int main(int argumentCount, const char* arguments[])
                               : std::string_view{arguments[1]} == "--girl-reset" ? TestGirlPendingReset(test)
                                                                                  : TestGirlBlocked(test);
         return isPassed == true ? 0 : 1;
+    }
+    if (argumentCount == 3 && std::string_view{arguments[1]} == "--recovery")
+    {
+        Playtest test;
+        return test.Level.Initialize(Level::Trail, arguments[2]) == true && TestRecovery(test) == true ? 0 : 1;
     }
     if (argumentCount == 4 && std::string_view{arguments[1]} == "--chapter-world")
     {

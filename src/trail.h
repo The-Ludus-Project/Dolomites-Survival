@@ -1,5 +1,6 @@
 #pragma once
 
+#include "recovery.h"
 #include "room.h"
 
 #include <optional>
@@ -66,9 +67,6 @@ enum class RepairCord : uint8
     Carried,
     Used,
 };
-
-inline constexpr uint32 INITIAL_FUEL = 2;
-inline constexpr uint32 MISSED_SHUTTER_FUEL_COST = 1;
 
 enum class TrailHint : uint8
 {
@@ -204,21 +202,15 @@ struct CompletedLeg final
     bool doesCompanionNeedRest = false;
     bool doesGirlNeedRest = false;
     uint32 GirlRestDaylightSpent = 0;
+    uint32 RouteDaylightSpent = 0;
+    uint32 AdultPauseDaylightSpent = 0;
     [[nodiscard]] bool operator==(const CompletedLeg&) const noexcept = default;
 };
 
-struct DaylightRules final
-{
-    uint32 Initial;
-    uint32 ShortCost;
-    uint32 LongCost;
-};
-
-inline constexpr DaylightRules DAYLIGHT_RULES{ .Initial = 3, .ShortCost = 1, .LongCost = 2 };
-static_assert(DAYLIGHT_RULES.ShortCost <= DAYLIGHT_RULES.Initial && DAYLIGHT_RULES.LongCost <= DAYLIGHT_RULES.Initial);
-
 struct TrailState final
 {
+    RecoveryState Recovery{};
+    uint32 ReportPage = 0;
     GirlExchange GirlExchangeState{};
     ActorMotion CompanionMotion = ActorMotion::Idle;
     ActorMotion GirlMotion = ActorMotion::Idle;
@@ -298,6 +290,10 @@ private:
                                           BagExchangeAction action) noexcept;
     void updateGroupCommands(const Controls& controls) noexcept;
 
+    [[nodiscard]] RecoveryContext getRecoveryContext() const noexcept;
+    [[nodiscard]] bool updateRecovery(const Controls& controls, BagExchangeAction action) noexcept;
+
+    Recovery mRecovery;
     TrailState mState;
     float64 mShutterSecondsRemaining = 0;
     usize mApproachWaypoint = 0;
