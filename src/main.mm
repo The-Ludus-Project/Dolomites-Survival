@@ -31,6 +31,8 @@ constexpr uint64 TRACE_STEP_INTERVAL = 30;
 
 struct PlaytestRecord final
 {
+    RecoveryState Recovery;
+    uint32 ReportPage;
     ChapterPhase Phase;
     OnwardRoute NextRoute;
     uint32 Day;
@@ -93,6 +95,8 @@ void TracePlaytest(uint64 step,
 {
     const PlaytestRecord record
     {
+        .Recovery = state.Recovery,
+        .ReportPage = state.ReportPage,
         .Phase = state.Phase,
         .NextRoute = state.NextRoute,
         .Day = state.Day,
@@ -171,6 +175,21 @@ void TracePlaytest(uint64 step,
                 static_cast<int>(record.isGirlDemonstrating),
                 static_cast<int>(record.doesGirlNeedRest),
                 static_cast<int>(record.hasVerifiedMarker));
+    std::printf("recovery choice=%u status=%u pending=%d records=%zu finished=%d report_page=%u\n",
+                static_cast<unsigned>(record.Recovery.Choice),
+                static_cast<unsigned>(record.Recovery.Status),
+                static_cast<int>(record.Recovery.hasPending),
+                record.Recovery.Count,
+                static_cast<int>(record.Recovery.hasFinished),
+                record.ReportPage);
+    ShelterText report;
+    if (MakeShelterText(state, report) == true && report.isModal == true)
+    {
+        for (usize index = 0; index < report.Count; ++index)
+        {
+            std::printf("report %s\n", report.Lines[index].GetData());
+        }
+    }
     std::fflush(stdout);
     inoutPrevious = record;
 }
@@ -190,11 +209,17 @@ enum class Action : input::ActionId
     RepeatCompanion,
     DemonstrateHandoff,
     Overnight,
+    WarmRecover,
+    ContinueLoad,
+    NextReportPage,
     HoldGroup,
     Regroup,
 };
 
 constexpr input::Binding BINDINGS[]{
+    { .Action = static_cast<input::ActionId>(Action::WarmRecover), .PhysicalKey = input::Key::KeyB },
+    { .Action = static_cast<input::ActionId>(Action::ContinueLoad), .PhysicalKey = input::Key::KeyV },
+    { .Action = static_cast<input::ActionId>(Action::NextReportPage), .PhysicalKey = input::Key::Tab },
     { .Action = static_cast<input::ActionId>(Action::Overnight), .PhysicalKey = input::Key::KeyN },
     { .Action = static_cast<input::ActionId>(Action::HoldGroup), .PhysicalKey = input::Key::KeyX },
     { .Action = static_cast<input::ActionId>(Action::Regroup), .PhysicalKey = input::Key::KeyH },
@@ -368,6 +393,9 @@ public:
             .shouldReset = getAction(Action::Reset).Pressed,
             .shouldToggleCrouch = getAction(Action::Crouch).Pressed,
             .shouldRestOvernight = getAction(Action::Overnight).Pressed,
+            .shouldWarmRecover = getAction(Action::WarmRecover).Pressed,
+            .shouldContinueLoad = getAction(Action::ContinueLoad).Pressed,
+            .shouldNextReportPage = getAction(Action::NextReportPage).Pressed,
             .shouldHoldGroup = getAction(Action::HoldGroup).Pressed,
             .shouldRegroup = getAction(Action::Regroup).Pressed,
         };

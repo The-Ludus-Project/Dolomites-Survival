@@ -74,6 +74,9 @@ struct Controls final
     bool shouldReset = false;
     bool shouldToggleCrouch = false;
     bool shouldRestOvernight = false;
+    bool shouldWarmRecover = false;
+    bool shouldContinueLoad = false;
+    bool shouldNextReportPage = false;
     bool shouldHoldGroup = false;
     bool shouldRegroup = false;
 };

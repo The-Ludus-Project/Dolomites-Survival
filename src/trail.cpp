@@ -104,6 +104,7 @@ math::Vector3d TrailState::GetBagPosition(const Player& player) const noexcept
 void Trail::Reset(const Room& room, Player& outPlayer) noexcept
 {
     outPlayer = Player{ .FeetWorld = room.GetPlayerStartWorld() };
+    mRecovery.Reset();
     mState = TrailState{ .CompanionFeetWorld = room.GetCompanionStartWorld(), .Profile = mState.Profile };
     mState.GirlFeetWorld = room.GetChapter().GirlStartWorld;
     mHasChapter = room.GetChapter().isEnabled;
@@ -554,7 +555,73 @@ void Trail::recordArrival(OnwardRoute nextRoute, uint32 spent) noexcept
         .doesCompanionNeedRest = mState.DoesCompanionNeedRest(),
         .doesGirlNeedRest = mState.doesGirlNeedRest,
         .GirlRestDaylightSpent = mState.GirlRestDaylightSpent,
+        .RouteDaylightSpent = nextRoute == OnwardRoute::Undecided ? spent : mReservedBaseCost,
+        .AdultPauseDaylightSpent = mHasPaidPause == true ? mReservedPauseCost : 0,
     };
+}
+
+RecoveryContext Trail::getRecoveryContext() const noexcept
+{
+    return
+    {
+        .Site = mState.Phase == ChapterPhase::LowerShelter ? RecoverySite::Lower : RecoverySite::Maintenance,
+        .Resources =
+        {
+            .Day = mState.Day,
+            .Daylight = mState.Daylight,
+            .Fuel = mState.Fuel,
+            .isPlayerTired = mState.DoesPlayerNeedRest(),
+            .isCompanionTired = mState.DoesCompanionNeedRest(),
+            .isGirlTired = mState.doesGirlNeedRest,
+        },
+        .Generation = mFollowGeneration,
+    };
+}
+
+bool Trail::updateRecovery(const Controls& controls, BagExchangeAction action) noexcept
+{
+    const bool isLower = mState.Phase == ChapterPhase::LowerShelter;
+    const RecoveryChoice request = controls.shouldWarmRecover == true     ? RecoveryChoice::Warm
+                                   : controls.shouldRestOvernight == true ? RecoveryChoice::Overnight
+                                   : controls.shouldContinueLoad == true
+                                       ? (isLower == true ? RecoveryChoice::Finish : RecoveryChoice::Continue)
+                                       : RecoveryChoice::None;
+    if (request != RecoveryChoice::None)
+    {
+        mState.OfferedRoute = OnwardRoute::Undecided;
+        mState.GirlExchangeState = {};
+        mState.Exchange = {};
+        mRecovery.Offer(request, getRecoveryContext());
+        mState.Recovery = mRecovery.GetState();
+        return true; // Opening a proposal can never confirm it in the same input frame.
+    }
+    if (mRecovery.GetState().hasPending == false)
+    {
+        return false;
+    }
+    if (action == BagExchangeAction::Decline)
+    {
+        mRecovery.Cancel();
+    }
+    else if (action == BagExchangeAction::Confirm)
+    {
+        RecoveryResources accepted;
+        if (mRecovery.Accept(getRecoveryContext(), accepted) == true)
+        {
+            mState.Day = accepted.Day;
+            mState.Daylight = accepted.Daylight;
+            mState.Fuel = accepted.Fuel;
+            mState.doesPlayerNeedRest = accepted.isPlayerTired;
+            mState.doesCompanionNeedRest = accepted.isCompanionTired;
+            mState.doesGirlNeedRest = accepted.isGirlTired;
+            if (mRecovery.GetState().Choice == RecoveryChoice::Overnight)
+            {
+                mState.hasRestedOvernight = true;
+            }
+        }
+    }
+    mState.Recovery = mRecovery.GetState();
+    return true;
 }
 
 bool Trail::stepChapter(const Room& room,
@@ -573,6 +640,22 @@ bool Trail::stepChapter(const Room& room,
     {
         mState.GirlExchangeState = {};
         mState.Hint = TrailHint::LowerShelter;
+        if (mRecovery.GetState().hasFinished == true)
+        {
+            if (controls.shouldNextReportPage == true)
+            {
+                mState.ReportPage = (mState.ReportPage + 1) % REPORT_PAGE_COUNT;
+            }
+        }
+        else if (IsNear(inoutPlayer.FeetWorld, layout.ArrivalWorld, PLAN_REACH_METRES) == true)
+        {
+            (void)updateRecovery(controls, action);
+        }
+        else
+        {
+            mRecovery.Cancel();
+            mState.Recovery = mRecovery.GetState();
+        }
         return true;
     }
     if (mState.Phase == ChapterPhase::MaintenanceHut)
@@ -591,6 +674,12 @@ bool Trail::stepChapter(const Room& room,
             mState.GirlExchangeState = {};
             mState.Exchange = {};
         }
+        // Selecting an actor or route invalidates a shelter proposal before F can act.
+        if (controls.shouldInteract == true || selection.has_value() == true || canPlan == false)
+        {
+            mRecovery.Cancel();
+            mState.Recovery = mRecovery.GetState();
+        }
         if (updateGirlExchange(room, controls, inoutPlayer, selection, action) == true)
         {
             return true;
@@ -606,6 +695,10 @@ bool Trail::stepChapter(const Room& room,
             mState.OfferedRoute = OnwardRoute::Undecided;
             return true;
         }
+        if (updateRecovery(controls, action) == true)
+        {
+            return true;
+        }
         if (selection.has_value() == true)
         {
             mState.OfferedRoute = *selection == PlayableProfile::Widow ? OnwardRoute::Marked : OnwardRoute::Service;
@@ -613,21 +706,6 @@ bool Trail::stepChapter(const Room& room,
         if (action == BagExchangeAction::Decline)
         {
             mState.OfferedRoute = OnwardRoute::Undecided;
-        }
-        if (controls.shouldRestOvernight == true && mState.hasRestedOvernight == false)
-        {
-            // Minimal cold-rest escape for route admission; richer shelter choices belong to #24.
-            mState.GirlExchangeState = {};
-            mState.Exchange = {};
-            ++mFollowGeneration;
-            mState.hasRestedOvernight = true;
-            ++mState.Day;
-            mState.Daylight = DAYLIGHT_RULES.Initial;
-            mState.doesPlayerNeedRest = false;
-            mState.doesCompanionNeedRest = false;
-            mState.OfferedRoute = OnwardRoute::Undecided;
-            mState.Hint = TrailHint::Overnight;
-            return true;
         }
         const OnwardRoute offered = mState.OfferedRoute;
         if (offered == OnwardRoute::Undecided)
@@ -650,6 +728,17 @@ bool Trail::stepChapter(const Room& room,
             mState.Hint = offered == OnwardRoute::Marked ? TrailHint::MarkedPreview : TrailHint::ServicePreview;
             if (action == BagExchangeAction::Confirm)
             {
+                // The route preview explicitly confirms continuing with the current load.
+                // Record it only if no other shelter decision has already been accepted.
+                if (mRecovery.GetState().Count == 0)
+                {
+                    mRecovery.Offer(RecoveryChoice::Continue, getRecoveryContext());
+                    RecoveryResources accepted;
+                    (void)mRecovery.Accept(getRecoveryContext(), accepted);
+                    mState.Recovery = mRecovery.GetState();
+                }
+                mRecovery.Cancel();
+                mState.Recovery = mRecovery.GetState();
                 mState.Phase = ChapterPhase::SecondLeg;
                 mState.NextRoute = offered;
                 mState.OfferedRoute = OnwardRoute::Undecided;
@@ -797,6 +886,12 @@ bool Trail::Step(const Room& room,
     {
         Reset(room, inoutPlayer);
         return true;
+    }
+    if (mRecovery.GetState().hasFinished == false &&
+        (controls.shouldHoldGroup == true || controls.shouldRegroup == true))
+    {
+        mRecovery.Cancel();
+        mState.Recovery = mRecovery.GetState();
     }
     updateGroupCommands(controls);
     if (mState.Phase != ChapterPhase::FirstLeg)

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "trail.h"
+#include "chapter_report.h"
+#include <ludus/text/font_system.h>
 
 #include <ludus/graphics/renderer/render_graph.hpp>
 #include <ludus/graphics/renderer/render_graph_activation.hpp>
@@ -69,6 +70,7 @@ private:
         DaylightZero,
         FuelFull,
         FuelSpent,
+        FuelZero,
         RouteShort,
         RouteLong,
         PlayerRestNeeded,
@@ -118,6 +120,7 @@ private:
         ChapterGroupBlocked,
         DayOne,
         DayTwo,
+        DayThree,
         ReservedZero,
         ReservedOne,
         ReservedTwo,
@@ -168,6 +171,9 @@ private:
         CompanionBlocked,
         GirlBlocked,
         GroupWaiting,
+        AsciiLower,
+        AsciiUpper,
+        AsciiPunctuation,
         Count,
     };
 
@@ -182,6 +188,7 @@ private:
 
     struct HudState final
     {
+        ShelterText Shelter{};
         uint32 Width = 0;
         uint32 Height = 0;
         PointerState Pointer = PointerState::Free;
@@ -224,6 +231,9 @@ private:
     [[nodiscard]] bool initializeText(std::span<const uint8> fontBytes, const GirlDialogue& dialogue) noexcept;
     [[nodiscard]] rhi::RasterStatus updateScene(const Player& player, const TrailState* trailOrNull) noexcept;
     [[nodiscard]] bool updateHud(const HudState& hud) noexcept;
+    [[nodiscard]] bool publishHud(const HudState& hud) noexcept;
+    [[nodiscard]] bool
+    appendReportLine(std::string_view line, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
     [[nodiscard]] static Label getCompanionLabel(const HudState& hud) noexcept;
     [[nodiscard]] bool
     appendLabel(Label label, math::Vector2 baseline, math::Vector4 color, const HudState& hud) noexcept;
@@ -284,6 +294,9 @@ private:
     renderer::Snapshot mRoom{};
     bool mIsSwitchOn = false;
     TextRun mLabels[LABEL_COUNT]{};
+    ludus::text::FontSystem* mFontSystemOrNull = nullptr;
+    ludus::text::FontId mFont;
+    graphics_text::CoverageAtlas mCoverage;
     rhi::TextureHandle mAtlas{};
     HudState mHud{};
 };
