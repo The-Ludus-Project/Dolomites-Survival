@@ -79,6 +79,8 @@ target_sources(Dolomites_Survival PRIVATE "${trail_raster_RUNTIME_PACKAGE}")
 
 include(CTest)
 if(BUILD_TESTING)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME dolomites_vegetation COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/vegetation_tests.py")
     add_executable(dolomites_room_tests tests/room_tests.cpp)
     target_link_libraries(dolomites_room_tests PRIVATE dolomites_room)
     target_compile_options(dolomites_room_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)

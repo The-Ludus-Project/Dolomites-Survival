@@ -7,3 +7,6 @@
 /assets/.scene-writer.lock
 # macOS Finder metadata.
 .DS_Store
+
+# Python authoring and verification caches.
+__pycache__/

@@ -7,6 +7,8 @@ import random
 import struct
 import zlib
 
+from lagazuoi_vegetation import add_vegetation
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/terrain"
 RADIUS = 9000
@@ -340,6 +342,12 @@ def main():
     stitch_normals(scenery, patch)
     image = read_albedo(ASSETS / "lagazuoi-patch-albedo.png")
     details, swatches = place_details(heights)
+    world = json.loads((ROOT / "authoring/trail.world.json").read_text())
+    bindings = json.loads((ROOT / "authoring/trail.runtime.json").read_text())
+    placement, = (entity["scene"]["position"] for entity in world["entities"]
+                  if entity["id"] == bindings["landscape_details"])
+    vegetation = add_vegetation(scenery, heights, details, swatches, sample_height, placement)
+    (ASSETS / "lagazuoi-vegetation.json").write_text(json.dumps(vegetation, indent=2) + "\n")
     atlas = bake_atlas([patch, *scenery], image)
     result = write_glb(copyright_text, scenery, details, atlas, swatches)
     (ASSETS / "lagazuoi-winter-environment.glb").write_bytes(result)
