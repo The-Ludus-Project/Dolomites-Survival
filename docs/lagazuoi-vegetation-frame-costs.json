@@ -1,0 +1,285 @@
+{
+  "baseline_commit": "f947f94041da6942bdc80343ff726d0977af7709",
+  "sdk_revision": "cbd847a7cf90e3301be169186d75d43cba7572ec",
+  "hardware": {
+    "gpu": "Apple M5 (8 cores)",
+    "os": "macOS 26.6",
+    "profile": "arm64 macOS Development",
+    "compiler": "Clang 23.1.3"
+  },
+  "method": {
+    "extent_pixels": [
+      1280,
+      720
+    ],
+    "vertical_fov_radians": 1.13,
+    "near_metres": 0.06,
+    "far_metres": 14000,
+    "warmup_frames": 120,
+    "gpu_samples_per_run": 300,
+    "repetitions_per_camera_and_state": 3,
+    "order": "before/after, after/before, before/after",
+    "hud": "hidden in both fixtures",
+    "simulation": "fixed camera; ordinary gameplay replays validated separately",
+    "timing": "RHI completed GPU frame probes; CPU wall time around Draw preparation/submission",
+    "readback": "after measured samples; RGBA8 ToneMap export is already display encoded"
+  },
+  "cameras": {
+    "valley": {
+      "eye": [
+        -1740,
+        -620,
+        -950
+      ],
+      "target": [
+        -2250,
+        -785,
+        -1800
+      ],
+      "yaw": 0.5404195002705842,
+      "pitch": -0.16494224674581964,
+      "fov": 1.13,
+      "near": 0.06,
+      "far": 14000,
+      "width": 1280,
+      "height": 720
+    },
+    "ridge": {
+      "eye": [
+        7,
+        4,
+        5
+      ],
+      "target": [
+        0,
+        0,
+        -16
+      ],
+      "yaw": 0.3217505543966422,
+      "pitch": -0.17877241775981348,
+      "fov": 1.13,
+      "near": 0.06,
+      "far": 14000,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "scene_draws": {
+    "before": 14,
+    "after": 14,
+    "combined_landscape_details_before": 1,
+    "combined_landscape_details_after": 1
+  },
+  "detail_geometry": {
+    "before_vertices": 3288,
+    "before_triangles": 1096,
+    "after_vertices": 355857,
+    "after_triangles": 118619
+  },
+  "runs": [
+    {
+      "state": "before",
+      "view": "valley",
+      "trial": 1,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.270214176666666,
+        "median_ms": 12.20775,
+        "p95_ms": 13.9905
+      },
+      "cpu": {
+        "count": 302,
+        "mean_ms": 2.821716476821192,
+        "median_ms": 2.6545620000000003,
+        "p95_ms": 5.262125
+      }
+    },
+    {
+      "state": "after",
+      "view": "valley",
+      "trial": 1,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.217749863333333,
+        "median_ms": 11.923625,
+        "p95_ms": 14.074542
+      },
+      "cpu": {
+        "count": 305,
+        "mean_ms": 2.7871852524590164,
+        "median_ms": 2.620375,
+        "p95_ms": 5.186708
+      }
+    },
+    {
+      "state": "after",
+      "view": "valley",
+      "trial": 2,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.742341666666666,
+        "median_ms": 12.6591875,
+        "p95_ms": 14.02425
+      },
+      "cpu": {
+        "count": 301,
+        "mean_ms": 2.168262700996678,
+        "median_ms": 2.513584,
+        "p95_ms": 3.117625
+      }
+    },
+    {
+      "state": "before",
+      "view": "valley",
+      "trial": 2,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.692553216666667,
+        "median_ms": 12.751625,
+        "p95_ms": 14.00375
+      },
+      "cpu": {
+        "count": 307,
+        "mean_ms": 2.2073717752442996,
+        "median_ms": 2.508458,
+        "p95_ms": 3.297125
+      }
+    },
+    {
+      "state": "before",
+      "view": "valley",
+      "trial": 3,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 11.804689286666667,
+        "median_ms": 11.6655415,
+        "p95_ms": 13.777042
+      },
+      "cpu": {
+        "count": 306,
+        "mean_ms": 3.5563353725490194,
+        "median_ms": 2.950521,
+        "p95_ms": 5.304625
+      }
+    },
+    {
+      "state": "after",
+      "view": "valley",
+      "trial": 3,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 11.842474986666666,
+        "median_ms": 11.9363335,
+        "p95_ms": 12.399083
+      },
+      "cpu": {
+        "count": 300,
+        "mean_ms": 3.0127227666666667,
+        "median_ms": 2.7513335,
+        "p95_ms": 5.0975
+      }
+    },
+    {
+      "state": "before",
+      "view": "ridge",
+      "trial": 1,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.724657496666667,
+        "median_ms": 12.461833500000001,
+        "p95_ms": 14.172375
+      },
+      "cpu": {
+        "count": 304,
+        "mean_ms": 2.1734734243421054,
+        "median_ms": 2.459917,
+        "p95_ms": 5.072584
+      }
+    },
+    {
+      "state": "after",
+      "view": "ridge",
+      "trial": 1,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.80858182,
+        "median_ms": 12.82425,
+        "p95_ms": 14.267
+      },
+      "cpu": {
+        "count": 303,
+        "mean_ms": 2.109918462046205,
+        "median_ms": 2.442459,
+        "p95_ms": 3.072042
+      }
+    },
+    {
+      "state": "after",
+      "view": "ridge",
+      "trial": 2,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.55744903,
+        "median_ms": 12.617396,
+        "p95_ms": 14.238875
+      },
+      "cpu": {
+        "count": 307,
+        "mean_ms": 2.4776327557003257,
+        "median_ms": 2.595166,
+        "p95_ms": 5.172625
+      }
+    },
+    {
+      "state": "before",
+      "view": "ridge",
+      "trial": 2,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 11.76352417,
+        "median_ms": 11.729812500000001,
+        "p95_ms": 13.718375
+      },
+      "cpu": {
+        "count": 305,
+        "mean_ms": 3.331403531147541,
+        "median_ms": 2.797667,
+        "p95_ms": 5.292875
+      }
+    },
+    {
+      "state": "before",
+      "view": "ridge",
+      "trial": 3,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 11.832675293333333,
+        "median_ms": 11.9023545,
+        "p95_ms": 12.462625
+      },
+      "cpu": {
+        "count": 303,
+        "mean_ms": 3.0767115313531352,
+        "median_ms": 2.736625,
+        "p95_ms": 5.141625
+      }
+    },
+    {
+      "state": "after",
+      "view": "ridge",
+      "trial": 3,
+      "gpu": {
+        "count": 300,
+        "mean_ms": 12.3852596,
+        "median_ms": 12.3176875,
+        "p95_ms": 14.184292
+      },
+      "cpu": {
+        "count": 303,
+        "mean_ms": 2.687480379537954,
+        "median_ms": 2.570333,
+        "p95_ms": 5.255792
+      }
+    }
+  ]
+}
