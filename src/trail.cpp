@@ -50,6 +50,22 @@ constexpr math::Vector3d COMPANION_BRACE_OFFSET_WORLD{-0.48, 0, 0.76};
     return feetWorld.X < 0 ? Route::Short : Route::Long;
 }
 
+[[nodiscard]] LedgeOutcome DescribeStepOutcome(StepUpResult result) noexcept
+{
+    switch (result)
+    {
+        case StepUpResult::Accepted:
+            return LedgeOutcome::Clear;
+        case StepUpResult::ObstructedPath:
+            return LedgeOutcome::PathBlocked;
+        case StepUpResult::ObstructedLanding:
+            return LedgeOutcome::LandingBlocked;
+        case StepUpResult::QueryFailed:
+            return LedgeOutcome::QueryFailed;
+    }
+    return LedgeOutcome::QueryFailed;
+}
+
 [[nodiscard]] bool WalkActor(const Room& room,
                              math::Vector3d targetWorld,
                              math::Vector3d& inoutFeetWorld,
@@ -112,6 +128,7 @@ void Trail::Reset(const Room& room, Player& outPlayer) noexcept
     mApproachWaypoint = 0;
     mRouteWaypoint = 0;
     mLastStepResult = StepUpResult::Accepted;
+    mLastLedgeRequest = LedgeOutcome::None;
     mFollowGeneration = 0;
     mCompanionVerticalSpeed = 0;
     mGirlVerticalSpeed = 0;
@@ -126,6 +143,41 @@ void Trail::Reset(const Room& room, Player& outPlayer) noexcept
 const TrailState& Trail::GetState() const noexcept
 {
     return mState;
+}
+
+bool Trail::tryGetLedgeLanding(const Room& room, const Player& player, math::Vector3d& outLandingWorld) const noexcept
+{
+    return mState.Phase == ChapterPhase::FirstLeg && mState.HasResolvedShutter() == true &&
+           mState.SelectedRoute == Route::Undecided &&
+           room.GetLedge().TryGetLanding(player.FeetWorld, outLandingWorld) == true;
+}
+
+bool Trail::canStepWithCurrentLoad(const Room& room) const noexcept
+{
+    return mState.Holder != BagHolder::Player || room.GetProfile(mState.Profile).canStepWithBag == true;
+}
+
+LedgePreview Trail::PreviewLedge(const Room& room, const Player& player) const noexcept
+{
+    LedgePreview preview;
+    if (tryGetLedgeLanding(room, player, preview.LandingWorld) == false)
+    {
+        return preview;
+    }
+    if (canStepWithCurrentLoad(room) == false)
+    {
+        preview.Outcome = LedgeOutcome::NeedsFreeHand;
+        return preview;
+    }
+    // Probe the game's current collider and body on a copy. Only Step can commit the route.
+    Player candidate = player;
+    preview.Outcome = DescribeStepOutcome(room.TryStepUp(preview.LandingWorld, candidate));
+    return preview;
+}
+
+LedgeOutcome Trail::GetLastLedgeRequest() const noexcept
+{
+    return mLastLedgeRequest;
 }
 
 void Trail::resolveShutter(ShutterPhase outcome) noexcept
@@ -882,6 +934,7 @@ bool Trail::Step(const Room& room,
                  std::optional<PlayableProfile> profileSelection,
                  BagExchangeAction bagAction) noexcept
 {
+    mLastLedgeRequest = LedgeOutcome::None;
     if (controls.shouldReset == true)
     {
         Reset(room, inoutPlayer);
@@ -945,22 +998,26 @@ bool Trail::Step(const Room& room,
 
     mState.Hint = TrailHint::ContinueRoute;
     math::Vector3d landingWorld;
-    const bool isAtStep = mState.SelectedRoute == Route::Undecided &&
-                          room.GetLedge().TryGetLanding(inoutPlayer.FeetWorld, landingWorld) == true;
+    const bool isAtStep = tryGetLedgeLanding(room, inoutPlayer, landingWorld);
     if (isAtStep == false)
     {
         mLastStepResult = StepUpResult::Accepted;
     }
     const bool isCarryingBag = mState.Holder == BagHolder::Player;
-    if (isAtStep == true && isCarryingBag == true && room.GetProfile(mState.Profile).canStepWithBag == false)
+    if (isAtStep == true && canStepWithCurrentLoad(room) == false)
     {
         mState.Hint = TrailHint::NeedsFreeHand;
+        if (controls.shouldInteract == true)
+        {
+            mLastLedgeRequest = LedgeOutcome::NeedsFreeHand;
+        }
     }
     else if (isAtStep == true)
     {
         if (controls.shouldInteract == true)
         {
             mLastStepResult = room.TryStepUp(landingWorld, inoutPlayer);
+            mLastLedgeRequest = DescribeStepOutcome(mLastStepResult);
             if (mLastStepResult == StepUpResult::QueryFailed)
             {
                 return false;

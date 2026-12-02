@@ -89,6 +89,10 @@ if(BUILD_TESTING)
     target_link_libraries(dolomites_trail_tests PRIVATE dolomites_room)
     target_compile_options(dolomites_trail_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
     add_test(NAME dolomites_trail COMMAND dolomites_trail_tests "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_ledge_preview
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/prepare_blocked_ledge.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/blocked-ledge-fixture"
+            --test "$<TARGET_FILE:dolomites_trail_tests>")
     add_test(NAME dolomites_recovery COMMAND dolomites_trail_tests --recovery "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME dolomites_girl COMMAND dolomites_trail_tests --girl "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME dolomites_girl_reset COMMAND dolomites_trail_tests --girl-reset "${CMAKE_CURRENT_SOURCE_DIR}")

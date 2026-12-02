@@ -113,6 +113,22 @@ enum class TrailHint : uint8
     GroupBlocked,
 };
 
+enum class LedgeOutcome : uint8
+{
+    None,
+    NeedsFreeHand,
+    Clear,
+    PathBlocked,
+    LandingBlocked,
+    QueryFailed,
+};
+
+struct LedgePreview final
+{
+    LedgeOutcome Outcome = LedgeOutcome::None;
+    math::Vector3d LandingWorld{};
+};
+
 enum class ChapterPhase : uint8
 {
     FirstLeg,
@@ -266,8 +282,16 @@ public:
                             std::optional<PlayableProfile> profileSelection = std::nullopt,
                             BagExchangeAction bagAction = BagExchangeAction::None) noexcept;
     [[nodiscard]] const TrailState& GetState() const noexcept;
+    /// Evaluate the current approach and bag rule without advancing the player or the trail.
+    [[nodiscard]] LedgePreview PreviewLedge(const Room& room, const Player& player) const noexcept;
+    /// Outcome of the explicit ledge request on the last tick, or None if there was no request.
+    [[nodiscard]] LedgeOutcome GetLastLedgeRequest() const noexcept;
 
 private:
+    [[nodiscard]] bool tryGetLedgeLanding(const Room& room,
+                                          const Player& player,
+                                          math::Vector3d& outLandingWorld) const noexcept;
+    [[nodiscard]] bool canStepWithCurrentLoad(const Room& room) const noexcept;
     [[nodiscard]] bool updateShelter(const Room& room, const Controls& controls, const Player& player) noexcept;
     void resolveShutter(ShutterPhase outcome) noexcept;
     void updateBagExchange(const Room& room,
@@ -309,5 +333,6 @@ private:
     float64 mCompanionVerticalSpeed = 0;
     float64 mGirlVerticalSpeed = 0;
     StepUpResult mLastStepResult = StepUpResult::Accepted;
+    LedgeOutcome mLastLedgeRequest = LedgeOutcome::None;
 };
 } // namespace dolomites
