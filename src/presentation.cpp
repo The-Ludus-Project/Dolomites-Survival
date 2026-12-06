@@ -194,6 +194,26 @@ constexpr uint32 FACE_INDICES[QUAD_INDEX_COUNT]{0, 1, 2, 0, 2, 3};
     outView.Depth = renderer::DepthConvention::ReverseZ;
     return true;
 }
+
+[[nodiscard]] std::optional<math::Vector2> ProjectLedgeMarker(const math::Matrix4& worldToClip,
+                                                             math::Vector3d landingWorld,
+                                                             uint32 width,
+                                                             uint32 height) noexcept
+{
+    constexpr float32 SURFACE_OFFSET_METRES = 0.04F;
+    const math::Vector4 landingClip = worldToClip * math::Vector4{static_cast<float32>(landingWorld.X),
+                                                                static_cast<float32>(landingWorld.Y) +
+                                                                    SURFACE_OFFSET_METRES,
+                                                                static_cast<float32>(landingWorld.Z),
+                                                                1};
+    if (landingClip.W <= 0 || math::Abs(landingClip.X) > landingClip.W ||
+        math::Abs(landingClip.Y) > landingClip.W || landingClip.Z < 0 || landingClip.Z > landingClip.W)
+    {
+        return std::nullopt;
+    }
+    return math::Vector2{(1 + landingClip.X / landingClip.W) * 0.5F * static_cast<float32>(width),
+                         (1 - landingClip.Y / landingClip.W) * 0.5F * static_cast<float32>(height)};
+}
 } // namespace
 
 Presentation::~Presentation()
@@ -605,6 +625,13 @@ bool Presentation::initializeText(std::span<const uint8> fontBytes, const GirlDi
         "Companion blocked. Return and regroup with H.",
         "Girl blocked. Return and regroup with H.",
         "Group waiting. H Continue along the authored passage",
+        "Free hand. E Step up to the mark. P Hide preview.",
+        "E Step up to the mark with the bag. P Hide preview.",
+        "Need a free hand. Hand off the bag or take the long route.",
+        "The body path is blocked. Take the long route.",
+        "The landing is blocked. Take the long route.",
+        "Free hand, but the landing is blocked. Take the long route.",
+        "Landing preview unavailable. Try again or take the long route.",
         "abcdefghijklmnopqrstuvwxyz0123456789",
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
         " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
@@ -721,6 +748,27 @@ Presentation::Label Presentation::getCompanionLabel(const HudState& hud) noexcep
             return Label::TrailFork;
     }
     return Label::TrailFork;
+}
+
+Presentation::Label Presentation::getLedgePreviewLabel(LedgeOutcome outcome, BagHolder holder) noexcept
+{
+    switch (outcome)
+    {
+        case LedgeOutcome::Clear:
+            return holder == BagHolder::Player ? Label::LedgePreviewWithBag : Label::LedgePreviewFreeHand;
+        case LedgeOutcome::NeedsFreeHand:
+            return Label::LedgePreviewNeedHand;
+        case LedgeOutcome::PathBlocked:
+            return Label::LedgePreviewPathBlocked;
+        case LedgeOutcome::LandingBlocked:
+            return holder == BagHolder::Companion ? Label::LedgePreviewLandingBlockedWithFreeHand
+                                                 : Label::LedgePreviewLandingBlocked;
+        case LedgeOutcome::QueryFailed:
+            return Label::LedgePreviewQueryFailed;
+        case LedgeOutcome::None:
+            return Label::Count;
+    }
+    return Label::Count;
 }
 
 bool Presentation::updateHud(const HudState& hud) noexcept
@@ -938,6 +986,31 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     };
     constexpr float32 PROMPT_OFFSET = 47;
     const float32 promptTop = centerY + PROMPT_OFFSET;
+    const bool shouldShowLedgePreview = hud.Pointer == PointerState::Captured &&
+                                        hud.LedgePreviewOutcome != LedgeOutcome::None &&
+                                        hasGirlReply == false && hasCompanionReply == false;
+    if (shouldShowLedgePreview == true)
+    {
+        prompt = getLedgePreviewLabel(hud.LedgePreviewOutcome, hud.Holder);
+        if (hud.LedgeMarkerPixel.has_value() == true)
+        {
+            constexpr float32 MARKER_RADIUS_PIXELS = 8;
+            constexpr float32 MARKER_STROKE_PIXELS = 2;
+            constexpr math::Vector4 BLOCKED_MARKER_COLOR{1, 0.68F, 0.30F, 1};
+            const math::Vector2 centerPixel = *hud.LedgeMarkerPixel;
+            const math::Vector4 markerColor =
+                hud.LedgePreviewOutcome == LedgeOutcome::Clear ? SWITCH_ON_COLOR : BLOCKED_MARKER_COLOR;
+            if (addPanel({centerPixel.X - MARKER_RADIUS_PIXELS, centerPixel.Y - MARKER_STROKE_PIXELS,
+                          centerPixel.X + MARKER_RADIUS_PIXELS, centerPixel.Y + MARKER_STROKE_PIXELS},
+                         markerColor) == false ||
+                addPanel({centerPixel.X - MARKER_STROKE_PIXELS, centerPixel.Y - MARKER_RADIUS_PIXELS,
+                          centerPixel.X + MARKER_STROKE_PIXELS, centerPixel.Y + MARKER_RADIUS_PIXELS},
+                         markerColor) == false)
+            {
+                return false;
+            }
+        }
+    }
     if (addCenteredBanner(prompt, promptTop) == false)
     {
         return false;
@@ -994,11 +1067,13 @@ bool Presentation::updateHud(const HudState& hud) noexcept
     }
     if (hud.Pointer == PointerState::Captured)
     {
-        const bool canInteract = hud.Hint == TrailHint::TalkToGirl || hud.Girl.hasPendingChoice == true ||
-                                 canOpenHandoff == true || hud.hasPendingHandoff == true ||
-                                 hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::LoadedStepUp ||
-                                 hud.Hint == TrailHint::CollectCord || hud.Hint == TrailHint::BraceShutter ||
-                                 hud.Hint == TrailHint::AskCompanionToBrace;
+        const bool hasInteraction = hud.Hint == TrailHint::TalkToGirl || hud.Girl.hasPendingChoice == true ||
+                                    canOpenHandoff == true || hud.hasPendingHandoff == true ||
+                                    hud.Hint == TrailHint::StepUp || hud.Hint == TrailHint::LoadedStepUp ||
+                                    hud.Hint == TrailHint::CollectCord || hud.Hint == TrailHint::BraceShutter ||
+                                    hud.Hint == TrailHint::AskCompanionToBrace;
+        const bool canInteract = shouldShowLedgePreview == true ? hud.LedgePreviewOutcome == LedgeOutcome::Clear
+                                                               : hasInteraction;
         const math::Vector4 aim =
             canInteract == true ? SWITCH_ON_COLOR : (hud.isLookingAtSwitch == true ? switchColor : TEXT);
         if (addPanel({centerX - CROSSHAIR_RADIUS,
@@ -1241,6 +1316,7 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
 
 FrameResult Presentation::Draw(const Player& player,
                                const TrailState* trailOrNull,
+                               const LedgePreview& ledgePreview,
                                PointerState pointer,
                                uint32 width,
                                uint32 height) noexcept
@@ -1301,7 +1377,16 @@ FrameResult Presentation::Draw(const Player& player,
         hud.isGroupHeld = trailOrNull->isGroupHeld;
     }
     renderer::ViewDescription viewDescription;
-    if (ComputeView(player, width, height, mFarMetres, viewDescription) == false || updateHud(hud) == false)
+    if (ComputeView(player, width, height, mFarMetres, viewDescription) == false)
+    {
+        return FrameResult::Failed;
+    }
+    if (ledgePreview.Outcome != LedgeOutcome::None && pointer == PointerState::Captured)
+    {
+        hud.LedgePreviewOutcome = ledgePreview.Outcome;
+        hud.LedgeMarkerPixel = ProjectLedgeMarker(viewDescription.WorldToClip, ledgePreview.LandingWorld, width, height);
+    }
+    if (updateHud(hud) == false)
     {
         return FrameResult::Failed;
     }

@@ -194,6 +194,70 @@ void TracePlaytest(uint64 step,
     inoutPrevious = record;
 }
 
+const char* GetLedgeOutcomeName(LedgeOutcome outcome) noexcept
+{
+    switch (outcome)
+    {
+        case LedgeOutcome::None:
+            return "none";
+        case LedgeOutcome::NeedsFreeHand:
+            return "needs-free-hand";
+        case LedgeOutcome::Clear:
+            return "clear";
+        case LedgeOutcome::PathBlocked:
+            return "path-blocked";
+        case LedgeOutcome::LandingBlocked:
+            return "landing-blocked";
+        case LedgeOutcome::QueryFailed:
+            return "query-failed";
+    }
+    return "unknown";
+}
+
+bool IsLedgeHint(TrailHint hint) noexcept
+{
+    return hint == TrailHint::StepUp || hint == TrailHint::LoadedStepUp || hint == TrailHint::NeedsFreeHand ||
+           hint == TrailHint::StepPathBlocked || hint == TrailHint::LandingBlocked;
+}
+
+void TraceLedge(uint64 step,
+                bool shouldShowLedgePreview,
+                TrailHint previousHint,
+                const LedgePreview& previousPreview,
+                const Trail& trail,
+                const LedgePreview& preview,
+                const Player& player) noexcept
+{
+    const TrailState& state = trail.GetState();
+    const LedgeOutcome request = trail.GetLastLedgeRequest();
+    const bool hasHintChanged = previousHint != state.Hint &&
+                                (IsLedgeHint(previousHint) == true || IsLedgeHint(state.Hint) == true);
+    if (hasHintChanged == false && request == LedgeOutcome::None && preview.Outcome == previousPreview.Outcome)
+    {
+        return;
+    }
+    const math::Vector3d targetWorld =
+        preview.Outcome != LedgeOutcome::None ? preview.LandingWorld : previousPreview.LandingWorld;
+    std::printf("ledge-playtest tick=%llu seconds=%.2f variant=%s bag=%s hint=%u previous-hint=%u "
+                "preview=%s previous-preview=%s request=%s feet=(%.3f,%.3f,%.3f) target=(%.3f,%.3f,%.3f)\n",
+                static_cast<unsigned long long>(step),
+                static_cast<float64>(step) * TICK_SECONDS,
+                shouldShowLedgePreview == true ? "preview" : "prompt",
+                state.Holder == BagHolder::Player ? "player" : "companion",
+                static_cast<unsigned>(state.Hint),
+                static_cast<unsigned>(previousHint),
+                GetLedgeOutcomeName(preview.Outcome),
+                GetLedgeOutcomeName(previousPreview.Outcome),
+                request == LedgeOutcome::Clear ? "completed" : GetLedgeOutcomeName(request),
+                player.FeetWorld.X,
+                player.FeetWorld.Y,
+                player.FeetWorld.Z,
+                targetWorld.X,
+                targetWorld.Y,
+                targetWorld.Z);
+    std::fflush(stdout);
+}
+
 enum class Action : input::ActionId
 {
     Forward,
@@ -214,6 +278,7 @@ enum class Action : input::ActionId
     NextReportPage,
     HoldGroup,
     Regroup,
+    ToggleLedgePreview,
 };
 
 constexpr input::Binding BINDINGS[]{
@@ -223,6 +288,7 @@ constexpr input::Binding BINDINGS[]{
     { .Action = static_cast<input::ActionId>(Action::Overnight), .PhysicalKey = input::Key::KeyN },
     { .Action = static_cast<input::ActionId>(Action::HoldGroup), .PhysicalKey = input::Key::KeyX },
     { .Action = static_cast<input::ActionId>(Action::Regroup), .PhysicalKey = input::Key::KeyH },
+    { .Action = static_cast<input::ActionId>(Action::ToggleLedgePreview), .PhysicalKey = input::Key::KeyP },
     {
         .Action = static_cast<input::ActionId>(Action::Forward),
         .Kind = input::ActionKind::Axis1D,
@@ -326,6 +392,11 @@ public:
     [[nodiscard]] PointerState GetPointerState() const noexcept
     {
         return mPointer;
+    }
+
+    [[nodiscard]] bool ShouldToggleLedgePreview() const noexcept
+    {
+        return mPointer == PointerState::Captured && getAction(Action::ToggleLedgePreview).Pressed == true;
     }
 
     [[nodiscard]] std::optional<PlayableProfile> GetProfileSelection() const noexcept
@@ -516,7 +587,7 @@ void InstallQuitMenu(const platform::NativeWindowInfo& native) noexcept
     NSApp.mainMenu = bar;
 }
 
-int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
+int Run(Level level, bool shouldTrace, bool shouldTracePlaytest, bool shouldShowLedgePreview) noexcept
 {
     Room room;
     const bool isTrail = level == Level::Trail;
@@ -593,6 +664,8 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
 
     Player player;
     Trail trail;
+    LedgePreview ledgePreview;
+    bool isPreviewDismissed = false;
     std::optional<PlaytestRecord> previousPlaytestRecord;
     if (isTrail == true)
     {
@@ -668,6 +741,8 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
                 }
                 const std::optional<PlayableProfile> profileSelection = inputBridge.GetProfileSelection();
                 const BagExchangeAction bagAction = inputBridge.GetBagExchangeAction();
+                const TrailHint previousHint = trail.GetState().Hint;
+                const LedgePreview previousPreview = ledgePreview;
                 if ((isTrail == true ? trail.Step(room, controls, player, profileSelection, bagAction)
                                      : room.Step(controls, player)) == false)
                 {
@@ -677,6 +752,26 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
                     return 1;
                 }
                 const TrailState& state = trail.GetState();
+                // Thanks to Muresan, McIntosh and Hornbæk, "Using Feedforward to Reveal Interaction Possibilities
+                // in Virtual Reality" (https://doi.org/10.1145/3603623), for the action and outcome preview.
+                // This cue marks the expected footing while keeping the authored World and player pose intact.
+                if (isTrail == true && shouldShowLedgePreview == true)
+                {
+                    ledgePreview = trail.PreviewLedge(room, player);
+                    if (ledgePreview.Outcome == LedgeOutcome::None)
+                    {
+                        isPreviewDismissed = false;
+                    }
+                    else if (inputBridge.ShouldToggleLedgePreview() == true)
+                    {
+                        isPreviewDismissed = isPreviewDismissed == false;
+                    }
+                    if (isPreviewDismissed == true || inputBridge.GetPointerState() != PointerState::Captured ||
+                        state.Exchange.Reply != CompanionReply::None || state.GirlExchangeState.Reply != GirlReply::None)
+                    {
+                        ledgePreview = {};
+                    }
+                }
                 const bool hasShutterChanged = state.Shutter != previousShutter;
                 if (hasShutterChanged == true && state.Shutter == ShutterPhase::Gust)
                 {
@@ -690,6 +785,7 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
                 if (isTrail == true && shouldTracePlaytest == true)
                 {
                     TracePlaytest(step, state, controls.shouldReset, previousPlaytestRecord);
+                    TraceLedge(step, shouldShowLedgePreview, previousHint, previousPreview, trail, ledgePreview, player);
                 }
                 if (shouldTrace == true)
                 {
@@ -729,6 +825,7 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest) noexcept
             const platform::NativeWindowInfo native = window->GetNativeWindowInfo();
             const FrameResult frame = presentation.Draw(player,
                                                         isTrail == true ? &trail.GetState() : nullptr,
+                                                        ledgePreview,
                                                         inputBridge.GetPointerState(),
                                                         native.Width,
                                                         native.Height);
@@ -754,6 +851,7 @@ int main(int argc, const char* argv[])
 {
     bool shouldTrace = false;
     bool shouldTracePlaytest = false;
+    bool shouldShowLedgePreview = false;
     dolomites::Level level = dolomites::Level::Trail;
     for (int index = 1; index < argc; ++index)
     {
@@ -770,14 +868,19 @@ int main(int argc, const char* argv[])
         {
             level = dolomites::Level::TestRoom;
         }
+        else if (argument == "--ledge-preview")
+        {
+            shouldShowLedgePreview = true;
+        }
         else
         {
-            std::fprintf(stderr, "Usage: Dolomites_Survival [--test-room] [--trace-input] [--trace-playtest]\n");
+            std::fprintf(stderr,
+                         "Usage: Dolomites_Survival [--test-room] [--trace-input] [--trace-playtest] [--ledge-preview]\n");
             return 2;
         }
     }
     @autoreleasepool
     {
-        return dolomites::Run(level, shouldTrace, shouldTracePlaytest);
+        return dolomites::Run(level, shouldTrace, shouldTracePlaytest, shouldShowLedgePreview);
     }
 }

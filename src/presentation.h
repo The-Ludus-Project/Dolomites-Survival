@@ -9,6 +9,7 @@
 #include <ludus/graphics/rhi/device.h>
 #include <ludus/graphics/text/coverage_atlas.hpp>
 
+#include <optional>
 #include <span>
 
 namespace dolomites
@@ -42,6 +43,7 @@ public:
                                   std::span<const uint8> trailGraphBytes) noexcept;
     [[nodiscard]] FrameResult Draw(const Player& player,
                                    const TrailState* trailOrNull,
+                                   const LedgePreview& ledgePreview,
                                    PointerState pointer,
                                    uint32 width,
                                    uint32 height) noexcept;
@@ -171,6 +173,13 @@ private:
         CompanionBlocked,
         GirlBlocked,
         GroupWaiting,
+        LedgePreviewFreeHand,
+        LedgePreviewWithBag,
+        LedgePreviewNeedHand,
+        LedgePreviewPathBlocked,
+        LedgePreviewLandingBlocked,
+        LedgePreviewLandingBlockedWithFreeHand,
+        LedgePreviewQueryFailed,
         AsciiLower,
         AsciiUpper,
         AsciiPunctuation,
@@ -220,9 +229,13 @@ private:
         bool hasRaisedGirlRestCue = false;
         bool doesGirlNeedRest = false;
         bool isGroupHeld = false;
+        LedgeOutcome LedgePreviewOutcome = LedgeOutcome::None;
+        std::optional<math::Vector2> LedgeMarkerPixel{};
 
         [[nodiscard]] bool operator==(const HudState&) const noexcept = default;
     };
+
+    [[nodiscard]] static Label getLedgePreviewLabel(LedgeOutcome outcome, BagHolder holder) noexcept;
 
     [[nodiscard]] bool initializeRoom(const Room& room) noexcept;
     [[nodiscard]] bool initializeTrail(const Room& room, std::span<const uint8> graphBytes) noexcept;

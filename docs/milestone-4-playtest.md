@@ -50,3 +50,61 @@ Copy one row per participant into the issue or a local notes file. Use participa
 | | | | | | |
 
 Record the game commit, SDK revision, and links to any resulting bugs with the notes. If players miss a choice, clarify the cue where they stalled. If they recognize the choices but see one clear winner, adjust the cost or consequence they reported. Repeat the affected sequence with fresh players after a pacing or tradeoff change before expanding the chapter.
+
+## Compare the assisted-ledge cues
+
+Use the same Widow profile, pinned SDK, and authored first leg in both conditions.
+Assign fresh players to the existing prompt or the optional preview. Keep the
+normal camera and movement controls. The preview marks the intended footing and
+reports why the step is unavailable when the bag or collision prevents it.
+Press **P** near the ledge to dismiss or restore it. Walking out of range clears it.
+An **E** press runs the usual step request.
+
+From the game checkout, build the native app as above and generate the second
+World for the collision-denial condition. It uses the same ledge and moves a
+thin obstruction onto the landing in the copied World. End this trial at the
+first hut. The original World is used for the regular playthrough.
+
+```sh
+playtest_app="$PWD/out/build/macos-clang-development/Dolomites_Survival.app"
+binary="$playtest_app/Contents/MacOS/Dolomites_Survival"
+playtest_notes="$(mktemp -d)"
+blocked_world="$(mktemp -d)"
+python3 tests/prepare_blocked_ledge.py "$PWD" "$blocked_world"
+
+# Run the assigned condition once per fresh encounter.
+(cd "$playtest_notes" && "$binary" --trace-playtest > prompt.log 2>&1)
+(cd "$playtest_notes" && "$binary" --trace-playtest --ledge-preview > preview.log 2>&1)
+
+# Run the assigned variant in the blocked-landing condition.
+(cd "$blocked_world" && "$binary" --trace-playtest > blocked-prompt.log 2>&1)
+(cd "$blocked_world" && "$binary" --trace-playtest --ledge-preview > blocked-preview.log 2>&1)
+```
+
+Before each request, ask the player to point to where they expect to land,
+say whether the step is available, and explain why. Include carrying the bag,
+approaching after a confirmed handoff, and a blocked landing with a free hand.
+Record any change in the player's prediction after handing over or taking back
+the bag. Record requests made when the step is unavailable and whether the
+player uses the long route.
+
+The `ledge-playtest` lines log the simulation tick, cue variant, bag holder,
+preview state, explicit request result, feet position, and preview target.
+After a successful request, `feet` gives the landed position. `target` records
+the visible preview's intended footing when the preview is active or has just
+cleared. Use observed cue timing and participant responses with the trace.
+
+| Participant and variant | Condition and bag holder | Predicted landing | Expected availability and reason | Cue seen and when | Request result and final pose | Repeats, stale cue, alternate route, or help |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
+If repeat attempts have an unclear cause, compare a neutral think-aloud
+prompt with quiet play followed by immediate review of the same sequence.
+Record whether the player missed the cue, misunderstood eligibility, or
+correctly predicted a collision denial. If the same error recurs for a clear
+reason, test one wording or placement change with a fresh player.
+
+The optional cue applies the action and outcome preview described by
+Andreea Muresan, Jess McIntosh and Kasper Hornbæk in *Using Feedforward to Reveal
+Interaction Possibilities in Virtual Reality*. [Study](https://doi.org/10.1145/3603623) ·
+[Ludus traversal acceptance](https://github.com/The-Ludus-Project/Ludus/issues/1622)

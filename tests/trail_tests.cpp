@@ -1487,6 +1487,82 @@ bool TestMovedLedge(const char* original, const char* edited) noexcept
                    "rendered ledge and collision stop move the same distance");
 }
 
+bool TestLedgePreview(const char* original, const char* obstructed) noexcept
+{
+    Playtest test;
+    Room blockedRoom;
+    if (Require(test.Level.Initialize(Level::Trail, original) && blockedRoom.Initialize(Level::Trail, obstructed),
+                "cook the original trail and the trial copy with a landing obstruction") == false ||
+        test.Tick({ .shouldReset = true }) == false || TestShutterRepair(test) == false)
+    {
+        return false;
+    }
+    const TrailState& state = test.Game.GetState();
+    const float64 stepFrontZ = test.Level.GetLedge().GetFrontWorld().Z;
+    const float64 stepApproachZ = stepFrontZ + 0.34;
+    const auto walkToLedge = [&test, stepApproachZ] {
+        return test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(SHORT_CENTER_X, stepApproachZ);
+    };
+    const auto exchangeBag = [&test] {
+        return test.WalkTo(SHORT_CENTER_X, FORK_TEST_Z) && test.WalkTo(0, FORK_TEST_Z) && test.ConfirmHandoff();
+    };
+    if (Require(test.WalkTo(0, FORK_TEST_Z) && walkToLedge() && state.Holder == BagHolder::Player,
+                "approach the authored ledge with the bag") == false)
+    {
+        return false;
+    }
+    const math::Vector3d loadedFeetWorld = test.View.FeetWorld;
+    const LedgePreview carrying = test.Game.PreviewLedge(test.Level, test.View);
+    if (Require(carrying.Outcome == LedgeOutcome::NeedsFreeHand && test.View.FeetWorld == loadedFeetWorld &&
+                    state.SelectedRoute == Route::Undecided && test.Game.GetLastLedgeRequest() == LedgeOutcome::None,
+                "a loaded Widow sees the denial before any step request or route commitment") == false ||
+        Require(test.Tick({ .shouldInteract = true }) &&
+                    test.Game.GetLastLedgeRequest() == LedgeOutcome::NeedsFreeHand &&
+                    test.View.FeetWorld == loadedFeetWorld,
+                "an explicit loaded attempt reports the same rule and preserves footing") == false ||
+        Require(exchangeBag() && test.Game.PreviewLedge(test.Level, test.View).Outcome == LedgeOutcome::None &&
+                    state.Holder == BagHolder::Companion && walkToLedge(),
+                "leaving range clears the cue and a handoff frees the hand") == false ||
+        Require(test.Game.PreviewLedge(test.Level, test.View).Outcome == LedgeOutcome::Clear && exchangeBag() &&
+                    state.Holder == BagHolder::Player && walkToLedge() &&
+                    test.Game.PreviewLedge(test.Level, test.View).Outcome == LedgeOutcome::NeedsFreeHand,
+                "the preview refreshes after handoff and after taking the bag back") == false ||
+        Require(exchangeBag() && state.Holder == BagHolder::Companion && walkToLedge(),
+                "approach the same ledge with a free hand for the obstruction comparison") == false)
+    {
+        return false;
+    }
+
+    const Player before = test.View;
+    const uint32 daylight = state.Daylight;
+    const LedgePreview clear = test.Game.PreviewLedge(test.Level, test.View);
+    const LedgePreview blocked = test.Game.PreviewLedge(blockedRoom, test.View);
+    if (Require(clear.Outcome == LedgeOutcome::Clear && blocked.Outcome == LedgeOutcome::LandingBlocked &&
+                    clear.LandingWorld == blocked.LandingWorld && test.View.FeetWorld == before.FeetWorld &&
+                    test.View.Look.Yaw == before.Look.Yaw && test.View.Look.Pitch == before.Look.Pitch &&
+                    state.Daylight == daylight && state.SelectedRoute == Route::Undecided &&
+                    test.Game.GetLastLedgeRequest() == LedgeOutcome::None,
+                "the same target refreshes from clear to blocked without moving or committing anything") == false ||
+        Require(test.Game.Step(blockedRoom, { .LookDelta = {7, 4}, .shouldInteract = true }, test.View) &&
+                    test.Game.GetLastLedgeRequest() == LedgeOutcome::LandingBlocked &&
+                    test.View.FeetWorld == before.FeetWorld && test.View.Look.Yaw != before.Look.Yaw &&
+                    state.SelectedRoute == Route::Undecided && state.Daylight == daylight,
+                "an explicit request rechecks the obstruction while look remains responsive") == false)
+    {
+        return false;
+    }
+    const float32 yaw = test.View.Look.Yaw;
+    constexpr float64 LANDING_TOLERANCE_METRES = 0.01;
+    return Require(test.Tick({ .LookDelta = {7, 4}, .shouldInteract = true }) &&
+                       test.Game.GetLastLedgeRequest() == LedgeOutcome::Clear && state.SelectedRoute == Route::Short &&
+                       test.View.FeetWorld.Z < stepFrontZ &&
+                       math::Length(test.View.FeetWorld - clear.LandingWorld) < LANDING_TOLERANCE_METRES &&
+                       test.View.Look.Yaw != yaw &&
+                       test.Game.PreviewLedge(test.Level, test.View).Outcome == LedgeOutcome::None &&
+                       test.Tick({}) && test.Game.GetLastLedgeRequest() == LedgeOutcome::None,
+                   "a new request lands at the preview marker and clears the one-shot result");
+}
+
 bool TestEditedLighting(const char* original, const char* edited) noexcept
 {
     Room first;
@@ -1516,6 +1592,10 @@ bool TestEditedLighting(const char* original, const char* edited) noexcept
 
 int main(int argumentCount, const char* arguments[])
 {
+    if (argumentCount == 4 && std::string_view{arguments[1]} == "--ledge-preview")
+    {
+        return TestLedgePreview(arguments[2], arguments[3]) == true ? 0 : 1;
+    }
     if (argumentCount == 3 &&
         (std::string_view{arguments[1]} == "--girl" || std::string_view{arguments[1]} == "--girl-blocked" ||
          std::string_view{arguments[1]} == "--girl-reset"))
