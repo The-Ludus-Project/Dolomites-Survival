@@ -1246,7 +1246,7 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
                                                     report,
                                                     &inputs,
                                                     mTrailContentRevision);
-    if (IsAccepted(updated) == false || report.IsAtmosphereOmitted == true ||
+    if (IsAccepted(updated) == false || report.UnrenderedWorldFeatures != 0 ||
         WaitForRaster("Trail raster scene", [this] { return mTrailGraph.Poll(); }) == false)
     {
         std::fprintf(stderr,

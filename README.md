@@ -4,7 +4,7 @@ Dolomites Survival is a standalone first-person prototype for Apple silicon macO
 
 ## Build and launch
 
-Use the **0.1.0 arm64 macOS Development SDK** at source revision `cbd847a7cf90e3301be169186d75d43cba7572ec`, built with Clang 23.1.3. CMake checks the revision and profile during configuration. Set `LUDUS_TOOLS` to a prepared Ludus tooling checkout and `LUDUS_SDK_PREFIX` to the matching installed SDK. Run these commands from the game checkout.
+Use the **0.1.0 arm64 macOS Development SDK** at the source revision in `config/ludus-tools-revision.txt` (currently `3cbedee9f958b737bed0251b10203767d2833bad`), built with Clang 23.1.3. CMake checks the revision and profile during configuration; moving the pin (the Editor's **Move CI pin**, or `ludus project ci pin`) moves that check too. Set `LUDUS_TOOLS` to a prepared Ludus tooling checkout and `LUDUS_SDK_PREFIX` to the matching installed SDK. Run these commands from the game checkout.
 
 ```sh
 "$LUDUS_TOOLS/scripts/ludus" project repair . --tools "$LUDUS_TOOLS" --sdk "$LUDUS_SDK_PREFIX"

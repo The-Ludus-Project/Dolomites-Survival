@@ -16,13 +16,20 @@ set(CMAKE_OBJCXX_EXTENSIONS OFF)
 
 find_package(Ludus 0.1.0 EXACT CONFIG REQUIRED COMPONENTS
     FoundationParsingJson FoundationStrings FoundationTime GameplayCamera GameplayWorld GraphicsRenderer GraphicsText Input PhysicsCollision Platform Resources SceneCook Text)
-set(dolomites_ludus_revision "cbd847a7cf90e3301be169186d75d43cba7572ec")
+# The engine revision is the CI pin, so the Editor's Move CI pin (or
+# `ludus project ci pin`) moves this check with it.
+set(dolomites_ludus_pin "${CMAKE_CURRENT_SOURCE_DIR}/config/ludus-tools-revision.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dolomites_ludus_pin}")
+file(READ "${dolomites_ludus_pin}" dolomites_ludus_revision LIMIT 128)
+string(STRIP "${dolomites_ludus_revision}" dolomites_ludus_revision)
 if(NOT Ludus_SOURCE_REVISION STREQUAL dolomites_ludus_revision
    OR NOT Ludus_BUILD_FLAVOR STREQUAL "Development"
    OR NOT Ludus_TARGET_TRIPLE STREQUAL "arm64-apple-darwin")
     message(FATAL_ERROR
-        "Select the arm64 macOS Development Ludus SDK at ${dolomites_ludus_revision}. "
-        "Found ${Ludus_SOURCE_REVISION} (${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}).")
+        "Select the arm64 macOS Development Ludus SDK at ${dolomites_ludus_revision} "
+        "(config/ludus-tools-revision.txt). Found ${Ludus_SOURCE_REVISION} "
+        "(${Ludus_TARGET_TRIPLE}, ${Ludus_BUILD_FLAVOR}). To build with the found engine, move the pin: "
+        "ludus project ci pin . --tools-ref ${Ludus_SOURCE_REVISION}")
 endif()
 
 add_library(dolomites_room STATIC src/room.cpp src/terrain.cpp src/trail.cpp src/girl.cpp src/recovery.cpp src/chapter_report.cpp src/trail_world.cpp)
