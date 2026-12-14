@@ -162,8 +162,8 @@ bool TestTerrain(Playtest& inoutTest, float64 elevationOffset = 0) noexcept
     constexpr float64 DROP_DISTANCE = 0.25;
     constexpr int SETTLE_TICKS = 120;
     if (Require(inoutTest.Level.HasTerrainCollider() == true &&
-                    terrain.PositionsWorld.GetSize() == TERRAIN_GRID_SAMPLES &&
-                    terrain.Indices.GetSize() == INDEX_COUNT,
+                    terrain.PositionsWorld.GetSize() > TERRAIN_GRID_SAMPLES &&
+                    terrain.Indices.GetSize() > INDEX_COUNT,
                 "load the complete authored terrain with a collider") == false)
     {
         return false;
@@ -200,101 +200,42 @@ bool TestTerrain(Playtest& inoutTest, float64 elevationOffset = 0) noexcept
                    "walking height follows the interpolated summit triangle");
 }
 
-bool TestSurroundings(const Room& level) noexcept
+bool TestRegionalTerrain(const Room& level) noexcept
 {
-    const IndexedLandscape& surroundings = level.GetSurroundings();
-    const IndexedLandscape& summit = level.GetTerrain();
+    const IndexedLandscape& ground = level.GetTerrain();
     const IndexedLandscape& details = level.GetLandscapeDetails();
-    constexpr usize SOURCE_VERTEX_COUNT = 98600;
-    constexpr usize SOURCE_INDEX_COUNT = 573360;
     constexpr uint32 ATLAS_EXTENT = 2048;
-    if (Require(surroundings.PositionsWorld.GetSize() == SOURCE_VERTEX_COUNT &&
-                    surroundings.Indices.GetSize() == SOURCE_INDEX_COUNT,
-                "load the full 18 km indexed landscape within the trail budget") == false ||
-        Require(level.GetLandscapeAlbedo().Width == ATLAS_EXTENT && level.GetLandscapeAlbedo().Height == ATLAS_EXTENT &&
-                    surroundings.Texcoords.GetSize() == surroundings.PositionsWorld.GetSize() &&
-                    summit.Texcoords.GetSize() == summit.PositionsWorld.GetSize(),
-                "map both landscapes to the winter albedo") == false ||
+    constexpr usize REGIONAL_VERTICES = 1212985;
+    constexpr usize REGIONAL_INDICES = 7275504;
+    if (Require(level.GetSurroundings().Indices.IsEmpty() == true &&
+                    ground.PositionsWorld.GetSize() == REGIONAL_VERTICES &&
+                    ground.Indices.GetSize() == REGIONAL_INDICES &&
+                    ground.NormalsWorld.GetSize() == REGIONAL_VERTICES &&
+                    ground.Texcoords.GetSize() == REGIONAL_VERTICES &&
+                    level.GetLandscapeAlbedo().Width == ATLAS_EXTENT &&
+                    level.GetLandscapeAlbedo().Height == ATLAS_EXTENT,
+                "load one textured regional ground mesh") == false ||
         Require(details.Indices.IsEmpty() == false && details.Texcoords.GetSize() == details.PositionsWorld.GetSize() &&
                     level.GetLandscapeDetailAlbedo().Pixels.IsEmpty() == false,
-                "load the textured trail-side details outside the trail-surface budget") == false)
+                "keep trail dressing separate from ground collision") == false)
     {
         return false;
     }
 
-    const math::Vector3 northwestWorld = summit.PositionsWorld[0];
-    const math::Vector3 southeastWorld = summit.PositionsWorld[TERRAIN_GRID_SAMPLES - 1];
-    constexpr float32 SEAM_TOLERANCE_METRES = 0.001F;
-    constexpr usize PERIMETER_VERTICES = 4 * (TERRAIN_GRID_EDGE - 1);
-    bool hasMatch[TERRAIN_GRID_SAMPLES]{};
-    usize matchedVertices = 0;
-    math::Vector3 sceneryOnlyWorld{};
-    bool hasSceneryOnlyPoint = false;
-    for (usize index = 0; index < surroundings.PositionsWorld.GetSize(); ++index)
-    {
-        const math::Vector3 positionWorld = surroundings.PositionsWorld[index];
-        if (positionWorld.X < northwestWorld.X || positionWorld.X > southeastWorld.X ||
-            positionWorld.Z < northwestWorld.Z || positionWorld.Z > southeastWorld.Z)
-        {
-            if (positionWorld.X > southeastWorld.X && positionWorld.Z > northwestWorld.Z &&
-                positionWorld.Z < southeastWorld.Z)
-            {
-                sceneryOnlyWorld = positionWorld;
-                hasSceneryOnlyPoint = true;
-            }
-            continue;
-        }
-        const usize x = static_cast<usize>((positionWorld.X - northwestWorld.X) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
-        const usize z = static_cast<usize>((positionWorld.Z - northwestWorld.Z) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
-        const usize vertex = z * TERRAIN_GRID_EDGE + x;
-        const math::Vector3 differenceWorld = positionWorld - summit.PositionsWorld[vertex];
-        const math::Vector3 differenceNormal = surroundings.NormalsWorld[index] - summit.NormalsWorld[vertex];
-        constexpr float32 SEAM_NORMAL_TOLERANCE = 0.00001F;
-        const math::Vector2 differenceUv = surroundings.Texcoords[index] - summit.Texcoords[vertex];
-        constexpr float32 SEAM_UV_TOLERANCE = 0.000001F;
-        if (Require(x == 0 || x == TERRAIN_GRID_EDGE - 1 || z == 0 || z == TERRAIN_GRID_EDGE - 1,
-                    "scenery leaves the playable summit interior open") == false ||
-            Require(math::Length(differenceWorld) < SEAM_TOLERANCE_METRES,
-                    "surroundings and summit meet at their perimeter vertices") == false ||
-            Require(math::Length(differenceNormal) < SEAM_NORMAL_TOLERANCE,
-                    "preserve the summit normals across the scenery seam") == false ||
-            Require(math::Length(differenceUv) < SEAM_UV_TOLERANCE,
-                    "surroundings and summit sample the same colour at their seam") == false)
-        {
-            return false;
-        }
-        if (hasMatch[vertex] == false)
-        {
-            hasMatch[vertex] = true;
-            ++matchedVertices;
-        }
-    }
-    constexpr float64 COLLISION_PROBE_START_METRES = 0.25;
-    Player probe
-    {
-        .FeetWorld = {sceneryOnlyWorld.X, sceneryOnlyWorld.Y + COLLISION_PROBE_START_METRES, sceneryOnlyWorld.Z},
-    };
-    if (Require(matchedVertices == PERIMETER_VERTICES, "match all 2400 perimeter vertices") == false ||
-        Require(hasSceneryOnlyPoint == true && level.Step({}, probe) == false,
-                "surrounding scenery supplies no ground collision") == false)
-    {
-        return false;
-    }
-
+    // Cross the former northern limit and land on the new survey triangles.
     constexpr usize APPROACH_COLUMN = 280;
-    const math::Vector3 approachWorld = summit.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
-    Player walker{ .FeetWorld = {approachWorld.X, approachWorld.Y + COLLISION_PROBE_START_METRES, approachWorld.Z} };
-    constexpr int WALK_TICKS = 500;
+    const math::Vector3 startWorld = ground.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
+    const math::Vector3 edgeWorld = ground.PositionsWorld[APPROACH_COLUMN];
+    Player walker{ .FeetWorld = {startWorld.X, startWorld.Y, startWorld.Z} };
+    constexpr int WALK_TICKS = 60;
     for (int tick = 0; tick < WALK_TICKS; ++tick)
     {
-        if (Require(level.Step({ .Forward = 1 }, walker), "stay in the simulation when reaching the scenery") == false)
+        if (level.Step({ .Forward = 1 }, walker) == false)
         {
             return false;
         }
     }
-    constexpr float64 EDGE_TOLERANCE_METRES = 0.3;
-    return Require(math::Abs(walker.FeetWorld.Z - northwestWorld.Z) < EDGE_TOLERANCE_METRES,
-                   "walking stops at the playable edge");
+    return Require(walker.FeetWorld.Z < edgeWorld.Z, "walk across the former summit boundary");
 }
 
 bool TestCrouch(Playtest& inoutTest) noexcept
@@ -1660,7 +1601,7 @@ int main(int argumentCount, const char* arguments[])
     }
     Playtest test;
     if (Require(test.Level.Initialize(Level::Trail, arguments[1]), "cook the traversal scene") == false ||
-        TestTerrain(test) == false || TestSurroundings(test.Level) == false ||
+        TestTerrain(test) == false || TestRegionalTerrain(test.Level) == false ||
         Require(test.Tick({ .shouldReset = true }) && IsReset(test), "start at the refuge") == false ||
         TestCrouch(test) == false ||
         Require(test.Tick({ .shouldReset = true }) && IsReset(test), "restart after crouching and looking") == false ||

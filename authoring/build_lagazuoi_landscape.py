@@ -7,17 +7,18 @@ import random
 import struct
 import zlib
 
+from lagazuoi_region import CORE_RADIUS, perimeter, regional_samples, rings
 from lagazuoi_vegetation import add_vegetation, is_clear
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/terrain"
 RADIUS = 9000
-HALF_PATCH = 300
+HALF_PATCH = CORE_RADIUS
 GRID_SPACING = 1
 SEAM_BLEND = 60
 DATUM = 2282
 IMAGE_EDGE = 2048
-METRES_PER_TEXEL = 2 * RADIUS / IMAGE_EDGE
+
 DETAIL_SWATCH_WIDTH = 8
 
 
@@ -99,11 +100,12 @@ def landscape_origin():
     world = json.loads((ROOT / "authoring/trail.world.json").read_text())
     bindings = json.loads((ROOT / "authoring/trail.runtime.json").read_text())
     scenes = {entry["id"]: entry["scene"] for entry in world["entities"] if "scene" in entry}
-    layers = [scenes[bindings[key]] for key in ("playable_terrain", "surroundings", "landscape_details")]
-    origin = layers[0]["position"]
-    if any(layer["position"] != origin or layer["scale"] != [1, 1, 1] or
-           layer["rotation"] != [0, 0, 0] for layer in layers):
-        raise ValueError("Align the three Lagazuoi meshes at unit scale and zero rotation before baking")
+    terrain = scenes[bindings["playable_terrain"]]
+    dressing = scenes[bindings["landscape_details"]]
+    origin = terrain["position"]
+    if (dressing["parent"] != bindings["playable_terrain"] or dressing["position"] != [0, 0, 0] or
+            any(layer["scale"] != [1, 1, 1] or layer["rotation"] != [0, 0, 0] for layer in (terrain, dressing))):
+        raise ValueError("Parent the dressing to the terrain at local zero and reset rotations and scales")
     east, up, south = origin
     if not float(east).is_integer() or not float(south).is_integer() or max(abs(east), abs(south)) > HALF_PATCH - 70:
         raise ValueError("Keep the full trail on the summit and align the X and Z offsets to whole metres")
@@ -161,45 +163,55 @@ def patch_mesh(heights):
     return vertices, normals, indices
 
 
-def stitch_perimeter(meshes, patch):
-    # Replace each coarse inner edge with a fan sharing every survey sample.
-    # Preserve winding and the opposite vertex so there are no T-junctions.
-    positions, normals, _ = patch
-    edge = 2 * HALF_PATCH + 1
-    matched = set()
-    for vertices, outer_normals, indices in meshes:
-        boundary = {}
-        for index, (x, _, z) in enumerate(vertices):
-            if max(abs(x), abs(z)) == HALF_PATCH:
-                sample = int(z + HALF_PATCH) * edge + int(x + HALF_PATCH)
-                vertices[index] = positions[sample]
-                outer_normals[index] = normals[sample]
-                boundary[index] = sample
-                matched.add(sample)
-        if not boundary:
-            continue
-        triangles = []
-        for offset in range(0, len(indices), 3):
-            triangle = indices[offset:offset + 3]
-            for corner in range(3):
-                first, last, opposite = triangle[corner:] + triangle[:corner]
-                if first not in boundary or last not in boundary:
-                    continue
-                delta = boundary[last] - boundary[first]
-                step = (edge if abs(delta) >= edge else 1) * (1 if delta > 0 else -1)
-                for sample in range(boundary[first] + step, boundary[last], step):
-                    matched.add(sample)
-                    middle = len(vertices)
-                    vertices.append(positions[sample])
-                    outer_normals.append(normals[sample])
-                    triangles.extend((first, middle, opposite))
-                    first = middle
-                triangles.extend((first, last, opposite))
-                break
-            else:
-                triangles.extend(triangle)
-        indices[:] = triangles
-    assert len(matched) == 4 * (edge - 1)
+def connect_rings(indices, inner, outer):
+    # Walk both perimeters in order. Advancing whichever edge midpoint is
+    # next keeps the connecting triangles short even when spacing changes.
+    i = j = 0
+    a, b = len(inner), len(outer)
+    while i < a or j < b:
+        if (2 * i + 1) * b < (2 * j + 1) * a:
+            indices.extend((inner[i % a], inner[(i + 1) % a], outer[j % b]))
+            i += 1
+        else:
+            indices.extend((inner[i % a], outer[(j + 1) % b], outer[j % b]))
+            j += 1
+
+
+def regional_mesh(heights):
+    import numpy as np
+    vertices, _, indices = patch_mesh(heights)
+    side = len(heights)
+    inner = [(z + HALF_PATCH) * side + x + HALF_PATCH for x, z in perimeter(HALF_PATCH, 1)]
+    samples = regional_samples()
+    for radius, step in rings():
+        first = len(vertices)
+        vertices.extend((x, next(samples) - DATUM, z) for x, z in perimeter(radius, step))
+        outer = range(first, len(vertices))
+        connect_rings(indices, inner, outer)
+        inner = outer
+
+    # One normal per shared vertex, including the former summit boundary.
+    positions = np.asarray(vertices, dtype="<f4")
+    normals = np.zeros_like(positions, dtype=np.float64)
+    triangles = np.asarray(indices, dtype="<u4").reshape(-1, 3)
+    for batch in np.array_split(triangles, 32):
+        a, b, c = positions[batch].transpose(1, 0, 2)
+        face = np.cross(b - a, c - a)
+        assert (face[:, 1] > 0).all()
+        for corner in batch.T:
+            np.add.at(normals, corner, face)
+    normals /= np.linalg.norm(normals, axis=1)[:, None]
+    return vertices, list(struct.iter_unpack("<3f", normals.astype("<f4").tobytes())), indices
+
+
+def atlas_coordinate(metres):
+    # A metre per texel on the ridge. Spread the rest of each half-axis
+    # logarithmically over the regional slopes and skyline.
+    distance = abs(metres)
+    ridge = 500
+    pixel = distance if distance <= ridge else (
+        ridge + (IMAGE_EDGE / 2 - ridge) * math.log(distance / ridge) / math.log(RADIUS / ridge))
+    return 0.5 + math.copysign(pixel / IMAGE_EDGE, metres)
 
 
 def sample_patch_image(image, x, z):
@@ -236,7 +248,7 @@ def ground_color(x, height, z, normal, patch_image):
 def bake_atlas(meshes, patch_image):
     pixels = bytearray(bytes((119, 110, 95, 255)) * IMAGE_EDGE * IMAGE_EDGE)
     for vertices, normals, indices in meshes:
-        screen = [((x + RADIUS) / METRES_PER_TEXEL - 0.5, (z + RADIUS) / METRES_PER_TEXEL - 0.5)
+        screen = [(atlas_coordinate(x) * IMAGE_EDGE - 0.5, atlas_coordinate(z) * IMAGE_EDGE - 0.5)
                   for x, _, z in vertices]
         for index in range(0, len(indices), 3):
             ia, ib, ic = indices[index:index + 3]
@@ -252,8 +264,8 @@ def bake_atlas(meshes, patch_image):
                     c = 1 - a - b
                     if min(a, b, c) < -1e-8:
                         continue
-                    position = (column + 0.5) * METRES_PER_TEXEL - RADIUS
-                    depth = (row + 0.5) * METRES_PER_TEXEL - RADIUS
+                    position = a * vertices[ia][0] + b * vertices[ib][0] + c * vertices[ic][0]
+                    depth = a * vertices[ia][2] + b * vertices[ib][2] + c * vertices[ic][2]
                     height = a * vertices[ia][1] + b * vertices[ib][1] + c * vertices[ic][1]
                     normal = normalize(tuple(a * x + b * y + c * z
                                              for x, y, z in zip(normals[ia], normals[ib], normals[ic])))
@@ -337,7 +349,8 @@ def place_details(heights):
     return (vertices, normals, indices, uvs), swatches
 
 
-def write_glb(copyright_text, meshes, patch, details, atlas, swatches):
+def write_glb(copyright_text, terrain, details, atlas, swatches):
+    import numpy as np
     binary = bytearray()
     views, accessors, nodes, outputs = [], [], [], []
 
@@ -347,26 +360,24 @@ def write_glb(copyright_text, meshes, patch, details, atlas, swatches):
         binary.extend(data)
         return len(views) - 1
 
-    def append_accessor(values, kind, code, layout, with_bounds=False):
-        value = {"bufferView": append_view(b"".join(struct.pack(layout, *point) for point in values)),
-                 "componentType": code, "count": len(values), "type": kind}
+    def append_accessor(values, kind, code, with_bounds=False):
+        array = np.asarray(values, dtype="<f4" if code == 5126 else "<u4")
+        value = {"bufferView": append_view(array.tobytes()), "componentType": code,
+                 "count": len(values), "type": kind}
         if with_bounds:
-            coordinates = list(zip(*values))
-            value.update(min=[min(axis) for axis in coordinates], max=[max(axis) for axis in coordinates])
+            value.update(min=array.min(axis=0).tolist(), max=array.max(axis=0).tolist())
         accessors.append(value)
         return len(accessors) - 1
 
+    ground_uvs = [(atlas_coordinate(x), atlas_coordinate(z)) for x, _, z in terrain[0]]
     for name, positions, normals, indices, uvs, material in [
-            (name, positions, normals, indices,
-             [((x + RADIUS) / (2 * RADIUS), (z + RADIUS) / (2 * RADIUS)) for x, _, z in positions], material)
-            for name, (positions, normals, indices), material in [
-                *(("Lagazuoi surrounding landscape", mesh, 0) for mesh in meshes), ("Lagazuoi 1 m summit", patch, 2)]
-    ] + [("Trail-side limestone and alpine tussocks", *details, 1)]:
-        attributes = {"POSITION": append_accessor(positions, "VEC3", 5126, "<3f", True),
-                      "NORMAL": append_accessor(normals, "VEC3", 5126, "<3f"),
-                      "TEXCOORD_0": append_accessor(uvs, "VEC2", 5126, "<2f")}
+            ("Lagazuoi terrain", *terrain, ground_uvs, 0),
+            ("Trail-side limestone and alpine tussocks", *details, 1)]:
+        attributes = {"POSITION": append_accessor(positions, "VEC3", 5126, True),
+                      "NORMAL": append_accessor(normals, "VEC3", 5126),
+                      "TEXCOORD_0": append_accessor(uvs, "VEC2", 5126)}
         primitive = {"attributes": attributes, "material": material,
-                     "indices": append_accessor([(index,) for index in indices], "SCALAR", 5125, "<I")}
+                     "indices": append_accessor(indices, "SCALAR", 5125)}
         nodes.append({"name": name, "mesh": len(outputs)})
         outputs.append({"name": name, "primitives": [primitive]})
     palette_row = b"".join(bytes((*color, 255)) * DETAIL_SWATCH_WIDTH for color in swatches)
@@ -384,8 +395,7 @@ def write_glb(copyright_text, meshes, patch, details, atlas, swatches):
                 "baseColorTexture": {"index": index}, "metallicFactor": 0, "roughnessFactor": roughness}}
             for index, name, double_sided, roughness in [
                 (0, "Lagazuoi winter surface", False, 0.96), (1, "Limestone and alpine grasses", True, 0.87),
-                # SceneCook batches by material. Keep the collidable summit independent.
-                (0, "Lagazuoi 1 m summit", False, 0.95)]],
+]],
     }
     text = json.dumps(document, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
@@ -395,20 +405,19 @@ def write_glb(copyright_text, meshes, patch, details, atlas, swatches):
 
 
 def main():
-    copyright_text, scenery = read_glb(ASSETS / "lagazuoi-surroundings-18km.glb")
+    copyright_text, _ = read_glb(ASSETS / "lagazuoi-surroundings-18km.glb")
     heights = read_patch()
-    patch = patch_mesh(heights)
+    terrain = regional_mesh(heights)
     image = read_albedo(ASSETS / "lagazuoi-patch-albedo.png")
     details, swatches = place_details(heights)
     placement = landscape_origin()
-    stitch_perimeter(scenery, patch)
     copyright_text += " Summit adapted from MASE DTM 1x1 Area Dolomitica, CC BY 4.0. See assets/terrain/LICENSE.txt."
-    vegetation = add_vegetation(scenery, heights, details, swatches, sample_height, placement)
+    vegetation = add_vegetation([terrain], heights, details, swatches, sample_height, placement)
     (ASSETS / "lagazuoi-vegetation.json").write_text(json.dumps(vegetation, indent=2) + "\n")
-    atlas = bake_atlas([patch, *scenery], image)
-    result = write_glb(copyright_text, scenery, patch, details, atlas, swatches)
+    atlas = bake_atlas([terrain], image)
+    result = write_glb(copyright_text, terrain, details, atlas, swatches)
     (ASSETS / "lagazuoi-winter-environment.glb").write_bytes(result)
-    print(f"Baked {IMAGE_EDGE}×{IMAGE_EDGE} winter albedo, matched 2400 seam normals, and added {len(details[2]) // 3} detail triangles")
+    print(f"Baked {IMAGE_EDGE}×{IMAGE_EDGE} winter albedo, {len(terrain[0])} shared ground vertices, and added {len(details[2]) // 3} detail triangles")
 
 
 if __name__ == "__main__":

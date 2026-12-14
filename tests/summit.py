@@ -16,13 +16,44 @@ def check_survey(origin):
     raw = (TERRAIN / "lagazuoi-winter-environment.glb").read_bytes()
     size, = struct.unpack_from("<I", raw, 12)
     document = json.loads(raw[20:20 + size])
-    summit, = (mesh for mesh in document["meshes"] if mesh["name"] == "Lagazuoi 1 m summit")
+    summit, = (mesh for mesh in document["meshes"] if mesh["name"] == "Lagazuoi terrain")
     positions = document["accessors"][summit["primitives"][0]["attributes"]["POSITION"]]
     view = document["bufferViews"][positions["bufferView"]]
     start = 28 + size + view.get("byteOffset", 0) + positions.get("byteOffset", 0)
+    # Oppositely directed edges cancel everywhere except on the 18 km rim.
+    # Test the actual GLB so a split seam, hole or flipped triangle fails here.
+    indices = document["accessors"][summit["primitives"][0]["indices"]]
+    assert indices["componentType"] == 5125
+    offset = 28 + size + document["bufferViews"][indices["bufferView"]].get("byteOffset", 0)
+    offset += indices.get("byteOffset", 0)
+    triangles = memoryview(raw)[offset:offset + indices["count"] * 4]
+    boundary = set()
+    area = 0
+    count = positions["count"]
+    def point(index):
+        assert index < count
+        return struct.unpack_from("<f4xf", raw, start + index * 12)
+    for a, b, c in struct.iter_unpack("<III", triangles):
+        x, z = point(a)
+        u, v = point(b)
+        m, n = point(c)
+        doubled = (v - z) * (m - x) - (u - x) * (n - z)
+        assert doubled > 0, (a, b, c)
+        area += doubled
+        for first, second in ((a, b), (b, c), (c, a)):
+            if (second, first) in boundary:
+                boundary.remove((second, first))
+            else:
+                assert (first, second) not in boundary
+                boundary.add((first, second))
+    assert area == 2 * 18000 ** 2 and len(boundary) == 800
+    for a, b in boundary:
+        x, z = point(a)
+        u, v = point(b)
+        assert (x == u and abs(x) == 9000) or (z == v and abs(z) == 9000)
     survey = zlib.decompress((TERRAIN / "lagazuoi-1m.f32le.zlib").read_bytes())
     edge = 601
-    assert positions["count"] == edge * edge and len(survey) == edge * edge * 4
+    assert positions["count"] > edge * edge and len(survey) == edge * edge * 4
     for index, (altitude,) in enumerate(struct.iter_unpack("<f", survey)):
         x, y, z = struct.unpack_from("<3f", raw, start + index * 12)
         row, column = divmod(index, edge)
@@ -43,6 +74,10 @@ def main(executable):
     summit = entities[bindings["playable_terrain"]]
     assert "staticCollider" in summit["components"]
     assert all("terrain" not in entity["components"] for entity in entities.values())
+    assert "surroundings" not in bindings
+    dressing = entities[bindings["landscape_details"]]
+    assert dressing["scene"]["parent"] == summit["id"] and dressing["scene"]["position"] == [0, 0, 0]
+    assert "staticCollider" not in dressing["components"]
     check_survey(summit["scene"]["position"])
 
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
