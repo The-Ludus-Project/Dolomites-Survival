@@ -12,13 +12,15 @@ The route is fictional. The generator grades a bed about 18 cm below the approac
 
 ## Detail and coverage
 
-The working grid uses the available 1 m survey and blends toward TINITALY near its irregular limits, including gaps. The central 600 m keeps the original samples and grading. Mesh spacing is 1 m through 360 m from the centre along each axis, then 2 m to 620 m, 4 m to 960 m, 6 m to 1,440 m, 10 m to 2,160 m, 30 m to 3,600 m and 90 m to 9 km. These bands stay fixed when the camera moves. Sampling the coarser source more often near gaps cannot restore missing survey detail.
+The working grid blends the available 1 m survey into TINITALY near the irregular coverage limits, including gaps. The central 600 m keeps the original samples and grading. Mesh spacing is 1 m through 360 m from the centre along each axis, then 2 m to 620 m, 4 m to 960 m, 6 m to 1,440 m and 10 m to 1,480 m.
 
-The bands share vertices at each transition. One normal field and one 2,048 × 2,048 winter texture span 1,212,985 vertices and 2,425,168 triangles. The texture gives the middle kilometre one texel per metre along each axis and compresses distant slopes logarithmically.
+Beyond that boundary the generator starts with 80 m squares and splits triangles where their linear midpoint misses the 10 m survey. The split threshold ranges from 1.4 m near the join to 5.25 m in the distance. It controls refinement, without guaranteeing a maximum error across the triangle. A split propagates to both sides of each shared edge. This puts more vertices on broken ridges and fewer on gentle slopes. The mesh stays fixed as the camera moves.
+
+One normal field and one 2,048 × 2,048 winter texture span 1,338,144 vertices and 2,675,003 triangles. The colour bake samples both surveys before mesh simplification. Slope, aspect and local concavity affect exposed limestone, gullies and snow. A smooth mapping allocates roughly 1 m per texel at the centre and 13 m at the outer edge along each axis. Near-vertical faces still stretch this overhead projection. Seeded colour variation suggests limestone bedding on steep slopes and does not affect the measured heights or collision. The outer survey cannot resolve features below its 10 m spacing.
 
 ## Rebuild and check
 
-The committed `lagazuoi-region.f32le.zlib` contains the outer elevations in ring order, starting at the northwest corner and proceeding clockwise. To regenerate those samples, install NumPy and Rasterio and run `python3 authoring/lagazuoi_region.py MASE.zip TINITALY.tif` with the original four-tile archive and the 1,801 × 1,801 UTM 32N regional raster at 10 m spacing. The script checks both input hashes.
+The committed `lagazuoi-region.f32le.zlib` stores two row-major Float32 grids in little-endian order. The 1,801 × 1,801 TINITALY grid comes first, then the 2,881 × 2,881 MASE grid with −9999 marking missing data. To regenerate those samples, install NumPy and Rasterio and run `python3 authoring/lagazuoi_region.py MASE.zip TINITALY.tif` with the original four-tile archive and the 1,801 × 1,801 UTM 32N regional raster at 10 m spacing. The script checks both input hashes.
 
 For a normal rebuild use Python with NumPy and run `python3 authoring/build_lagazuoi_landscape.py` from the game root. [Recook the landscape](Lagazuoi%20surroundings.md#winter-valley-woodland-and-alpine-dressing-12) with the pinned SDK. Match ground and decoration by mesh name. Commit the GLB, placement manifest, World, catalog and referenced objects together.
 

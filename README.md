@@ -34,7 +34,7 @@ Select **Lagazuoi terrain** in the trail World. One 18 × 18 km ground mesh supp
 
 The terrain sits at `(34, −464, −41)` m with zero rotation and unit scale. **Lagazuoi valley woodland and alpine dressing** follows it as a child with no collision. Moving the ground leaves the separately authored route in place. [Surroundings and vegetation](assets/terrain/Lagazuoi%20surroundings.md)
 
-The pinned SDK imports the ground as a scene mesh with fixed detail bands. Change its surface in the landscape generator and recook the assets. The older version 2 Heightmap reader remains available for earlier Worlds without a `playable_terrain` binding.
+The pinned SDK imports the ground as a scene mesh with a dense summit and adaptive triangulation on surrounding ridges. Change its surface in the landscape generator and recook the assets. The older version 2 Heightmap reader remains available for earlier Worlds without a `playable_terrain` binding.
 
 ## Controls and walkthrough
 
