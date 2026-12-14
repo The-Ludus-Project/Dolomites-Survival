@@ -20,13 +20,16 @@ class VegetationTests(unittest.TestCase):
         raw = (ROOT / 'assets/terrain/lagazuoi-winter-environment.glb').read_bytes()
         size, = struct.unpack_from('<I', raw, 12)
         cls.document = json.loads(raw[20:20 + size])
-        cls.binary = raw[28 + size:]
+        cls.binary = memoryview(raw)[28 + size:]
 
-    def read_accessor(self, index, layout):
+    def accessor_bytes(self, index, layout):
         accessor = self.document['accessors'][index]
         view = self.document['bufferViews'][accessor['bufferView']]
         offset = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
-        return list(struct.iter_unpack(layout, self.binary[offset:offset + accessor['count'] * struct.calcsize(layout)]))
+        return self.binary[offset:offset + accessor['count'] * struct.calcsize(layout)]
+
+    def read_accessor(self, index, layout):
+        return list(struct.iter_unpack(layout, self.accessor_bytes(index, layout)))
 
     def test_forest_is_below_treeline_on_gentle_western_dem_slopes(self):
         trees = self.manifest['trees']
@@ -90,8 +93,24 @@ class VegetationTests(unittest.TestCase):
 
     def test_seeded_geometry_matches_the_committed_source_mesh(self):
         import build_lagazuoi_landscape as landscape
-        _, ground = landscape.read_glb(landscape.ASSETS / 'lagazuoi-winter-environment.glb')
-        ground = ground[:1]
+        # Avoid expanding millions of vertices and indices into Python objects.
+        class PackedTriples:
+            def __init__(self, data):
+                self.data = data
+
+            def __getitem__(self, index):
+                return struct.unpack_from("<3f", self.data, 12 * index)
+
+        source = self.document['meshes'][0]['primitives'][0]
+        attributes = source['attributes']
+        positions = PackedTriples(self.accessor_bytes(attributes['POSITION'], '<3f'))
+        normals = PackedTriples(self.accessor_bytes(attributes['NORMAL'], '<3f'))
+        from array import array
+        indices = array('I')
+        indices.frombytes(self.accessor_bytes(source['indices'], '<I'))
+        if sys.byteorder != 'little':
+            indices.byteswap()
+        ground = [(positions, normals, indices)]
         heights = landscape.read_patch()
         details, swatches = landscape.place_details(heights)
         bindings = json.loads((ROOT / 'authoring/trail.runtime.json').read_text())

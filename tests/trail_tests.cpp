@@ -205,8 +205,8 @@ bool TestRegionalTerrain(const Room& level) noexcept
     const IndexedLandscape& ground = level.GetTerrain();
     const IndexedLandscape& details = level.GetLandscapeDetails();
     constexpr uint32 ATLAS_EXTENT = 2048;
-    constexpr usize REGIONAL_VERTICES = 1212985;
-    constexpr usize REGIONAL_INDICES = 7275504;
+    constexpr usize REGIONAL_VERTICES = 1338144;
+    constexpr usize REGIONAL_INDICES = 8025009;
     if (Require(level.GetSurroundings().Indices.IsEmpty() == true &&
                     ground.PositionsWorld.GetSize() == REGIONAL_VERTICES &&
                     ground.Indices.GetSize() == REGIONAL_INDICES &&

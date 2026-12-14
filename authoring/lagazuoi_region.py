@@ -1,12 +1,16 @@
-"""Prepare the concentric regional samples from the MASE and INGV surveys."""
+"""Prepare and sample the elevation fields from the MASE and INGV surveys."""
 from pathlib import Path
-import struct
 import zlib
 
 # Each band starts at the previous perimeter. Each edge spans an integral
 # number of cells. Shared sides use the vertices of the preceding ring.
 CORE_RADIUS = 300
-BANDS = ((360, 1), (620, 2), (960, 4), (1440, 6), (2160, 10), (3600, 30), (9000, 90))
+RADIUS = 9000
+SPACING = 10
+JOIN = 1480
+SURVEY_RADIUS = 1440
+SIZE = 2 * RADIUS // SPACING + 1
+BANDS = ((360, 1), (620, 2), (960, 4), (SURVEY_RADIUS, 6), (JOIN, SPACING))
 REGION = Path(__file__).resolve().parents[1] / "assets/terrain/lagazuoi-region.f32le.zlib"
 
 
@@ -31,13 +35,6 @@ def perimeter(radius, step):
         yield -radius, z
 
 
-def regional_samples():
-    raw = zlib.decompress(REGION.read_bytes())
-    if len(raw) != sum(8 * radius // step for radius, step in rings()) * 4:
-        raise ValueError("Regenerate the regional sample file for the current bands")
-    return (value for value, in struct.iter_unpack("<f", raw))
-
-
 def prepare(archive, regional):
     import hashlib
     import zipfile
@@ -57,7 +54,7 @@ def prepare(archive, regional):
             names = [name for name in source_archive.namelist() if name.endswith(".tiff")]
         tiles = [stack.enter_context(rasterio.open(f"zip://{archive.resolve()}!{name}")) for name in names]
         mosaic, transform = merge(tiles, nodata=-9999)
-        radius = 1440
+        radius = SURVEY_RADIUS
         target = rasterio.transform.from_origin(730725 - radius - 0.5, 5157085 + radius + 0.5, 1, 1)
         field = np.empty((2 * radius + 1, 2 * radius + 1), dtype="float32")
         reproject(mosaic[0], field, src_transform=transform, src_crs=tiles[0].crs,
@@ -66,8 +63,20 @@ def prepare(archive, regional):
         with rasterio.open(regional) as source:
             assert source.crs.to_epsg() == 32632 and source.xy(0, 0) == (721725, 5166085)
             coarse = source.read(1, masked=True)
-            assert coarse.shape == (1801, 1801) and not np.ma.getmaskarray(coarse).any()
+            assert coarse.shape == (SIZE, SIZE) and not np.ma.getmaskarray(coarse).any()
             coarse = coarse.data
+
+    # Preserve both rasters so the colour bake can use detail omitted from the mesh.
+    raw = coarse.astype("<f4").tobytes() + field.astype("<f4").tobytes()
+    REGION.write_bytes(zlib.compress(raw, 9))
+
+
+def load_surveys():
+    import numpy as np
+    values = np.frombuffer(zlib.decompress(REGION.read_bytes()), dtype="<f4")
+    coarse = values[:SIZE * SIZE].reshape(SIZE, SIZE)
+    radius = SURVEY_RADIUS
+    field = values[SIZE * SIZE:].reshape(2 * radius + 1, 2 * radius + 1)
 
     # Fade only where the LiDAR actually ends. Repeated erosion gives the
     # Chebyshev distance to a missing sample without another GIS dependency.
@@ -88,22 +97,34 @@ def prepare(archive, regional):
     weight = np.maximum(weight, np.clip(1 - distance / 12, 0, 1))
     weight[field == -9999] = 0
 
-    samples = []
-    for ring, step in rings():
-        x, z = np.array(list(perimeter(ring, step))).T
-        u, v = x / 10 + 900, z / 10 + 900
-        i, j = np.minimum(u.astype(int), 1799), np.minimum(v.astype(int), 1799)
-        u, v = u - i, v - j
-        heights = ((1-u)*(1-v)*coarse[j, i] + u*(1-v)*coarse[j, i+1] +
-                   (1-u)*v*coarse[j+1, i] + u*v*coarse[j+1, i+1])
-        if ring <= radius:
-            blend = weight[z + radius, x + radius]
-            heights += blend * (field[z + radius, x + radius] - heights)
-        samples.append(heights)
-    values = np.concatenate(samples).astype("<f4")
-    assert np.isfinite(values).all() and values.min() > 0
-    REGION.write_bytes(zlib.compress(values.tobytes(), 9))
-    print("Regional samples", len(values))
+    # Blend at sample centres before interpolation so no-data values cannot bleed into the atlas.
+    base = np.empty_like(field)
+    offsets = np.arange(-radius, radius + 1) / SPACING + SIZE // 2
+    for i, row in enumerate(base):
+        row[:] = interpolate(coarse, offsets, offsets[i])
+    return coarse, base + (field - base) * weight, weight
+
+
+def interpolate(image, u, v):
+    import numpy as np
+    u = np.clip(u, 0, image.shape[1] - 1)
+    v = np.clip(v, 0, image.shape[0] - 1)
+    i = np.minimum(u.astype(int), image.shape[1] - 2)
+    j = np.minimum(v.astype(int), image.shape[0] - 2)
+    u, v = u - i, v - j
+    return ((1-u)*(1-v)*image[j, i] + u*(1-v)*image[j, i+1] +
+            (1-u)*v*image[j+1, i] + u*v*image[j+1, i+1])
+
+
+def sample_surveys(surveys, x, z):
+    import numpy as np
+    coarse, field, _ = surveys
+    elevation = interpolate(coarse, x / SPACING + SIZE // 2, z / SPACING + SIZE // 2)
+    inside = np.maximum(abs(x), abs(z)) <= SURVEY_RADIUS
+    if inside.any():
+        u, v = x[inside] + SURVEY_RADIUS, z[inside] + SURVEY_RADIUS
+        elevation[inside] = interpolate(field, u, v)
+    return elevation
 
 
 if __name__ == "__main__":

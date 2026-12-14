@@ -28,11 +28,17 @@ def check_survey(origin):
     offset += indices.get("byteOffset", 0)
     triangles = memoryview(raw)[offset:offset + indices["count"] * 4]
     boundary = set()
+    # The first raster in the source is the complete 10 m TINITALY grid.
+    data = (TERRAIN / "lagazuoi-region.f32le.zlib").read_bytes()
+    regional = zlib.decompressobj().decompress(data, 1801 * 1801 * 4)
+    checked_midpoints = 0
     area = 0
     count = positions["count"]
+
     def point(index):
         assert index < count
         return struct.unpack_from("<f4xf", raw, start + index * 12)
+
     for a, b, c in struct.iter_unpack("<III", triangles):
         x, z = point(a)
         u, v = point(b)
@@ -40,17 +46,34 @@ def check_survey(origin):
         doubled = (v - z) * (m - x) - (u - x) * (n - z)
         assert doubled > 0, (a, b, c)
         area += doubled
+        # In the adaptive mesh the first edge is the hypotenuse. Check
+        # every midpoint where the survey supplies an independent value.
+        if max(abs(x), abs(z)) > 1480 and (x + u) % 20 == (z + v) % 20 == 0:
+            column = 900 + int((x + u) / 20)
+            row = 900 + int((z + v) / 20)
+            reference, = struct.unpack_from("<f", regional, 4 * (row * 1801 + column))
+            left, = struct.unpack_from("<f", raw, start + a * 12 + 4)
+            right, = struct.unpack_from("<f", raw, start + b * 12 + 4)
+            assert abs((left + right) / 2 + 2282 - reference) <= 5.251
+            checked_midpoints += 1
         for first, second in ((a, b), (b, c), (c, a)):
             if (second, first) in boundary:
                 boundary.remove((second, first))
             else:
                 assert (first, second) not in boundary
                 boundary.add((first, second))
-    assert area == 2 * 18000 ** 2 and len(boundary) == 800
+    assert checked_midpoints > 100000
+    assert area == 2 * 18000 ** 2
+    assert len(boundary) == 2 * count - 2 - indices["count"] // 3
+    perimeter = 0
     for a, b in boundary:
         x, z = point(a)
         u, v = point(b)
         assert (x == u and abs(x) == 9000) or (z == v and abs(z) == 9000)
+        length = abs(x - u) + abs(z - v)
+        assert length in (10, 20, 40, 80)
+        perimeter += length
+    assert perimeter == 4 * 18000
     survey = zlib.decompress((TERRAIN / "lagazuoi-1m.f32le.zlib").read_bytes())
     edge = 601
     assert positions["count"] > edge * edge and len(survey) == edge * edge * 4
