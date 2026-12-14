@@ -144,21 +144,21 @@ bool IsReset(const Playtest& test, PlayableProfile expectedProfile = PlayablePro
 
 constexpr float64 FORK_TEST_Z = 1.70;
 constexpr int COMPANION_ARRIVAL_TICKS = 1800;
-constexpr usize TERRAIN_GRID_EDGE = 61;
+constexpr usize TERRAIN_GRID_EDGE = 601;
 constexpr usize TERRAIN_GRID_SAMPLES = TERRAIN_GRID_EDGE * TERRAIN_GRID_EDGE;
-constexpr float64 TERRAIN_SAMPLE_SPACING_METRES = 10;
+constexpr float64 TERRAIN_SAMPLE_SPACING_METRES = 1;
 
-bool TestTerrain(Playtest& inoutTest) noexcept
+bool TestTerrain(Playtest& inoutTest, float64 elevationOffset = 0) noexcept
 {
     const IndexedLandscape& terrain = inoutTest.Level.GetTerrain();
     constexpr usize INDEX_COUNT = (TERRAIN_GRID_EDGE - 1) * (TERRAIN_GRID_EDGE - 1) * 6;
     constexpr float64 FOOTPRINT_METRES = 600;
-    constexpr float64 START_X = 18;
-    constexpr float64 START_Z = 2.6;
-    constexpr float64 START_ELEVATION = -4.007446;
-    constexpr float64 EAST_ELEVATION = -7.404334;
+    constexpr float64 START_X = 24;
+    constexpr float64 START_Z = 0;
+    constexpr float64 START_ELEVATION = -12.656982;
+    constexpr float64 EAST_ELEVATION = -13.275635;
     constexpr float64 HEIGHT_TOLERANCE = 0.025;
-    constexpr float64 WALK_DISTANCE = 5;
+    constexpr float64 WALK_DISTANCE = 0.5;
     constexpr float64 DROP_DISTANCE = 0.25;
     constexpr int SETTLE_TICKS = 120;
     if (Require(inoutTest.Level.HasTerrainCollider() == true &&
@@ -170,40 +170,50 @@ bool TestTerrain(Playtest& inoutTest) noexcept
     }
     const math::Vector3 footprint = terrain.PositionsWorld[TERRAIN_GRID_SAMPLES - 1] - terrain.PositionsWorld[0];
     if (Require(footprint.X == FOOTPRINT_METRES && footprint.Z == FOOTPRINT_METRES,
-                "apply the World scale to the terrain mesh") == false)
+                "preserve the survey footprint in world metres") == false)
     {
         return false;
     }
 
-    inoutTest.View.FeetWorld = {START_X, START_ELEVATION + DROP_DISTANCE, START_Z};
+    constexpr usize PROBE_COLUMN = 290;
+    constexpr usize PROBE_ROW = 341;
+    const math::Vector3 sampleWorld = terrain.PositionsWorld[PROBE_ROW * TERRAIN_GRID_EDGE + PROBE_COLUMN];
+    const float64 expectedStart = START_ELEVATION + elevationOffset;
+    if (Require(sampleWorld.X == START_X && sampleWorld.Z == START_Z &&
+                    math::Abs(sampleWorld.Y - expectedStart) < HEIGHT_TOLERANCE,
+                "place the rendered survey sample at its saved World elevation") == false)
+    {
+        return false;
+    }
+    inoutTest.View.FeetWorld = {START_X, expectedStart + DROP_DISTANCE, START_Z};
     if (Require(inoutTest.Wait(SETTLE_TICKS) &&
-                    math::Abs(inoutTest.View.FeetWorld.Y - START_ELEVATION) < HEIGHT_TOLERANCE,
-                "land on the imported heightmap beyond the trail decks") == false ||
+                    math::Abs(inoutTest.View.FeetWorld.Y - expectedStart) < HEIGHT_TOLERANCE,
+                "land on the imported summit beyond the trail decks") == false ||
         Require(inoutTest.WalkTo(START_X + WALK_DISTANCE, START_Z) && inoutTest.Wait(SETTLE_TICKS),
                 "walk down the imported slope") == false)
     {
         return false;
     }
     const float64 progress = (inoutTest.View.FeetWorld.X - START_X) / TERRAIN_SAMPLE_SPACING_METRES;
-    const float64 expectedElevation = START_ELEVATION + progress * (EAST_ELEVATION - START_ELEVATION);
+    const float64 expectedElevation = expectedStart + progress * (EAST_ELEVATION - START_ELEVATION);
     return Require(math::Abs(inoutTest.View.FeetWorld.Y - expectedElevation) < HEIGHT_TOLERANCE,
-                   "walking height follows the interpolated heightmap triangle");
+                   "walking height follows the interpolated summit triangle");
 }
 
 bool TestSurroundings(const Room& level) noexcept
 {
     const IndexedLandscape& surroundings = level.GetSurroundings();
-    const IndexedLandscape& heightmap = level.GetTerrain();
+    const IndexedLandscape& summit = level.GetTerrain();
     const IndexedLandscape& details = level.GetLandscapeDetails();
-    constexpr usize SOURCE_VERTEX_COUNT = 96440;
-    constexpr usize SOURCE_INDEX_COUNT = 566880;
+    constexpr usize SOURCE_VERTEX_COUNT = 98600;
+    constexpr usize SOURCE_INDEX_COUNT = 573360;
     constexpr uint32 ATLAS_EXTENT = 2048;
     if (Require(surroundings.PositionsWorld.GetSize() == SOURCE_VERTEX_COUNT &&
                     surroundings.Indices.GetSize() == SOURCE_INDEX_COUNT,
                 "load the full 18 km indexed landscape within the trail budget") == false ||
         Require(level.GetLandscapeAlbedo().Width == ATLAS_EXTENT && level.GetLandscapeAlbedo().Height == ATLAS_EXTENT &&
                     surroundings.Texcoords.GetSize() == surroundings.PositionsWorld.GetSize() &&
-                    heightmap.Texcoords.GetSize() == heightmap.PositionsWorld.GetSize(),
+                    summit.Texcoords.GetSize() == summit.PositionsWorld.GetSize(),
                 "map both landscapes to the winter albedo") == false ||
         Require(details.Indices.IsEmpty() == false && details.Texcoords.GetSize() == details.PositionsWorld.GetSize() &&
                     level.GetLandscapeDetailAlbedo().Pixels.IsEmpty() == false,
@@ -212,8 +222,8 @@ bool TestSurroundings(const Room& level) noexcept
         return false;
     }
 
-    const math::Vector3 northwestWorld = heightmap.PositionsWorld[0];
-    const math::Vector3 southeastWorld = heightmap.PositionsWorld[TERRAIN_GRID_SAMPLES - 1];
+    const math::Vector3 northwestWorld = summit.PositionsWorld[0];
+    const math::Vector3 southeastWorld = summit.PositionsWorld[TERRAIN_GRID_SAMPLES - 1];
     constexpr float32 SEAM_TOLERANCE_METRES = 0.001F;
     constexpr usize PERIMETER_VERTICES = 4 * (TERRAIN_GRID_EDGE - 1);
     bool hasMatch[TERRAIN_GRID_SAMPLES]{};
@@ -237,15 +247,19 @@ bool TestSurroundings(const Room& level) noexcept
         const usize x = static_cast<usize>((positionWorld.X - northwestWorld.X) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
         const usize z = static_cast<usize>((positionWorld.Z - northwestWorld.Z) / TERRAIN_SAMPLE_SPACING_METRES + 0.5);
         const usize vertex = z * TERRAIN_GRID_EDGE + x;
-        const math::Vector3 differenceWorld = positionWorld - heightmap.PositionsWorld[vertex];
-        const math::Vector2 differenceUv = surroundings.Texcoords[index] - heightmap.Texcoords[vertex];
+        const math::Vector3 differenceWorld = positionWorld - summit.PositionsWorld[vertex];
+        const math::Vector3 differenceNormal = surroundings.NormalsWorld[index] - summit.NormalsWorld[vertex];
+        constexpr float32 SEAM_NORMAL_TOLERANCE = 0.00001F;
+        const math::Vector2 differenceUv = surroundings.Texcoords[index] - summit.Texcoords[vertex];
         constexpr float32 SEAM_UV_TOLERANCE = 0.000001F;
         if (Require(x == 0 || x == TERRAIN_GRID_EDGE - 1 || z == 0 || z == TERRAIN_GRID_EDGE - 1,
-                    "scenery leaves the playable heightmap interior open") == false ||
+                    "scenery leaves the playable summit interior open") == false ||
             Require(math::Length(differenceWorld) < SEAM_TOLERANCE_METRES,
-                    "surroundings and heightmap meet at their perimeter vertices") == false ||
+                    "surroundings and summit meet at their perimeter vertices") == false ||
+            Require(math::Length(differenceNormal) < SEAM_NORMAL_TOLERANCE,
+                    "preserve the summit normals across the scenery seam") == false ||
             Require(math::Length(differenceUv) < SEAM_UV_TOLERANCE,
-                    "surroundings and heightmap sample the same colour at their seam") == false)
+                    "surroundings and summit sample the same colour at their seam") == false)
         {
             return false;
         }
@@ -260,15 +274,15 @@ bool TestSurroundings(const Room& level) noexcept
     {
         .FeetWorld = {sceneryOnlyWorld.X, sceneryOnlyWorld.Y + COLLISION_PROBE_START_METRES, sceneryOnlyWorld.Z},
     };
-    if (Require(matchedVertices == PERIMETER_VERTICES, "match all 240 perimeter vertices") == false ||
+    if (Require(matchedVertices == PERIMETER_VERTICES, "match all 2400 perimeter vertices") == false ||
         Require(hasSceneryOnlyPoint == true && level.Step({}, probe) == false,
                 "surrounding scenery supplies no ground collision") == false)
     {
         return false;
     }
 
-    constexpr usize APPROACH_COLUMN = 27;
-    const math::Vector3 approachWorld = heightmap.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
+    constexpr usize APPROACH_COLUMN = 280;
+    const math::Vector3 approachWorld = summit.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
     Player walker{ .FeetWorld = {approachWorld.X, approachWorld.Y + COLLISION_PROBE_START_METRES, approachWorld.Z} };
     constexpr int WALK_TICKS = 500;
     for (int tick = 0; tick < WALK_TICKS; ++tick)
@@ -1609,6 +1623,14 @@ int main(int argumentCount, const char* arguments[])
                               : std::string_view{arguments[1]} == "--girl-reset" ? TestGirlPendingReset(test)
                                                                                  : TestGirlBlocked(test);
         return isPassed == true ? 0 : 1;
+    }
+    if (argumentCount == 3 && std::string_view{arguments[1]} == "--lowered-summit")
+    {
+        Playtest test;
+        constexpr float64 LOWERED_METRES = -2;
+        return test.Level.Initialize(Level::Trail, arguments[2]) == true && TestTerrain(test, LOWERED_METRES) == true
+                   ? 0
+                   : 1;
     }
     if (argumentCount == 3 && std::string_view{arguments[1]} == "--recovery")
     {

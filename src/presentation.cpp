@@ -450,26 +450,31 @@ bool Presentation::appendLandscape(const IndexedLandscape& landscape, uint32 mat
         return true;
     }
     ludus::foundation::Array<math::Vector3>& normals = mLandscapeNormals[slot];
-    if (normals.TryResize(landscape.PositionsWorld.GetSize(), {}) == false)
+    // Preserve the shared seam normals across independently cooked meshes.
+    // Only legacy heightmaps need normals reconstructed from triangles.
+    if (landscape.NormalsWorld.IsEmpty() == true)
     {
-        return false;
-    }
-    for (usize start = 0; start < landscape.Indices.GetSize(); start += TRIANGLE_INDEX_COUNT)
-    {
-        const uint32 a = landscape.Indices[start];
-        const uint32 b = landscape.Indices[start + 1];
-        const uint32 c = landscape.Indices[start + 2];
-        const math::Vector3 p = landscape.PositionsWorld[a];
-        const math::Vector3 normal = math::Cross(landscape.PositionsWorld[b] - p, landscape.PositionsWorld[c] - p);
-        normals[a] = normals[a] + normal;
-        normals[b] = normals[b] + normal;
-        normals[c] = normals[c] + normal;
-    }
-    for (math::Vector3& normal : normals)
-    {
-        math::Vector3 normalized;
-        normal =
-            math::TryNormalize(normal, normalized) == math::MathStatus::Success ? normalized : math::Vector3{0, 1, 0};
+        if (normals.TryResize(landscape.PositionsWorld.GetSize(), {}) == false)
+        {
+            return false;
+        }
+        for (usize start = 0; start < landscape.Indices.GetSize(); start += TRIANGLE_INDEX_COUNT)
+        {
+            const uint32 a = landscape.Indices[start];
+            const uint32 b = landscape.Indices[start + 1];
+            const uint32 c = landscape.Indices[start + 2];
+            const math::Vector3 p = landscape.PositionsWorld[a];
+            const math::Vector3 normal = math::Cross(landscape.PositionsWorld[b] - p, landscape.PositionsWorld[c] - p);
+            normals[a] = normals[a] + normal;
+            normals[b] = normals[b] + normal;
+            normals[c] = normals[c] + normal;
+        }
+        for (math::Vector3& normal : normals)
+        {
+            math::Vector3 normalized;
+            normal = math::TryNormalize(normal, normalized) == math::MathStatus::Success ? normalized
+                                                                                         : math::Vector3{0, 1, 0};
+        }
     }
     const uint32 mesh = static_cast<uint32>(mTrailMeshCount++);
     mTrailMeshes[mesh].Geometry =
@@ -479,7 +484,7 @@ bool Presentation::appendLandscape(const IndexedLandscape& landscape, uint32 mat
         .Indices = landscape.Indices.GetData(),
         .IndexCount = landscape.Indices.GetSize(),
         .Texcoords = landscape.Texcoords.GetData(),
-        .Normals = normals.GetData(),
+        .Normals = landscape.NormalsWorld.IsEmpty() == true ? normals.GetData() : landscape.NormalsWorld.GetData(),
     };
     static constexpr uint32 LANDSCAPE_MATERIALS[]{0, 1, 2};
     mTrailMeshes[mesh].MaterialBindings = {&LANDSCAPE_MATERIALS[materialIndex], 1};

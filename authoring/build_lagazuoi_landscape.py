@@ -7,13 +7,13 @@ import random
 import struct
 import zlib
 
-from lagazuoi_vegetation import add_vegetation
+from lagazuoi_vegetation import add_vegetation, is_clear
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/terrain"
 RADIUS = 9000
 HALF_PATCH = 300
-GRID_SPACING = 10
+GRID_SPACING = 1
 SEAM_BLEND = 60
 DATUM = 2282
 IMAGE_EDGE = 2048
@@ -95,18 +95,51 @@ def normalize(vector):
     return tuple(value / length for value in vector)
 
 
-def read_patch():
+def landscape_origin():
     world = json.loads((ROOT / "authoring/trail.world.json").read_text())
-    entity, = (entry for entry in world["entities"] if "terrain" in entry["components"])
-    terrain = entity["components"]["terrain"]
-    transform = entity["components"]["transform"]
-    assert terrain["width"] * transform["sx"] == terrain["depth"] * transform["sz"] == 2 * HALF_PATCH
-    relief = (terrain["maximumElevation"] - terrain["minimumElevation"]) * transform["sy"]
-    base = terrain["minimumElevation"] * transform["sy"]
-    rows = terrain["heightmap"]["rows"]
-    assert len(rows) == 2 * HALF_PATCH // GRID_SPACING + 1
-    assert not any(terrain["heightmap"][field] for field in ("flipX", "flipZ"))
-    return [[base + relief * value / 65535 for value in row] for row in rows]
+    bindings = json.loads((ROOT / "authoring/trail.runtime.json").read_text())
+    scenes = {entry["id"]: entry["scene"] for entry in world["entities"] if "scene" in entry}
+    layers = [scenes[bindings[key]] for key in ("playable_terrain", "surroundings", "landscape_details")]
+    origin = layers[0]["position"]
+    if any(layer["position"] != origin or layer["scale"] != [1, 1, 1] or
+           layer["rotation"] != [0, 0, 0] for layer in layers):
+        raise ValueError("Align the three Lagazuoi meshes at unit scale and zero rotation before baking")
+    east, up, south = origin
+    if not float(east).is_integer() or not float(south).is_integer() or max(abs(east), abs(south)) > HALF_PATCH - 70:
+        raise ValueError("Keep the full trail on the summit and align the X and Z offsets to whole metres")
+    return int(east), up, int(south)
+
+
+def read_patch():
+    # Row-major MASE elevations, starting at the north-west sample centre.
+    edge = 2 * HALF_PATCH // GRID_SPACING + 1
+    data = zlib.decompress((ASSETS / "lagazuoi-1m.f32le.zlib").read_bytes())
+    if len(data) != edge * edge * 4:
+        raise ValueError(f"Restore the {edge} by {edge} Lagazuoi elevation raster")
+    rows = [[value - DATUM for value in row] for row in struct.iter_unpack(f"<{edge}f", data)]
+    if not all(0 <= height <= 485 for row in rows for height in row):
+        raise ValueError("Restore valid Lagazuoi survey heights without missing samples")
+
+    # Cut and fill only the two deck footprints, with one cell of clearance
+    # for interpolation and an eased shoulder back to unmodified rock.
+    east, up, south = landscape_origin()
+    decks = [(-7, 11, -14, 4), (-4, 4, 3, 10), (-7, 7, -21, -13), (-14, 14, -56, -21)]
+    clearance = GRID_SPACING
+    shoulder = 8
+    reach = clearance + shoulder
+    west, east_edge, north, south_edge = zip(*decks)
+    for z in range(min(north) - reach, max(south_edge) + reach + 1):
+        for x in range(min(west) - reach, max(east_edge) + reach + 1):
+            distance = min(math.hypot(max(left - x, x - right, 0), max(front - z, z - back, 0))
+                           for left, right, front, back in decks)
+            if distance >= reach:
+                continue
+            row = rows[HALF_PATCH + z - south]
+            column = HALF_PATCH + x - east
+            deck = 0.6 * clamp((-z - 2) / 12)
+            grade = deck - 0.18 - up
+            row[column] = grade + (row[column] - grade) * smooth((distance - clearance) / shoulder)
+    return rows
 
 
 def patch_mesh(heights):
@@ -128,23 +161,44 @@ def patch_mesh(heights):
     return vertices, normals, indices
 
 
-def stitch_normals(meshes, patch):
+def stitch_perimeter(meshes, patch):
+    # Replace each coarse inner edge with a fan sharing every survey sample.
+    # Preserve winding and the opposite vertex so there are no T-junctions.
     positions, normals, _ = patch
-    edge = 2 * HALF_PATCH // GRID_SPACING + 1
+    edge = 2 * HALF_PATCH + 1
     matched = set()
-    for vertices, outer_normals, _ in meshes:
-        for index, (x, height, z) in enumerate(vertices):
-            distance = max(abs(x), abs(z)) - HALF_PATCH
-            if not 0 <= distance < SEAM_BLEND:
-                continue
-            column = round((clamp(x, -HALF_PATCH, HALF_PATCH) + HALF_PATCH) / GRID_SPACING)
-            row = round((clamp(z, -HALF_PATCH, HALF_PATCH) + HALF_PATCH) / GRID_SPACING)
-            patch_index = row * edge + column
-            weight = 1 - smooth(distance / SEAM_BLEND)
-            outer_normals[index] = normalize(mix(outer_normals[index], normals[patch_index], weight))
-            if distance == 0:
-                assert abs(height - positions[patch_index][1]) < 0.001
-                matched.add(patch_index)
+    for vertices, outer_normals, indices in meshes:
+        boundary = {}
+        for index, (x, _, z) in enumerate(vertices):
+            if max(abs(x), abs(z)) == HALF_PATCH:
+                sample = int(z + HALF_PATCH) * edge + int(x + HALF_PATCH)
+                vertices[index] = positions[sample]
+                outer_normals[index] = normals[sample]
+                boundary[index] = sample
+                matched.add(sample)
+        if not boundary:
+            continue
+        triangles = []
+        for offset in range(0, len(indices), 3):
+            triangle = indices[offset:offset + 3]
+            for corner in range(3):
+                first, last, opposite = triangle[corner:] + triangle[:corner]
+                if first not in boundary or last not in boundary:
+                    continue
+                delta = boundary[last] - boundary[first]
+                step = (edge if abs(delta) >= edge else 1) * (1 if delta > 0 else -1)
+                for sample in range(boundary[first] + step, boundary[last], step):
+                    matched.add(sample)
+                    middle = len(vertices)
+                    vertices.append(positions[sample])
+                    outer_normals.append(normals[sample])
+                    triangles.extend((first, middle, opposite))
+                    first = middle
+                triangles.extend((first, last, opposite))
+                break
+            else:
+                triangles.extend(triangle)
+        indices[:] = triangles
     assert len(matched) == 4 * (edge - 1)
 
 
@@ -250,11 +304,13 @@ def place_details(heights):
         indices.extend(range(first, first + 3))
         uvs.extend([((swatch + 0.5) / len(swatches), 0.5)] * 3)
 
-    # In DEM coordinates the walkway is roughly x=-28 and z=-2.6. Leave the full route corridor clear.
+    east, _, south = landscape_origin()
     for side in (-1, 1):
         for group in range(18):
-            x = -28 + side * rng.uniform(8.8, 28)
-            z = rng.uniform(-36, 12)
+            x = side * rng.uniform(13, 28) - east
+            z = rng.uniform(-36, 12) - south
+            if not is_clear(x + east, z + south, 2):
+                continue
             height = sample_height(heights, x, z)
             radius = rng.uniform(0.36, 1.66)
             corners = []
@@ -268,7 +324,7 @@ def place_details(heights):
                 triangle((corners[(corner + 1) % 6], corners[corner], peak), corner % 3)
             for _ in range(5):
                 base_x, base_z = x + rng.uniform(-2, 2), z + rng.uniform(-2, 2)
-                if abs(base_x + 28) < 8.5:
+                if not is_clear(base_x + east, base_z + south, 1):
                     continue
                 base_y = sample_height(heights, base_x, base_z) - 0.025
                 for blade in range(5):
@@ -281,7 +337,7 @@ def place_details(heights):
     return (vertices, normals, indices, uvs), swatches
 
 
-def write_glb(copyright_text, meshes, details, atlas, swatches):
+def write_glb(copyright_text, meshes, patch, details, atlas, swatches):
     binary = bytearray()
     views, accessors, nodes, outputs = [], [], [], []
 
@@ -301,9 +357,10 @@ def write_glb(copyright_text, meshes, details, atlas, swatches):
         return len(accessors) - 1
 
     for name, positions, normals, indices, uvs, material in [
-            ("Lagazuoi surrounding landscape", positions, normals, indices,
-             [((x + RADIUS) / (2 * RADIUS), (z + RADIUS) / (2 * RADIUS)) for x, _, z in positions], 0)
-            for positions, normals, indices in meshes
+            (name, positions, normals, indices,
+             [((x + RADIUS) / (2 * RADIUS), (z + RADIUS) / (2 * RADIUS)) for x, _, z in positions], material)
+            for name, (positions, normals, indices), material in [
+                *(("Lagazuoi surrounding landscape", mesh, 0) for mesh in meshes), ("Lagazuoi 1 m summit", patch, 2)]
     ] + [("Trail-side limestone and alpine tussocks", *details, 1)]:
         attributes = {"POSITION": append_accessor(positions, "VEC3", 5126, "<3f", True),
                       "NORMAL": append_accessor(normals, "VEC3", 5126, "<3f"),
@@ -325,8 +382,10 @@ def write_glb(copyright_text, meshes, details, atlas, swatches):
         "materials": [
             {"name": name, "doubleSided": double_sided, "pbrMetallicRoughness": {
                 "baseColorTexture": {"index": index}, "metallicFactor": 0, "roughnessFactor": roughness}}
-            for index, (name, double_sided, roughness) in enumerate([
-                ("Lagazuoi winter surface", False, 0.96), ("Limestone and alpine grasses", True, 0.87)])],
+            for index, name, double_sided, roughness in [
+                (0, "Lagazuoi winter surface", False, 0.96), (1, "Limestone and alpine grasses", True, 0.87),
+                # SceneCook batches by material. Keep the collidable summit independent.
+                (0, "Lagazuoi 1 m summit", False, 0.95)]],
     }
     text = json.dumps(document, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
@@ -339,19 +398,17 @@ def main():
     copyright_text, scenery = read_glb(ASSETS / "lagazuoi-surroundings-18km.glb")
     heights = read_patch()
     patch = patch_mesh(heights)
-    stitch_normals(scenery, patch)
     image = read_albedo(ASSETS / "lagazuoi-patch-albedo.png")
     details, swatches = place_details(heights)
-    world = json.loads((ROOT / "authoring/trail.world.json").read_text())
-    bindings = json.loads((ROOT / "authoring/trail.runtime.json").read_text())
-    placement, = (entity["scene"]["position"] for entity in world["entities"]
-                  if entity["id"] == bindings["landscape_details"])
+    placement = landscape_origin()
+    stitch_perimeter(scenery, patch)
+    copyright_text += " Summit adapted from MASE DTM 1x1 Area Dolomitica, CC BY 4.0. See assets/terrain/LICENSE.txt."
     vegetation = add_vegetation(scenery, heights, details, swatches, sample_height, placement)
     (ASSETS / "lagazuoi-vegetation.json").write_text(json.dumps(vegetation, indent=2) + "\n")
     atlas = bake_atlas([patch, *scenery], image)
-    result = write_glb(copyright_text, scenery, details, atlas, swatches)
+    result = write_glb(copyright_text, scenery, patch, details, atlas, swatches)
     (ASSETS / "lagazuoi-winter-environment.glb").write_bytes(result)
-    print(f"Baked {IMAGE_EDGE}×{IMAGE_EDGE} winter albedo, matched 240 seam normals, and added {len(details[2]) // 3} detail triangles")
+    print(f"Baked {IMAGE_EDGE}×{IMAGE_EDGE} winter albedo, matched 2400 seam normals, and added {len(details[2]) // 3} detail triangles")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,28 @@
-# Lagazuoi terrain crop
+# Lagazuoi 1 m summit
+
+The trail World uses a 600 × 600 m crop of the Italian environment ministry’s [Area Dolomitica LiDAR terrain model](https://www.dati.gov.it/node/view-dataset/dataset?id=1fcd2d08-995d-44c4-8392-5593f1bea895). [MASE source](https://sim.mase.gov.it/pst/) · [Attribution and changes](LICENSE.txt)
+
+## Survey and placement
+
+The source is a mosaic of Contratto 145 tiles 8903, 8904, 9264 and 9265. Bilinear reprojection from EPSG:4326 to WGS 84 / UTM zone 32N (EPSG:32632) produced 601 × 601 samples at 1 m spacing. The northwest sample is (730425, 5157385) m. Columns run east and rows run south. The file `lagazuoi-1m.f32le.zlib` holds these ungraded elevations as zlib-compressed, row-major, little-endian 32-bit floats in metres. The intermediate GeoTIFF had SHA-256 `8126c57478a3e40fafe99eb3eed8d070286fcea87b92c6deaa182f8552578162`.
+
+The mesh origin is (730725, 5157085) m at 2,282 m elevation. The three landscape entities share translation `(34, −464, −41)` m. This places the route’s World origin at (730691, 5157126) m and elevation 2,746 m, keeping the refuge, actors, assisted step, and onward markers in one gameplay frame.
+
+The route is fictional. The generator grades a bed about 18 cm below the approach and onward decks, with one extra grid cell for interpolation and an 8 m shoulder. The raised short step retains its own platform. Grading changes 3,287 of 361,201 elevations. The remaining samples keep the survey heights. Only the summit gets a Static Collider. The 18 km scenery fans its coarse inner edge into the summit’s 2,400 perimeter samples.
+
+## Rebuild and check
+
+Run `python3 authoring/build_lagazuoi_landscape.py` from the game root. [Recook the landscape](Lagazuoi%20surroundings.md#winter-valley-woodland-and-alpine-dressing-12) with the pinned SDK. Match the three returned meshes and materials to the saved World by name. Keep the summit’s separate material so SceneCook can keep its collision mesh separate from the surroundings. Commit the source GLB, placement manifest, World, catalog and referenced objects together.
+
+Build the game and run `ctest --preset ludus-local-macos-clang-development --output-on-failure`. The summit test lowers the mesh by 2 m in a temporary World, checks that both the rendered sample and the player move down by 2 m, and confirms that removing Static Collider fails to load. The trail test checks the perimeter, walking boundary, route choices and arrival.
+
+## Legacy 10 m crop
+
+The following assets reproduce the previous heightmap for comparison. Keep them out of the active trail World.
 
 A 600 × 600 m terrain patch centred between Rifugio Lagazuoi and the upper cable car station. The PNG contains 61 × 61 elevation samples at 10 m spacing, in 16-bit grayscale. The accompanying Float32 GeoTIFF preserves the source samples and georeferencing for GIS work.
 
-## Import in Ludus
+### Import the legacy heightmap in Ludus
 
 In a default World, choose **Add World Preset → Add Terrain… → Import → Choose Heightmap…** and select `lagazuoi-600m.png`.
 
@@ -19,7 +39,7 @@ Click **Create Terrain**. In **Properties → Transform**, set **Scale** to **4,
 
 With the terrain entity at the origin, positive X follows grid east, positive Z follows grid south, and world Y is elevation in metres minus 2,282. The refuge is approximately at X −28 m, Z +4 m. The Expo building at the upper station is approximately at X +21 m, Z −8 m.
 
-## Source and conversion
+### Legacy source and conversion
 
 Tarquini, S., Isola, I., Favalli, M., Battistini, A., & Dotta, G. (2023). *TINITALY, a digital elevation model of Italy with a 10 meters cell size* (Version 1.1). Istituto Nazionale di Geofisica e Vulcanologia (INGV). [Dataset DOI](https://doi.org/10.13127/tinitaly/1.1) · [Source tile `w51570_s10`](https://tinitality.pi.ingv.it/data_1.1/w51570_s10/w51570_s10.zip) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 

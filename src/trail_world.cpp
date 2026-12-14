@@ -771,7 +771,9 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
                                      IndexedLandscape& outLandscape) noexcept
 {
     IndexedLandscape landscape;
-    if (landscape.PositionsWorld.TryResize(mesh.Positions.GetSize()) == false ||
+    if (mesh.Normals.GetSize() != mesh.Positions.GetSize() || mesh.Texcoords.GetSize() != mesh.Positions.GetSize() ||
+        landscape.NormalsWorld.TryResize(mesh.Normals.GetSize()) == false ||
+        landscape.PositionsWorld.TryResize(mesh.Positions.GetSize()) == false ||
         landscape.Indices.TryAddRange({mesh.Indices.GetData(), mesh.Indices.GetSize()}) == false ||
         landscape.Texcoords.TryAddRange({mesh.Texcoords.GetData(), mesh.Texcoords.GetSize()}) == false)
     {
@@ -779,6 +781,11 @@ math::Vector3 ComputeFlatReflectance(const resources::SceneDefinition& definitio
     }
     for (usize vertex = 0; vertex < mesh.Positions.GetSize(); ++vertex)
     {
+        if (math::TryTransformNormal(meshToWorld, mesh.Normals[vertex], landscape.NormalsWorld[vertex]) !=
+            math::MathStatus::Success)
+        {
+            return false;
+        }
         landscape.PositionsWorld[vertex] = math::TransformPoint(meshToWorld, mesh.Positions[vertex]);
     }
     outLandscape = ludus::foundation::Move(landscape);
@@ -863,6 +870,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     std::string_view playerId;
     std::string_view companionId;
     std::string_view bagId;
+    std::string_view summitId;
     std::string_view surroundingsId;
     std::string_view detailsId;
     std::string_view shutterId;
@@ -883,6 +891,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         bindings.Root().Get("shutter").String(shutterId) == false ||
         bindings.Root().Get("repair_cord").String(repairCordId) == false || shutterId.empty() == true ||
         repairCordId.empty() == true || ReadOptionalBinding(bindings.Root(), "surroundings", surroundingsId) == false ||
+        ReadOptionalBinding(bindings.Root(), "playable_terrain", summitId) == false ||
         ReadOptionalBinding(bindings.Root(), "landscape_details", detailsId) == false)
     {
         std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
@@ -960,6 +969,11 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         const JsonValue terrain = components.Get("terrain");
         if (terrain.Valid() == true)
         {
+            if (summitId.empty() == false)
+            {
+                std::fprintf(stderr, "Remove the extra Heightmap from the trail World with a cooked summit.\n");
+                return false;
+            }
             math::Affine3 terrainToWorld;
             if (mTerrain.Indices.GetSize() != 0 ||
                 ReadTerrainTransform(components.Get("transform"), terrainToWorld) == false ||
@@ -984,6 +998,17 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         const resources::SceneObject& object = definition.Objects[objectIndex++];
         const resources::SceneMesh& mesh = definition.Meshes[object.Mesh];
         const resources::SceneMaterial& material = definition.Materials[object.Material];
+        if (id == summitId)
+        {
+            if (mTerrain.Indices.IsEmpty() == false || components.Get("staticCollider").Object() == false ||
+                CopyLandscapeMesh(mesh, object.Transform, mTerrain) == false)
+            {
+                std::fprintf(stderr, "Restore one Lagazuoi summit mesh with Static Collider in the trail World.\n");
+                return false;
+            }
+            mHasTerrainCollider = true;
+            continue;
+        }
         if (id == surroundingsId || id == detailsId)
         {
             const bool isSurroundings = id == surroundingsId;
@@ -1078,6 +1103,11 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     {
         std::fprintf(stderr, "Restore the Assisted ledge referenced by authoring/trail.runtime.json.\n");
     }
+    if (summitId.empty() == false && mTerrain.Indices.IsEmpty() == true)
+    {
+        std::fprintf(stderr, "Restore the playable_terrain mesh referenced by authoring/trail.runtime.json.\n");
+        return false;
+    }
     if (surroundingsId.empty() == false && mSurroundings.Indices.IsEmpty() == true)
     {
         std::fprintf(stderr, "Restore the surroundings mesh referenced by authoring/trail.runtime.json.\n");
@@ -1091,7 +1121,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     }
     if (albedoIndex < definition.Textures.GetSize())
     {
-        if (MapPlayableAlbedo(sceneryToWorld, mTerrain) == false ||
+        if ((summitId.empty() == true && MapPlayableAlbedo(sceneryToWorld, mTerrain) == false) ||
             TakeAlbedo(definition.Textures[albedoIndex], mLandscapeAlbedo) == false)
         {
             return false;
