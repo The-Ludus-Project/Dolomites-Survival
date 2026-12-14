@@ -43,13 +43,15 @@ set_target_properties(Dolomites_Survival PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.ludus.dolomites-survival")
 set(trail_world_files authoring/trail.world.json authoring/trail.runtime.json)
 set(trail_catalog assets/catalog.json)
+set(terrain_credits assets/terrain/LICENSE.txt)
+set_source_files_properties(${terrain_credits} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets/terrain")
 set(shutter_gust assets/audio/shutter-gust.wav)
 set_source_files_properties(${shutter_gust} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 file(GLOB trail_artifacts CONFIGURE_DEPENDS assets/objects/*.bin)
 set_source_files_properties(${trail_world_files} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/authoring")
 set_source_files_properties(${trail_catalog} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets")
 set_source_files_properties(${trail_artifacts} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/assets/objects")
-target_sources(Dolomites_Survival PRIVATE ${trail_world_files} ${trail_catalog} ${trail_artifacts} ${shutter_gust})
+target_sources(Dolomites_Survival PRIVATE ${terrain_credits} ${trail_world_files} ${trail_catalog} ${trail_artifacts} ${shutter_gust})
 target_link_libraries(Dolomites_Survival PRIVATE dolomites_room
     Ludus::FoundationTime Ludus::GraphicsRenderer Ludus::GraphicsText Ludus::Input Ludus::Platform Ludus::Text
     "-framework AppKit" "-framework CoreGraphics")
@@ -96,6 +98,9 @@ if(BUILD_TESTING)
     target_link_libraries(dolomites_trail_tests PRIVATE dolomites_room)
     target_compile_options(dolomites_trail_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
     add_test(NAME dolomites_trail COMMAND dolomites_trail_tests "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME dolomites_summit
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/summit.py"
+            "$<TARGET_FILE:dolomites_trail_tests>")
     add_test(NAME dolomites_ledge_preview
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/prepare_blocked_ledge.py"
             "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/blocked-ledge-fixture"

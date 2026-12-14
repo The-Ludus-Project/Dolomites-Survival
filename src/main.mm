@@ -680,7 +680,7 @@ int Run(Level level, bool shouldTrace, bool shouldTracePlaytest, bool shouldShow
         const IndexedLandscape& terrain = room.GetTerrain();
         if (terrain.Indices.IsEmpty() == false)
         {
-            std::printf("Heightmap loaded with %zu vertices and %zu triangles. Static Collider %s.\n",
+            std::printf("Terrain loaded with %zu vertices and %zu triangles. Static Collider %s.\n",
                         terrain.PositionsWorld.GetSize(),
                         terrain.Indices.GetSize() / INDICES_PER_TRIANGLE,
                         room.HasTerrainCollider() == true ? "enabled" : "disabled");

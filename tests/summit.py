@@ -1,0 +1,66 @@
+"""Verify the saved survey, deck clearances and native collision after a World edit."""
+import json
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+TERRAIN = ROOT / "assets/terrain"
+
+
+def check_survey(origin):
+    raw = (TERRAIN / "lagazuoi-winter-environment.glb").read_bytes()
+    size, = struct.unpack_from("<I", raw, 12)
+    document = json.loads(raw[20:20 + size])
+    summit, = (mesh for mesh in document["meshes"] if mesh["name"] == "Lagazuoi 1 m summit")
+    positions = document["accessors"][summit["primitives"][0]["attributes"]["POSITION"]]
+    view = document["bufferViews"][positions["bufferView"]]
+    start = 28 + size + view.get("byteOffset", 0) + positions.get("byteOffset", 0)
+    survey = zlib.decompress((TERRAIN / "lagazuoi-1m.f32le.zlib").read_bytes())
+    edge = 601
+    assert positions["count"] == edge * edge and len(survey) == edge * edge * 4
+    for index, (altitude,) in enumerate(struct.iter_unpack("<f", survey)):
+        x, y, z = struct.unpack_from("<3f", raw, start + index * 12)
+        row, column = divmod(index, edge)
+        assert (x, z) == (column - 300, row - 300)
+        x, y, z = x + origin[0], y + origin[1], z + origin[2]
+        if not (-23 <= x <= 23 and -65 <= z <= 19):
+            assert y == altitude - 2746, (x, z, y)
+        if (-6 <= x <= 10 and -14 <= z <= 3) or (abs(x) <= 3 and 3 <= z <= 10):
+            assert -0.2 <= y <= 0.6 * max(0, -z - 2) / 12 - 0.15, (x, z, y)
+        if (abs(x) <= 6 and -21 <= z <= -14) or (abs(x) <= 14 and -55 <= z <= -21):
+            assert 0.4 <= y <= 0.45, (x, z, y)
+
+
+def main(executable):
+    world = json.loads((ROOT / "authoring/trail.world.json").read_text())
+    bindings = json.loads((ROOT / "authoring/trail.runtime.json").read_text())
+    entities = {entity["id"]: entity for entity in world["entities"]}
+    summit = entities[bindings["playable_terrain"]]
+    assert "staticCollider" in summit["components"]
+    assert all("terrain" not in entity["components"] for entity in entities.values())
+    check_survey(summit["scene"]["position"])
+
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
+        fixture = Path(directory)
+        (fixture / "authoring").mkdir()
+        shutil.copy(ROOT / "authoring/trail.runtime.json", fixture / "authoring")
+        shutil.copytree(ROOT / "assets/objects", fixture / "assets/objects")
+        shutil.copy(ROOT / "assets/catalog.json", fixture / "assets")
+        document = fixture / "authoring/trail.world.json"
+        summit["scene"]["position"][1] -= 2
+        document.write_text(json.dumps(world))
+        command = [executable, "--lowered-summit", fixture]
+        subprocess.run(command, check=True)
+        del summit["components"]["staticCollider"]
+        document.write_text(json.dumps(world))
+        rejected = subprocess.run(command, capture_output=True, text=True)
+        assert rejected.returncode == 1 and "Static Collider" in rejected.stderr, rejected.stderr
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

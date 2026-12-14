@@ -375,7 +375,9 @@ Room::GroundingResult Room::findFloor(Player& inoutPlayer) const noexcept
             {
                 collision::RaycastResult corner;
                 const math::Vector3d cornerWorld = inoutPlayer.FeetWorld + math::Vector3d{x, 0, z};
-                if (castGround(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
+                // Only a deck can hold the player up at a corner. On a slope,
+                // the uphill corner would suspend the feet above the centre sample.
+                if (mSupport.RaycastClosest(MakeSupportRay(cornerWorld), corner) != collision::Status::Success)
                 {
                     return GroundingResult::QueryFailed;
                 }

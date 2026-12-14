@@ -10,10 +10,11 @@ struct JsonValue;
 
 namespace dolomites
 {
-/// Indexed world-space triangles for the playable heightmap or surrounding landscape.
+/// Indexed world-space triangles for the playable summit or surrounding landscape.
 struct IndexedLandscape final
 {
     ludus::foundation::Array<ludus::foundation::math::Vector3> PositionsWorld;
+    ludus::foundation::Array<ludus::foundation::math::Vector3> NormalsWorld;
     ludus::foundation::Array<ludus::foundation::uint32> Indices;
     ludus::foundation::Array<ludus::foundation::math::Vector2> Texcoords;
 };
