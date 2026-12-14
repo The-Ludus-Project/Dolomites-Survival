@@ -259,7 +259,8 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
         return false;
     }
     const bool hasTerrain = room.GetTerrain().Indices.IsEmpty() == false;
-    const bool hasSurroundings = room.GetSurroundings().Indices.IsEmpty() == false;
+    const bool hasSurroundings = room.GetSurroundings().Indices.IsEmpty() == false ||
+                                 room.GetTerrain().NormalsWorld.IsEmpty() == false;
     mFarMetres =
         hasSurroundings == true ? LANDSCAPE_FAR_METRES : (hasTerrain == true ? TERRAIN_FAR_METRES : FAR_METRES);
     if (IsAccepted(mOverlayRenderer.Initialize(mDevice,

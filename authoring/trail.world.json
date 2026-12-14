@@ -2847,46 +2847,10 @@
     },
     {
       "id": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
-      "name": "Lagazuoi 1 m summit",
+      "name": "Lagazuoi terrain",
       "components": {
         "staticCollider": {}
       },
-      "scene": {
-        "mesh": "mesh/08242d4e-c7dd-51c0-871e-bfffd6947ef3",
-        "material": "material/c28ed974-a04c-5c99-af1a-8b04b00e070b",
-        "parent": "",
-        "basis": [
-          1.0,
-          0.0,
-          0.0,
-          0.0,
-          1.0,
-          0.0,
-          0.0,
-          0.0,
-          1.0
-        ],
-        "position": [
-          34,
-          -464,
-          -41
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
-      }
-    },
-    {
-      "id": "0d13d1e3-04e7-4850-80a5-da8542c55463",
-      "name": "Lagazuoi surroundings",
-      "components": {},
       "scene": {
         "mesh": "mesh/94013d00-8de5-5547-85e5-edd88f3f4bed",
         "material": "material/f6be5c9a-08ab-52a0-9a42-8252e6a25f37",
@@ -2924,9 +2888,9 @@
       "name": "Lagazuoi valley woodland and alpine dressing",
       "components": {},
       "scene": {
-        "mesh": "mesh/fb897a39-0bc5-5b92-8e6b-4df15ae490a7",
+        "mesh": "mesh/08242d4e-c7dd-51c0-871e-bfffd6947ef3",
         "material": "material/622ca71c-8611-5a1c-8738-3b11d844161f",
-        "parent": "",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
         "basis": [
           1.0,
           0.0,
@@ -2939,9 +2903,9 @@
           1.0
         ],
         "position": [
-          34,
-          -464,
-          -41
+          0,
+          0,
+          0
         ],
         "rotation": [
           0,

@@ -90,11 +90,12 @@ class VegetationTests(unittest.TestCase):
 
     def test_seeded_geometry_matches_the_committed_source_mesh(self):
         import build_lagazuoi_landscape as landscape
-        _, ground = landscape.read_glb(landscape.ASSETS / 'lagazuoi-surroundings-18km.glb')
+        _, ground = landscape.read_glb(landscape.ASSETS / 'lagazuoi-winter-environment.glb')
+        ground = ground[:1]
         heights = landscape.read_patch()
         details, swatches = landscape.place_details(heights)
         bindings = json.loads((ROOT / 'authoring/trail.runtime.json').read_text())
-        origin = next(e['scene']['position'] for e in self.world['entities'] if e['id'] == bindings['landscape_details'])
+        origin = next(e['scene']['position'] for e in self.world['entities'] if e['id'] == bindings['playable_terrain'])
         regenerated = vegetation.add_vegetation(ground, heights, details, swatches, landscape.sample_height, origin)
         self.assertEqual(json.loads(json.dumps(regenerated)), self.manifest)
         positions = self.read_accessor(self.document['meshes'][-1]['primitives'][0]['attributes']['POSITION'], '<3f')

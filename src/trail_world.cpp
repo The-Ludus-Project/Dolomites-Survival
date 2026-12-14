@@ -998,13 +998,22 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         const resources::SceneObject& object = definition.Objects[objectIndex++];
         const resources::SceneMesh& mesh = definition.Meshes[object.Mesh];
         const resources::SceneMaterial& material = definition.Materials[object.Material];
-        if (id == summitId)
+        if (summitId.empty() == false && id == summitId)
         {
             if (mTerrain.Indices.IsEmpty() == false || components.Get("staticCollider").Object() == false ||
                 CopyLandscapeMesh(mesh, object.Transform, mTerrain) == false)
             {
-                std::fprintf(stderr, "Restore one Lagazuoi summit mesh with Static Collider in the trail World.\n");
+                std::fprintf(stderr, "Restore one Lagazuoi ground mesh with Static Collider in the trail World.\n");
                 return false;
+            }
+            if (surroundingsId.empty() == true)
+            {
+                albedoIndex = material.Texture;
+                if (albedoIndex >= definition.Textures.GetSize())
+                {
+                    std::fprintf(stderr, "Restore the Lagazuoi terrain material and its winter texture.\n");
+                    return false;
+                }
             }
             mHasTerrainCollider = true;
             continue;
