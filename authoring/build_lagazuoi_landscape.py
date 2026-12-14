@@ -7,58 +7,17 @@ import random
 import struct
 import zlib
 
-from lagazuoi_region import (CORE_RADIUS, RADIUS, SIZE, SPACING, SURVEY_RADIUS, interpolate,
-                             load_surveys, perimeter, rings, sample_surveys)
+from lagazuoi_region import CORE_RADIUS, SIZE, SPACING, interpolate, load_region, perimeter, rings
 from lagazuoi_vegetation import add_vegetation, is_clear
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/terrain"
 HALF_PATCH = CORE_RADIUS
 GRID_SPACING = 1
-SEAM_BLEND = 60
 DATUM = 2282
-IMAGE_EDGE = 2048
+IMAGE_EDGE = SIZE
 
 DETAIL_SWATCH_WIDTH = 8
-
-
-def read_document(stream):
-    size, = struct.unpack_from("<I", stream.read(20), 12)
-    return json.loads(stream.read(size))
-
-
-def read_albedo(path):
-    data = path.read_bytes()
-    width, height, depth, kind = struct.unpack_from(">IIBB", data, 16)
-    assert (depth, kind) == (8, 6), "Export the editor terrain albedo as an RGBA8 PNG"
-    chunks = []
-    offset = 8
-    while offset < len(data):
-        length, tag = struct.unpack_from(">I4s", data, offset)
-        if tag == b"IDAT":
-            chunks.append(data[offset + 8:offset + 8 + length])
-        offset += length + 12
-    filtered = zlib.decompress(b"".join(chunks))
-    stride = width * 4
-    rows = []
-    previous = bytearray(stride)
-    for row_index in range(height):
-        offset = row_index * (stride + 1)
-        filter_type = filtered[offset]
-        row = bytearray(filtered[offset + 1:offset + 1 + stride])
-        for index, code in enumerate(row):
-            left = row[index - 4] if index >= 4 else 0
-            above = previous[index]
-            diagonal = previous[index - 4] if index >= 4 else 0
-            if filter_type == 4:
-                estimate = left + above - diagonal
-                predictor = min((left, above, diagonal), key=lambda value: abs(value - estimate))
-            else:
-                predictor = (0, left, above, (left + above) // 2)[filter_type]
-            row[index] = (code + predictor) & 255
-        rows.append(row)
-        previous = row
-    return width, height, rows
 
 
 def clamp(value, lower=0, upper=1):
@@ -91,15 +50,21 @@ def landscape_origin():
     return int(east), up, int(south)
 
 
-def read_patch():
-    # Row-major MASE elevations, starting at the north-west sample centre.
-    edge = 2 * HALF_PATCH // GRID_SPACING + 1
-    data = zlib.decompress((ASSETS / "lagazuoi-1m.f32le.zlib").read_bytes())
-    if len(data) != edge * edge * 4:
-        raise ValueError(f"Restore the {edge} by {edge} Lagazuoi elevation raster")
-    rows = [[value - DATUM for value in row] for row in struct.iter_unpack(f"<{edge}f", data)]
-    if not all(0 <= height <= 485 for row in rows for height in row):
-        raise ValueError("Restore valid Lagazuoi survey heights without missing samples")
+def read_patch(region):
+    # Subdivide the same 10 m cells only to grade the trail and place dressing.
+    # This path also runs in the standard-library-only placement test.
+    def elevation(x, z):
+        column, u = divmod(x, SPACING)
+        row, v = divmod(z, SPACING)
+        offset = ((row + SIZE // 2) * SIZE + column + SIZE // 2) * 4
+        nw, ne = struct.unpack_from("<2f", region, offset)
+        sw, se = struct.unpack_from("<2f", region, offset + SIZE * 4)
+        north = nw + (ne - nw) * (u / SPACING)
+        south = sw + (se - sw) * (u / SPACING)
+        return north + (south - north) * (v / SPACING) - DATUM
+
+    axis = range(-HALF_PATCH, HALF_PATCH + 1, GRID_SPACING)
+    rows = [[elevation(x, z) for x in axis] for z in axis]
 
     # Cut and fill only the two deck footprints, with one cell of clearance
     # for interpolation and an eased shoulder back to unmodified rock.
@@ -151,7 +116,7 @@ def connect_rings(indices, inner, outer):
             j += 1
 
 
-def regional_mesh(heights, surveys):
+def regional_mesh(heights, grid):
     import numpy as np
     from lagazuoi_relief import build_relief
 
@@ -161,7 +126,7 @@ def regional_mesh(heights, surveys):
     for radius, step in rings():
         first = len(vertices)
         x, z = np.array(list(perimeter(radius, step))).T
-        altitude = sample_surveys(surveys, x, z)
+        altitude = interpolate(grid, x / SPACING + SIZE // 2, z / SPACING + SIZE // 2)
         vertices.extend(zip(x.tolist(), (altitude - DATUM).tolist(), z.tolist()))
         outer = range(first, len(vertices))
         connect_rings(indices, inner, outer)
@@ -169,7 +134,6 @@ def regional_mesh(heights, surveys):
 
     # Reuse every vertex on the final 10 m ring. The outer surface samples
     # the same grid directly, refining preferentially in high relief.
-    grid = surveys[0]
     faces = build_relief(grid, tolerance=3.5)
     lookup = np.full(grid.size, -1, dtype=np.int32)
     rim = (z // SPACING + SIZE // 2) * SIZE + x // SPACING + SIZE // 2
@@ -196,16 +160,9 @@ def regional_mesh(heights, surveys):
     return vertices, list(struct.iter_unpack("<3f", normals.astype("<f4").tobytes())), indices
 
 
-# Smoothly concentrate texels near the ridge while reserving at least
-# one texel per 14 m for the skyline. There is no hard density change.
-FOCUS_METRES = 240
-FOCUS_PIXELS = 222
-OUTER_DENSITY = (IMAGE_EDGE / 2 - FOCUS_PIXELS * math.atan(RADIUS / FOCUS_METRES)) / RADIUS
-
-
 def atlas_coordinate(metres):
-    pixel = OUTER_DENSITY * metres + FOCUS_PIXELS * math.atan(metres / FOCUS_METRES)
-    return 0.5 + pixel / IMAGE_EDGE
+    # Map every survey sample, including the summit, to its texel centre.
+    return 0.5 + metres / (SPACING * IMAGE_EDGE)
 
 
 def surface_features(height, axis):
@@ -230,7 +187,7 @@ def surface_features(height, axis):
     return up, nx, nz, recess
 
 
-def bake_atlas(surveys, patch_image):
+def bake_atlas(height):
     """Resolve slope and local relief from measured heights, before mesh simplification."""
     import numpy as np
 
@@ -241,30 +198,9 @@ def bake_atlas(surveys, patch_image):
     def blend(a, b, amount):
         return a + (b - a) * amount[..., None]
 
-    # Invert the smooth UV mapping for each texel centre.
-    metres = np.arange(-RADIUS, RADIUS + 1)
-    axis = np.interp((np.arange(IMAGE_EDGE) + 0.5) / IMAGE_EDGE,
-                     [atlas_coordinate(d) for d in metres], metres)
-    bands = np.array_split(np.arange(IMAGE_EDGE), 16)
-    height = np.empty((IMAGE_EDGE, IMAGE_EDGE))
-    for rows in bands:
-        x, z = np.meshgrid(axis, axis[rows])
-        height[rows] = sample_surveys(surveys, x, z)
-    features = surface_features(height, axis)
-    # A derivative of an oversampled linear ramp would reveal each 10 m grid line.
-    # Compute the outer slopes and curvature on the original grid instead.
-    regional = surface_features(surveys[0], np.arange(SIZE) * SPACING)
-    for rows in bands:
-        x, z = np.meshgrid(axis, axis[rows])
-        weight = interpolate(surveys[2], x + SURVEY_RADIUS, z + SURVEY_RADIUS)
-        weight[np.maximum(abs(x), abs(z)) > SURVEY_RADIUS] = 0
-        for detail, original in zip(features, regional):
-            base = interpolate(original, x / SPACING + SIZE // 2, z / SPACING + SIZE // 2)
-            detail[rows] = base + weight * (detail[rows] - base)
-    up, nx, nz, recess = features
-
-    width, depth, pixels = patch_image
-    patch = np.frombuffer(b"".join(pixels), dtype=np.uint8).reshape(depth, width, 4)
+    axis = (np.arange(SIZE) - SIZE // 2) * SPACING
+    bands = np.array_split(np.arange(SIZE), 16)
+    up, nx, nz, recess = surface_features(height, axis)
     output = np.empty((IMAGE_EDGE, IMAGE_EDGE, 4), dtype=np.uint8)
     output[:, :, 3] = 255
     # Authored mineral variation. Break up the streaks of a top-down
@@ -283,18 +219,10 @@ def bake_atlas(surveys, patch_image):
         rock = blend(np.array([121, 109, 92]), np.array([157, 147, 126]), 0.5 + variation * 0.32)
         exposed = blend(np.array([111, 105, 76]), rock, stone)
         exposed = blend(exposed, np.array([49, 68, 52]), trees * (0.66 + variation * 0.25))
-        # The same winter palette applies on both sides of the LiDAR extent.
         aspect = nx[rows] * 0.5 + nz[rows] * 0.87
         snow_line = 2410 + np.maximum(0, aspect) * 270 + variation * 105 - 65 * hollow
         snow = fade((altitude - snow_line) / 220) * fade((vertical - 0.60) / 0.31)
         color = blend(exposed, np.array([221, 227, 229]), snow)
-        transition = fade((np.maximum(abs(x), abs(z)) - HALF_PATCH) / SEAM_BLEND)
-        near = transition < 1
-        if near.any():
-            u = (x[near] / (2 * HALF_PATCH) + 0.5) * width - 0.5
-            v = (z[near] / (2 * HALF_PATCH) + 0.5) * depth - 0.5
-            original = np.column_stack([interpolate(patch[:, :, i], u, v) for i in range(3)])
-            color[near] = blend(original, color[near], transition[near])
         # Darken recessed gullies and leave directional lighting to the runtime.
         bedding = altitude + 0.17 * x - 0.09 * z + 6 * variation
         veins = limestone((x + 0.6 * z) / 35, bedding / 12)
@@ -436,21 +364,19 @@ def write_glb(copyright_text, terrain, details, atlas, swatches):
 
 
 def main():
-    with (ASSETS / "lagazuoi-surroundings-18km.glb").open("rb") as reference:
-        copyright_text = read_document(reference)["asset"]["copyright"]
-    heights = read_patch()
-    surveys = load_surveys()
-    centre = slice(SURVEY_RADIUS - HALF_PATCH, SURVEY_RADIUS + HALF_PATCH + 1)
-    surveys[1][centre, centre] = heights
-    surveys[1][centre, centre] += DATUM
-    terrain = regional_mesh(heights, surveys)
-    image = read_albedo(ASSETS / "lagazuoi-patch-albedo.png")
+    import numpy as np
+
+    copyright_text = ("Terrain data: Tarquini et al. (2023), INGV TINITALY 1.1, CC BY 4.0, "
+                      "doi:10.13127/tinitaly/1.1. Cropped and meshed.")
+    region = load_region()
+    grid = np.frombuffer(region, dtype="<f4").reshape(SIZE, SIZE)
+    heights = read_patch(region)
+    terrain = regional_mesh(heights, grid)
     details, swatches = place_details(heights)
     placement = landscape_origin()
-    copyright_text += " Summit adapted from MASE DTM 1x1 Area Dolomitica, CC BY 4.0. See assets/terrain/LICENSE.txt."
     vegetation = add_vegetation([terrain], heights, details, swatches, sample_height, placement)
     (ASSETS / "lagazuoi-vegetation.json").write_text(json.dumps(vegetation, indent=2) + "\n")
-    atlas = bake_atlas(surveys, image)
+    atlas = bake_atlas(grid)
     result = write_glb(copyright_text, terrain, details, atlas, swatches)
     (ASSETS / "lagazuoi-winter-environment.glb").write_bytes(result)
     print(f"Baked {IMAGE_EDGE}×{IMAGE_EDGE} winter albedo, {len(terrain[0])} shared ground vertices, and added {len(details[2]) // 3} detail triangles")

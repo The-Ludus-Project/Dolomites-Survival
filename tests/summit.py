@@ -1,4 +1,5 @@
 """Verify the saved survey, deck clearances and native collision after a World edit."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -28,9 +29,11 @@ def check_survey(origin):
     offset += indices.get("byteOffset", 0)
     triangles = memoryview(raw)[offset:offset + indices["count"] * 4]
     boundary = set()
-    # The first raster in the source is the complete 10 m TINITALY grid.
+    # Pin the complete 10 m crop independently of the generator. Reject a second raster.
     data = (TERRAIN / "lagazuoi-region.f32le.zlib").read_bytes()
-    regional = zlib.decompressobj().decompress(data, 1801 * 1801 * 4)
+    regional = zlib.decompress(data)
+    assert len(regional) == 1801 * 1801 * 4
+    assert hashlib.sha256(regional).hexdigest() == "865cb5ebf15343f3d35df10192fb2fd54e2ab876bd5994ab0a80480cd52301cc"
     checked_midpoints = 0
     area = 0
     count = positions["count"]
@@ -74,16 +77,32 @@ def check_survey(origin):
         assert length in (10, 20, 40, 80)
         perimeter += length
     assert perimeter == 4 * 18000
-    survey = zlib.decompress((TERRAIN / "lagazuoi-1m.f32le.zlib").read_bytes())
-    edge = 601
-    assert positions["count"] > edge * edge and len(survey) == edge * edge * 4
-    for index, (altitude,) in enumerate(struct.iter_unpack("<f", survey)):
+    # All vertices outside the authored beds must follow the same elevation
+    # grid. Check the UVs too so the summit cannot have a denser texture.
+    primitive = summit["primitives"][0]
+    uv = document["accessors"][primitive["attributes"]["TEXCOORD_0"]]
+    assert uv["count"] == count
+    uv_start = 28 + size + document["bufferViews"][uv["bufferView"]].get("byteOffset", 0)
+    uv_start += uv.get("byteOffset", 0)
+    edge = 241
+    assert count > edge * edge
+    for index in range(count):
         x, y, z = struct.unpack_from("<3f", raw, start + index * 12)
-        row, column = divmod(index, edge)
-        assert (x, z) == (column - 300, row - 300)
+        if index < edge * edge:
+            row, column = divmod(index, edge)
+            assert (x, z) == (column - 120, row - 120)
+        u, v = struct.unpack_from("<2f", raw, uv_start + index * 8)
+        assert abs((u - 0.5) * 18010 - x) < 0.001 and abs((v - 0.5) * 18010 - z) < 0.001
+        column, dx = divmod(int(x) + 9000, 10)
+        row, dz = divmod(int(z) + 9000, 10)
+        east = min(column + 1, 1800)
+        south = min(row + 1, 1800)
+        reference = sum(struct.unpack_from("<f", regional, 4 * (r * 1801 + c))[0] * weight
+                        for r, c, weight in ((row, column, (10 - dx) * (10 - dz)), (row, east, dx * (10 - dz)),
+                                             (south, column, (10 - dx) * dz), (south, east, dx * dz))) / 100
         x, y, z = x + origin[0], y + origin[1], z + origin[2]
         if not (-23 <= x <= 23 and -65 <= z <= 19):
-            assert y == altitude - 2746, (x, z, y)
+            assert abs(y - (reference - 2746)) < 0.001, (x, z, y, reference)
         if (-6 <= x <= 10 and -14 <= z <= 3) or (abs(x) <= 3 and 3 <= z <= 10):
             assert -0.2 <= y <= 0.6 * max(0, -z - 2) / 12 - 0.15, (x, z, y)
         if (abs(x) <= 6 and -21 <= z <= -14) or (abs(x) <= 14 and -55 <= z <= -21):

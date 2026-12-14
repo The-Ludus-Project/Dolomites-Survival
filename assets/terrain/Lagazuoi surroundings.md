@@ -6,7 +6,7 @@ The file above is a legacy reference with an opening at the summit. The active W
 
 ## Geometry and source
 
-[Terrain placement and generation](Lagazuoi%20terrain.md) describes the survey coverage, adaptive ridge detail and rebuild procedure. The generator uses `lagazuoi-patch-albedo.png` near the route and paints the outer slopes from altitude and slope. The snow and vegetation distributions are authored approximations. [Lagazuoi natural environment](https://lagazuoi.it/EN/Discover-Elements-of-the-landscape-page2-Nature)
+[Terrain placement and generation](Lagazuoi%20terrain.md) describes the survey coverage, adaptive ridge detail and rebuild procedure. The generator uses the same TINITALY grid and winter colouring across the whole landscape. The snow and vegetation distributions are authored approximations. [Lagazuoi natural environment](https://lagazuoi.it/EN/Discover-Elements-of-the-landscape-page2-Nature)
 
 Terrain data from Tarquini, S., Isola, I., Favalli, M., Battistini, A., & Dotta, G. (2023). *TINITALY, a digital elevation model of Italy with a 10 meters cell size* (Version 1.1). Istituto Nazionale di Geofisica e Vulcanologia (INGV). Cropped and converted to a triangulated mesh. [Dataset DOI](https://doi.org/10.13127/tinitaly/1.1) · [North tile](https://tinitaly.pi.ingv.it/data_1.1/w51570_s10/w51570_s10.zip) · [South tile](https://tinitaly.pi.ingv.it/data_1.1/w51070_s10/w51070_s10.zip) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
