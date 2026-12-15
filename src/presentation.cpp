@@ -243,6 +243,15 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
 {
     rhi::DeviceDescription description;
     description.Required.PortableRaster = true;
+    if (trailGraphBytes.empty() == false)
+    {
+        // Budget the tile buffers for both the displayed and replacement scenes.
+        constexpr uint32 TRAIL_RESOURCES_PER_KIND = 4096;
+        description.Storage.ResourcesPerKind = TRAIL_RESOURCES_PER_KIND;
+        description.Storage.ResourceBytes = renderer::RASTER_WORLD_RESOURCE_BYTES;
+        description.Storage.HostBytes = renderer::RASTER_WORLD_HOST_BYTES;
+        description.Storage.ResourcesPerGraph = renderer::VISIBILITY_GRAPH_RESOURCE_CAPACITY;
+    }
     const rhi::DeviceStatus started =
         rhi::CreateDevice({ .Name = "Dolomites Survival", .Version = 1 }, window, description, mDevice, mSurface);
     mHasDevice = started == rhi::DeviceStatus::Ready || started == rhi::DeviceStatus::Pending;
