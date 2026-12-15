@@ -8,7 +8,7 @@ https://creativecommons.org/licenses/by/4.0/
 
 The terrain data were cropped and converted to a 16-bit heightmap and
 a triangulated mesh. The active landscape uses TINITALY across the entire
-region. The game grades the route locally, simplifies the distant
+region. The game grades the route locally, tiles the full 10 m
 mesh and derives winter colour from the same elevation grid.
 
 Historical summit elevation survey © Ministero dell’Ambiente e della Sicurezza

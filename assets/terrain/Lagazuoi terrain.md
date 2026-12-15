@@ -8,21 +8,23 @@ The 1,801 × 1,801 grid starts at the northwest sample centre (721725, 5166085) 
 
 The mesh origin is (730725, 5157085) m at 2,282 m elevation. The ground entity has translation `(34, −464, −41)` m. This places the route’s World origin at (730691, 5157126) m and elevation 2,746 m, keeping the refuge, actors, assisted step, and onward markers in one gameplay frame.
 
-The route is fictional. The generator grades a bed about 18 cm below the approach and onward decks, with one extra grid cell for interpolation and an 8 m shoulder. The raised short step retains its own platform. The ground has one Static Collider across the full 18 km square.
+The route is fictional. The generator grades a bed about 18 cm below the approach and onward decks, with one extra grid cell for interpolation and an 8 m shoulder. The raised short step retains its own platform. Each of the 81 tiles has a full-resolution Static Collider.
 
 ## Detail and coverage
 
-To fit the decks and place small rocks and grasses, the generator interpolates the same survey at 1 m intervals within 120 m of the centre along each axis. The connecting rings sample at 2 m out to 140 m and 5 m out to 160 m. They return to the survey spacing of 10 m out to 1,480 m. Subdivision adds no measured detail.
+To fit the decks and place small rocks and grasses, the generator interpolates the same survey at 1 m intervals within 120 m of the centre along each axis. The connecting rings sample at 2 m out to 140 m and 5 m out to 160 m. They return to the survey spacing of 10 m out to 1,000 m. Subdivision adds no measured detail.
 
-Beyond that boundary the generator starts with 80 m squares and splits triangles where their linear midpoint misses the 10 m survey. The split threshold ranges from 1.4 m near the join to 5.25 m in the distance. It controls refinement, without guaranteeing a maximum error across the triangle. A split propagates to both sides of each shared edge. This puts more vertices on broken ridges and fewer on gentle slopes. The mesh stays fixed as the camera moves.
+The generator preserves every 10 m grid point in the 80 surrounding 2 × 2 km tiles. Each tile has 201 × 201 vertices. Neighbours duplicate their common edge with identical positions and normals. The World binds the tiles as children of the summit at local zero, in the order recorded by `terrain_tiles` in `trail.runtime.json`.
 
-The ground has 446,752 shared vertices and 892,219 triangles. One 1,801 × 1,801 winter texture maps each survey sample to a texel centre at a constant horizontal scale. The generator derives colour from altitude, slope, aspect and local concavity on the original grid. The summit has less fine detail than the former LiDAR patch. Near-vertical faces can still stretch the overhead projection.
+Ludus selects an index range for each regular tile from the camera distance and viewport height. The interiors use 10, 20 or 40 m steps. All borders remain at 10 m and the irregular summit retains its full mesh. Collision always uses the original triangles.
+
+The ground has 3,335,689 vertices including shared borders and 6,606,416 triangles. One 1,801 × 1,801 winter texture maps each survey sample to a texel centre at a constant horizontal scale. The generator derives colour from altitude, slope, aspect and local concavity on the original grid. The summit has less fine detail than the former LiDAR patch. Near-vertical faces can still stretch the overhead projection.
 
 ## Rebuild and check
 
 The committed `lagazuoi-region.f32le.zlib` contains only the TINITALY grid, stored as row-major little-endian Float32 elevations in metres. To recreate it, install NumPy and Rasterio and run `python3 authoring/lagazuoi_region.py TINITALY.tif` with the original 1,801 × 1,801 UTM 32N crop. The script checks its SHA-256 digest. The old 1 m raster and summit colour patch are historical assets and are unused by the generator and the World.
 
-For a normal rebuild use Python with NumPy and run `python3 authoring/build_lagazuoi_landscape.py` from the game root. [Recook the landscape](Lagazuoi%20surroundings.md#winter-valley-woodland-and-alpine-dressing-12) with the pinned SDK. Match ground and decoration by mesh name. Commit the GLB, placement manifest, World, catalog and referenced objects together.
+For a normal rebuild use Python with NumPy and run `python3 authoring/build_lagazuoi_landscape.py` from the game root. [Recook the landscape](Lagazuoi%20surroundings.md#winter-valley-woodland-and-alpine-dressing-12) with the pinned SDK. Match ground and decoration by mesh name. Commit the glTF, five external buffers, placement manifest, World, catalog and referenced objects together.
 
 Build the game and run `ctest --preset ludus-local-macos-clang-development --output-on-failure`. The summit test checks every ungraded vertex against the single survey and checks uniform texture coordinates across the mesh. It then lowers the mesh by 2 m in a temporary World, checks that both the rendered sample and the player move down by 2 m, and confirms that removing Static Collider fails to load. The trail test checks the perimeter, walking boundary, route choices and arrival.
 

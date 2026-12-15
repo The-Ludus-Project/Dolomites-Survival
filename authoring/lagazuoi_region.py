@@ -7,7 +7,8 @@ import zlib
 CORE_RADIUS = 120
 RADIUS = 9000
 SPACING = 10
-JOIN = 1480
+TILE_CELLS = 200
+JOIN = TILE_CELLS * SPACING // 2
 SIZE = 2 * RADIUS // SPACING + 1
 BANDS = ((140, 2), (160, 5), (JOIN, SPACING))
 REGION = Path(__file__).resolve().parents[1] / "assets/terrain/lagazuoi-region.f32le.zlib"

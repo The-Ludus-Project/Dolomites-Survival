@@ -243,6 +243,15 @@ bool Presentation::Initialize(const rhi::WindowInfo& window,
 {
     rhi::DeviceDescription description;
     description.Required.PortableRaster = true;
+    if (trailGraphBytes.empty() == false)
+    {
+        // Budget the tile buffers for both the displayed and replacement scenes.
+        constexpr uint32 TRAIL_RESOURCES_PER_KIND = 4096;
+        description.Storage.ResourcesPerKind = TRAIL_RESOURCES_PER_KIND;
+        description.Storage.ResourceBytes = renderer::RASTER_WORLD_RESOURCE_BYTES;
+        description.Storage.HostBytes = renderer::RASTER_WORLD_HOST_BYTES;
+        description.Storage.ResourcesPerGraph = renderer::VISIBILITY_GRAPH_RESOURCE_CAPACITY;
+    }
     const rhi::DeviceStatus started =
         rhi::CreateDevice({ .Name = "Dolomites Survival", .Version = 1 }, window, description, mDevice, mSurface);
     mHasDevice = started == rhi::DeviceStatus::Ready || started == rhi::DeviceStatus::Pending;
@@ -437,6 +446,13 @@ bool Presentation::initializeTrail(const Room& room, std::span<const uint8> grap
     constexpr usize PLAYABLE_TERRAIN = 0;
     constexpr usize SURROUNDING_TERRAIN = 1;
     constexpr usize TRAIL_DETAILS = 2;
+    for (const TerrainTile& tile : room.GetTerrainTiles())
+    {
+        if (appendLandscape(tile.Geometry, TERRAIN_ALBEDO, PLAYABLE_TERRAIN) == false)
+        {
+            return false;
+        }
+    }
     return appendLandscape(room.GetTerrain(), TERRAIN_ALBEDO, PLAYABLE_TERRAIN) == true &&
            appendLandscape(room.GetSurroundings(), TERRAIN_ALBEDO, SURROUNDING_TERRAIN) == true &&
            appendLandscape(room.GetLandscapeDetails(),
@@ -1237,6 +1253,9 @@ FrameResult Presentation::drawTrail(renderer::ViewDescription view, uint32 width
         mTrailHeight = height;
     }
 
+    view.EnableLod = true;
+    view.LodWidth = width;
+    view.LodHeight = height;
     view.Atmosphere = mLighting.Atmosphere;
     // Combine the graph's base exposure with the game camera's daylight adjustment.
     view.RasterExposureStops = -renderer::ViewDescription::MAXIMUM_RASTER_EXPOSURE_STOPS;

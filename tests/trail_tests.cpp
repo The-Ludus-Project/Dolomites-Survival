@@ -205,8 +205,8 @@ bool TestRegionalTerrain(const Room& level) noexcept
     const IndexedLandscape& ground = level.GetTerrain();
     const IndexedLandscape& details = level.GetLandscapeDetails();
     constexpr uint32 ATLAS_EXTENT = 1801;
-    constexpr usize REGIONAL_VERTICES = 446752;
-    constexpr usize REGIONAL_INDICES = 2676657;
+    constexpr usize REGIONAL_VERTICES = 103609;
+    constexpr usize REGIONAL_INDICES = 619248;
     if (Require(level.GetSurroundings().Indices.IsEmpty() == true &&
                     ground.PositionsWorld.GetSize() == REGIONAL_VERTICES &&
                     ground.Indices.GetSize() == REGIONAL_INDICES &&
@@ -214,12 +214,28 @@ bool TestRegionalTerrain(const Room& level) noexcept
                     ground.Texcoords.GetSize() == REGIONAL_VERTICES &&
                     level.GetLandscapeAlbedo().Width == ATLAS_EXTENT &&
                     level.GetLandscapeAlbedo().Height == ATLAS_EXTENT,
-                "load one textured regional ground mesh") == false ||
+                "load the graded central terrain tile") == false ||
         Require(details.Indices.IsEmpty() == false && details.Texcoords.GetSize() == details.PositionsWorld.GetSize() &&
                     level.GetLandscapeDetailAlbedo().Pixels.IsEmpty() == false,
                 "keep trail dressing separate from ground collision") == false)
     {
         return false;
+    }
+
+    constexpr usize TILE_EDGE = 201;
+    constexpr usize TILE_INDICES = 200 * 200 * 6;
+    if (level.GetTerrainTiles().GetSize() != MAX_TERRAIN_TILES)
+    {
+        return false;
+    }
+    for (const TerrainTile& tile : level.GetTerrainTiles())
+    {
+        if (Require(tile.Geometry.PositionsWorld.GetSize() == TILE_EDGE * TILE_EDGE &&
+                        tile.Geometry.Indices.GetSize() == TILE_INDICES,
+                    "load the full 10 m terrain tile") == false)
+        {
+            return false;
+        }
     }
 
     // Walk from the graded grid onto the adjoining TINITALY triangles.

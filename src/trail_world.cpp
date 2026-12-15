@@ -875,6 +875,7 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     std::string_view detailsId;
     std::string_view shutterId;
     std::string_view repairCordId;
+    const JsonValue tiles = bindings.Root().Get("terrain_tiles");
     const JsonValue companionParts = bindings.Root().Get("companion_parts");
     const JsonValue bagParts = bindings.Root().Get("bag_parts");
     const JsonValue armParts = bindings.Root().Get("companion_arm_parts");
@@ -895,6 +896,12 @@ bool Room::loadTrail(const char* assetRoot) noexcept
         ReadOptionalBinding(bindings.Root(), "landscape_details", detailsId) == false)
     {
         std::fprintf(stderr, "Open the built-in Dolomites World with its matching trail.runtime.json.\n");
+        return false;
+    }
+    if (tiles.Valid() == true && (tiles.Array() == false || tiles.Count() > MAX_TERRAIN_TILES ||
+                                  summitId.empty() == true || surroundingsId.empty() == false))
+    {
+        std::fprintf(stderr, "Restore the terrain_tiles list and its playable_terrain parent.\n");
         return false;
     }
     if (ReadWorldLighting(world.Root(), entities, mLighting) == false)
@@ -1018,6 +1025,25 @@ bool Room::loadTrail(const char* assetRoot) noexcept
             mHasTerrainCollider = true;
             continue;
         }
+        if (tiles.Valid() == true && IsListed(tiles, id) == true)
+        {
+            TerrainTile tile;
+            if (components.Get("staticCollider").Object() == false ||
+                CopyLandscapeMesh(mesh, object.Transform, tile.Geometry) == false)
+            {
+                std::fprintf(stderr, "Restore the terrain tile mesh and its Static Collider.\n");
+                return false;
+            }
+            const collision::TriangleMeshSource source{tile.Geometry.PositionsWorld.AsView(),
+                                                       tile.Geometry.Indices.AsView()};
+            if (collision::TriangleMesh::TryCook(source, {}, tile.Support).Result != collision::Status::Success ||
+                mTerrainTiles.TryAdd(ludus::foundation::Move(tile)) == false)
+            {
+                std::fprintf(stderr, "Check the full-resolution tile geometry and available memory.\n");
+                return false;
+            }
+            continue;
+        }
         if (id == surroundingsId || id == detailsId)
         {
             const bool isSurroundings = id == surroundingsId;
@@ -1111,6 +1137,11 @@ bool Room::loadTrail(const char* assetRoot) noexcept
     if (hasLedge == false)
     {
         std::fprintf(stderr, "Restore the Assisted ledge referenced by authoring/trail.runtime.json.\n");
+    }
+    if (tiles.Valid() == true && tiles.Count() != mTerrainTiles.GetSize())
+    {
+        std::fprintf(stderr, "Restore missing terrain tiles or correct terrain_tiles in trail.runtime.json.\n");
+        return false;
     }
     if (summitId.empty() == false && mTerrain.Indices.IsEmpty() == true)
     {

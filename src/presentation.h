@@ -253,7 +253,7 @@ private:
 
     static constexpr usize LANDSCAPE_DRAW_CAPACITY = 3;
     static constexpr usize SURFACE_GROUP_COUNT = static_cast<usize>(SurfaceRole::Draft) + 1;
-    static constexpr usize TRAIL_MESH_CAPACITY = SURFACE_GROUP_COUNT + LANDSCAPE_DRAW_CAPACITY;
+    static constexpr usize TRAIL_MESH_CAPACITY = SURFACE_GROUP_COUNT + LANDSCAPE_DRAW_CAPACITY + MAX_TERRAIN_TILES;
     struct SurfaceGroup final
     {
         ludus::foundation::Array<math::Vector3> Positions;

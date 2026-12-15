@@ -4,7 +4,7 @@ Dolomites Survival is a standalone first-person prototype for Apple silicon macO
 
 ## Build and launch
 
-Use the **0.1.0 arm64 macOS Development SDK** at the source revision in `config/ludus-tools-revision.txt` (currently `3cbedee9f958b737bed0251b10203767d2833bad`), built with Clang 23.1.3. CMake checks the revision and profile during configuration; moving the pin (the Editor's **Move CI pin**, or `ludus project ci pin`) moves that check too. Set `LUDUS_TOOLS` to a prepared Ludus tooling checkout and `LUDUS_SDK_PREFIX` to the matching installed SDK. Run these commands from the game checkout.
+Use the **0.1.0 arm64 macOS Development SDK** at the source revision in `config/ludus-tools-revision.txt` (currently `48be7fe6ea28a0577bece2b1296b0ccfec9f868c`), built with Clang 23.1.3. CMake checks the revision and profile during configuration; moving the pin (the Editor's **Move CI pin**, or `ludus project ci pin`) moves that check too. Set `LUDUS_TOOLS` to a prepared Ludus tooling checkout and `LUDUS_SDK_PREFIX` to the matching installed SDK. Run these commands from the game checkout.
 
 ```sh
 "$LUDUS_TOOLS/scripts/ludus" project repair . --tools "$LUDUS_TOOLS" --sdk "$LUDUS_SDK_PREFIX"
@@ -30,11 +30,11 @@ The viewport and game use the placements from [the saved World](authoring/trail.
 
 The World’s Earth Sun, Moon and Atmosphere use the Rifugio Lagazuoi terrace at 46.52775° N, 12.00897° E and 2,752 m. The starting instant is February 12, 2026 at 10:00 local time in Europe/Rome. Select **Sun**, change the Earth observer date or time in Properties, save the World, then click **Run**. The game resolves the Atmosphere’s linked Sun and Moon from the saved World and uses the SDK’s clustered deferred raster graph for the sky and surface lighting. The game camera uses a fixed daylight exposure. The HUD’s **Daylight** count is the route budget. [Lagazuoi terrace survey](https://www.visitdolomites.com/wp-content/uploads/2018/05/PPA_Monte_Lagazuoi_nuova_EN.pdf)
 
-Select **Lagazuoi terrain** in the trail World. One 18 × 18 km ground mesh supplies both drawing and **Static Collider**. The old 600 m boundary is walkable. The route keeps its graded bed and the decks, step and hut retain their own support and blocking geometry. [Survey source, placement and rebuilding](assets/terrain/Lagazuoi%20terrain.md)
+Select **Lagazuoi terrain** in the trail World. The 18 × 18 km landscape has 81 terrain tiles, each with a **Static Collider**. The old 600 m boundary is walkable. The route keeps its graded bed and the decks, step and hut retain their own support and blocking geometry. [Survey source, placement and rebuilding](assets/terrain/Lagazuoi%20terrain.md)
 
 The terrain sits at `(34, −464, −41)` m with zero rotation and unit scale. **Lagazuoi valley woodland and alpine dressing** follows it as a child with no collision. Moving the ground leaves the separately authored route in place. [Surroundings and vegetation](assets/terrain/Lagazuoi%20surroundings.md)
 
-The pinned SDK imports the ground as a scene mesh with a dense summit and adaptive triangulation on surrounding ridges. Change its surface in the landscape generator and recook the assets. The older version 2 Heightmap reader remains available for earlier Worlds without a `playable_terrain` binding.
+Each tile keeps the full 10 m survey grid. Ludus selects the detail of surrounding tiles as the camera moves. The graded summit and collision stay at full detail. Change its surface in the landscape generator and recook the assets. The older version 2 Heightmap reader remains available for earlier Worlds without a `playable_terrain` binding.
 
 ## Controls and walkthrough
 

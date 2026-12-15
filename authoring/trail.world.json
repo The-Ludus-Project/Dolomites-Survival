@@ -23,7 +23,7 @@
     "id": "0af8f783-3bec-4ffb-bbb9-874074a0c89d",
     "imports": [
       "scene/3a5eb866-3514-45f2-9fd6-411a48d3ba06",
-      "scene/1f17b559-2f81-4979-9c73-0cc3755aa043"
+      "scene/11767a14-e047-4030-b8d3-ae9c98bb202d"
     ],
     "name": "Lagazuoi Trail",
     "profile": "resident-reference-v1",
@@ -2852,8 +2852,8 @@
         "staticCollider": {}
       },
       "scene": {
-        "mesh": "mesh/94013d00-8de5-5547-85e5-edd88f3f4bed",
-        "material": "material/f6be5c9a-08ab-52a0-9a42-8252e6a25f37",
+        "mesh": "mesh/aca6d4e6-b80f-5c47-8b3a-578f09017c89",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
         "parent": "",
         "basis": [
           1.0,
@@ -2884,12 +2884,3052 @@
       }
     },
     {
+      "id": "ab518055-02a7-433e-85f5-2377fe433163",
+      "name": "Lagazuoi tile 0-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c2a65f05-73aa-5512-8f5b-bdd3fe8289e1",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "b6ed1ca1-8a41-47d3-945c-c00fc70c0717",
+      "name": "Lagazuoi tile 0-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c96ad781-e730-5746-ad67-77f8e1dd255c",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1dc3f490-bc6c-4170-aa0d-cf52f4411393",
+      "name": "Lagazuoi tile 0-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/09d3fdf2-e732-5733-9ae2-173f1444dc3e",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "72413c87-9455-4bf8-93a7-fac689e74daa",
+      "name": "Lagazuoi tile 0-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/354f146b-652f-5dfd-a096-e560ea97d71a",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "c326a1dc-8e42-42ec-8274-fd1aad21e705",
+      "name": "Lagazuoi tile 0-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c7e361d0-6458-58b6-bf7e-ea4853a98214",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "51d589eb-ca9a-423b-8385-f0ac9c5d0f50",
+      "name": "Lagazuoi tile 0-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a9f3be76-dcf1-5b4f-b66e-bf2519a405e4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "14b463f2-daa1-4e18-97d3-9dcac954d6e7",
+      "name": "Lagazuoi tile 0-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/e27b9525-3e93-56cf-8719-319d1c759359",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "34a4d97d-81db-4647-8c91-32fd181d460f",
+      "name": "Lagazuoi tile 0-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c6c2316c-d74c-5a11-bed5-d9f685fc7cd5",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "91daf1a5-101a-44bb-9895-3c8bceb85627",
+      "name": "Lagazuoi tile 0-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/5c879c48-03f2-54ba-80a7-ccade27b9625",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "42175325-f5c3-446d-9ba2-a9cfe07ffebe",
+      "name": "Lagazuoi tile 1-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c6685c7f-08a6-553e-a697-d91d1a69c0c4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "49cd7914-151a-4e73-9019-57544e7c0525",
+      "name": "Lagazuoi tile 1-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/b1fc84c2-792a-577f-9bf4-ecad89c2e5b8",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "e876966a-e30f-4cac-9e84-578485ea8fe1",
+      "name": "Lagazuoi tile 1-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/29adb8a1-3e9e-5ed6-b17c-641b985fea84",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "070d78a5-08c0-497c-8687-9e7185e331a9",
+      "name": "Lagazuoi tile 1-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/2a2a65a9-eaf0-5276-ae79-783651c254b1",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "a11ce071-c0d4-4ae2-8b21-8b698146aec8",
+      "name": "Lagazuoi tile 1-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/421dc433-1453-5d17-821d-9903b9750d33",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "2230b82e-4b46-4541-9af1-cde658ae9bee",
+      "name": "Lagazuoi tile 1-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/6c95abda-e342-5368-b4c6-d4fbd09356d3",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "064b5c69-687c-4b07-9838-949809613a8d",
+      "name": "Lagazuoi tile 1-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/6980d1eb-dc66-5e80-83d0-4139f65a3727",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "acd10c4d-f502-4f87-910e-3e1eb458ac29",
+      "name": "Lagazuoi tile 1-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/4ef7007c-a19a-5be3-8fcb-c6fca1a8e374",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ecfb04e1-ecec-40ea-a767-b61945fa9309",
+      "name": "Lagazuoi tile 1-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/ad75395a-e6b3-509d-87b8-897fef69d8f1",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "fa1d14bb-30ca-49fa-be27-17689fbbda0e",
+      "name": "Lagazuoi tile 2-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8cc170cf-7743-5609-8386-893e2caa0de4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "89f22aa6-294d-4fdc-a370-41d9d22066e2",
+      "name": "Lagazuoi tile 2-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1fb2d8fa-43d5-5e26-8b8b-7c11305b9b63",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d07b4406-bd8e-4d70-a85d-d1f09353cb82",
+      "name": "Lagazuoi tile 2-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8d808e28-1fd3-5eb3-ba75-3aab03910a4d",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6744ea4c-feb1-4f85-b12b-05d27751ab20",
+      "name": "Lagazuoi tile 2-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c25fe457-100d-5538-b16a-5ef6dbdeb465",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1df4f706-d251-46f6-8150-880fc8c67a13",
+      "name": "Lagazuoi tile 2-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/ad30dbfc-bf5e-5499-9f9d-6443c365f0e4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1759ae36-499d-48c8-b068-bb2f30143a2e",
+      "name": "Lagazuoi tile 2-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/505f1075-6a9d-55f7-90f3-7ad207b2608d",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "f6cd8ff8-25ad-44ab-a023-b36f89092a70",
+      "name": "Lagazuoi tile 2-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c77c33eb-dcfc-5f85-a88c-63f6a7fdca07",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "273bbf23-280d-4b29-ae86-b86e8fb23270",
+      "name": "Lagazuoi tile 2-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/e9a358ac-3f6e-5b91-82c6-583c8c311f48",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "28784c2b-cae9-42c5-81bf-e9e15b38e65b",
+      "name": "Lagazuoi tile 2-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/40e15342-44d8-5959-b5c0-fcca3ad987f9",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1b97d8d6-090d-4720-b388-189cb91e2cbc",
+      "name": "Lagazuoi tile 3-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/6741b33d-839d-5b9c-9597-2d6a5c798e2a",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "81fa5a0b-981a-4b1f-ac07-ed7cacdee00b",
+      "name": "Lagazuoi tile 3-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/af2be904-72d2-57ed-97cc-42e32359003b",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ce522b70-97f8-4ab1-89e8-b8749ec1ae38",
+      "name": "Lagazuoi tile 3-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/9ea7f13a-2a20-5e0b-a947-bb674749ce33",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "156a93a1-6f6b-480e-a2e7-27efaab24812",
+      "name": "Lagazuoi tile 3-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/858daac9-1005-5f64-8696-d5da613505cc",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "44460c97-e279-401a-a915-952e9dc442e9",
+      "name": "Lagazuoi tile 3-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f2adf624-babb-5786-89c4-f26a8a9bf12d",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ae8fbd5b-c7ec-4503-b9e9-9e8cc26f4897",
+      "name": "Lagazuoi tile 3-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f1b52477-8520-519d-b42d-255fd60caa98",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "b13c1a10-a67a-4e8e-8aa0-a0898da5a58e",
+      "name": "Lagazuoi tile 3-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f55dffbe-8ba4-5b01-8634-19ebb5a1f780",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6412ea42-73b8-4f1a-94b0-15fb18077ec0",
+      "name": "Lagazuoi tile 3-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/03beff75-b71c-5a42-a0d2-bdb72cc118e2",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "37b00de1-2bfa-4cc6-a68b-d4183ce1a3f8",
+      "name": "Lagazuoi tile 3-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/778a2878-f34f-5842-972b-5ac20339116d",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7ce62d88-5e58-498c-a9dd-a5323328dc02",
+      "name": "Lagazuoi tile 4-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1051f4f6-3b1b-5349-ac13-df0c281bed73",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "f6426c70-87a8-43a1-83dd-578a6f09139c",
+      "name": "Lagazuoi tile 4-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/db0a8ee4-1c28-56bc-ac97-d5fb85cdd089",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ab606520-8541-4ee8-9c2e-b35310249fa1",
+      "name": "Lagazuoi tile 4-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/af6b1533-fd30-5d87-adb4-3eea9dd88fab",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "3f9471ad-7247-4c32-b81d-c0d48a264311",
+      "name": "Lagazuoi tile 4-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a9b5513b-4503-59c5-b51d-37192c1304d8",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "0de77629-c440-48dc-8448-538fc103e75d",
+      "name": "Lagazuoi tile 4-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d1aa062a-1b9b-5f9c-a0df-7ef4b0e601f9",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6ce4eb2b-4512-44a3-9fd7-b6a964dd08c4",
+      "name": "Lagazuoi tile 4-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0495039a-cb24-5aa6-8a77-a233765978f7",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "c268b841-459b-4c03-b7ae-1264a51668ff",
+      "name": "Lagazuoi tile 4-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/47b829c0-dbe9-5c23-b5c7-d5a1d4b139eb",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "668c3e9c-10d5-4eee-a25f-dc42508d248e",
+      "name": "Lagazuoi tile 4-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/94d03260-d926-5889-9a8e-72921cc56d97",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "f5abc25e-aa9e-440f-82b1-ecc6011d25c8",
+      "name": "Lagazuoi tile 5-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/3c677662-8490-569d-8e3d-49e366baf670",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "da67464d-cf29-4f53-a8fb-c9ac382d845e",
+      "name": "Lagazuoi tile 5-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c653bb64-45a7-5752-adc9-83e9106c5a00",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "fce828a6-d440-43e4-90e8-e265fcbc9cab",
+      "name": "Lagazuoi tile 5-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bb3521f3-5def-528c-a296-31dfe1ab0732",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "88930d43-1b54-48d4-814b-32ca3aed5171",
+      "name": "Lagazuoi tile 5-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/814b2957-574c-5b13-adb5-0072e2975574",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ea90c754-63c9-43c0-8014-c904d59b130b",
+      "name": "Lagazuoi tile 5-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/4b287167-c1ae-56c3-948f-a346c1da0a10",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1b39afdc-c37d-41b8-837e-e828a109bcb2",
+      "name": "Lagazuoi tile 5-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/9040ca7c-2ba6-538c-9dd3-d5fb8923f2fb",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d8c20f72-6a98-4137-ab65-81bc56f2c0d5",
+      "name": "Lagazuoi tile 5-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/da3d5a27-c1c5-5cba-8469-c611c8d6b235",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "9bde12dc-43c8-41e9-97fd-7b2394e52b22",
+      "name": "Lagazuoi tile 5-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/315ad4be-c2d1-5bb0-bd86-9414c93204a0",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7b55490d-f870-4f1f-a5dd-f60cbd25248c",
+      "name": "Lagazuoi tile 5-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/9b46ad4b-e6ed-5fd1-a414-a6c3bc02fa30",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "251d7c9b-f9ff-4176-ad9e-0e1579c1d887",
+      "name": "Lagazuoi tile 6-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a8cc24ad-eb0f-5faa-8305-a0c7b75092f4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "be1658d9-740e-4438-aa26-02a1cc1534bd",
+      "name": "Lagazuoi tile 6-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/358bd760-5220-55cc-8d28-5e699f2653b4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "9dfaf708-6c2e-4ab7-bd40-04144171ac9f",
+      "name": "Lagazuoi tile 6-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/b5af8443-887a-59eb-95ce-69489983d3a2",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "cae48f43-7bbe-49e7-9fcd-602f90789404",
+      "name": "Lagazuoi tile 6-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/b33e7794-3af7-578e-934b-2c58676203ba",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "1aa180d6-e016-428e-b1d1-ee63d28f88e5",
+      "name": "Lagazuoi tile 6-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/54f2780a-df1f-59a8-a445-e9a223a6bc10",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "59554379-aaee-496e-a8d0-22e1bf266376",
+      "name": "Lagazuoi tile 6-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/c84d374f-af05-5176-924d-a7656f2ae89e",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "19990936-d19c-4a78-adbc-17d4b0fe47d6",
+      "name": "Lagazuoi tile 6-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1ff886c6-74fd-5e94-bb45-54eea3cfc63e",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "3903106b-a0f5-4c40-9eb7-7cd8b2f2b056",
+      "name": "Lagazuoi tile 6-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/91ed5185-2745-5c87-98b3-3c79a5ac76ef",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "127ed1c9-3902-4871-95e7-f214f48bbbb3",
+      "name": "Lagazuoi tile 6-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/476d12e2-0bc7-5e3e-b304-a90d42fd1035",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "81a55a30-9643-4ecf-9c00-1319c86e3650",
+      "name": "Lagazuoi tile 7-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/8c0008f3-ee98-5dd6-aa6f-1a90385f3164",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "58304f9b-c911-49ba-b9bd-89a59eb80117",
+      "name": "Lagazuoi tile 7-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f68fa2b1-28c7-5b7c-a320-5ba9b4555b0e",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "d681d960-b0e6-49c0-86bc-346d3523f543",
+      "name": "Lagazuoi tile 7-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1b4083af-511d-5d4a-8964-5611cf392251",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "a797fe77-59e6-459d-84cc-3a84c38b347c",
+      "name": "Lagazuoi tile 7-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/6170b6fa-0bb1-5297-a69d-cd040173ccd7",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "774cfbf5-0de2-4aff-9d7a-c63fc77dcdd5",
+      "name": "Lagazuoi tile 7-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/e7d92a63-a55b-593e-b50f-9fd52cfca5fe",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6261c367-ba48-48c3-86d2-9cd8b4e00066",
+      "name": "Lagazuoi tile 7-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/bf2a94fc-d243-55db-9404-fa2de9e9a9ad",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "6df453d7-41d3-4018-afa9-0120e61791da",
+      "name": "Lagazuoi tile 7-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/357ff06c-72a1-5937-94f6-ec20de73bd11",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "7afc935f-8ab1-4065-b9d7-0226f3afafa9",
+      "name": "Lagazuoi tile 7-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/d9cdc99a-a801-5f05-baf7-f027a68eeefc",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "2c43c510-3684-499f-b76d-f37c1f4f80ff",
+      "name": "Lagazuoi tile 7-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/a009368c-a3d2-5f0c-abf3-ba945c3c59ad",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "49996674-c2a6-4667-a924-78c36eb16fdd",
+      "name": "Lagazuoi tile 8-0",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/036c439e-ee27-5510-9d1f-d074561340e0",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "5ca1509f-4396-488d-bf36-16b73e8c144b",
+      "name": "Lagazuoi tile 8-1",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1e76515e-c4d0-5407-9b28-1ad74a9562f4",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "ca3f6afb-b837-4736-a25c-4c3b91dced2f",
+      "name": "Lagazuoi tile 8-2",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/0b9e8f04-5b2c-55ef-a92a-023765dac7d8",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "240b93e0-ae8e-4b6b-8f81-8abc84d9be87",
+      "name": "Lagazuoi tile 8-3",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/475f1e50-ac00-50be-83c5-9bf53c68afcd",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "90cfecf2-02fa-4309-a758-bbbcf4502c77",
+      "name": "Lagazuoi tile 8-4",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/e1cec777-5910-5589-8cba-75ccf71803ac",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "8a99a459-69f3-4f5d-895b-19bb5b8d0b39",
+      "name": "Lagazuoi tile 8-5",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/83fafdd5-ed0d-54f6-b358-c46ac3f85837",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "26f27c47-8732-4c00-9ad0-dec4f8f5853c",
+      "name": "Lagazuoi tile 8-6",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/1f3dbbf0-ba4d-5d52-bff0-27f7a3511e51",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "30a93f22-4560-4d6b-b1e4-812d5c5e0373",
+      "name": "Lagazuoi tile 8-7",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/860019aa-f978-55e2-843e-c79ab9d6b210",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "10931034-b5c1-4b47-82cf-252e984d03ca",
+      "name": "Lagazuoi tile 8-8",
+      "components": {
+        "staticCollider": {}
+      },
+      "scene": {
+        "mesh": "mesh/f3c6ee53-7a3e-53f9-8555-e5dcffcdf193",
+        "material": "material/389e6a63-8a45-5928-b8c1-315d5a25720b",
+        "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
+        "basis": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
       "id": "20cc4352-2467-49e0-b8d9-ed6b3062344b",
       "name": "Lagazuoi valley woodland and alpine dressing",
       "components": {},
       "scene": {
-        "mesh": "mesh/08242d4e-c7dd-51c0-871e-bfffd6947ef3",
-        "material": "material/622ca71c-8611-5a1c-8738-3b11d844161f",
+        "mesh": "mesh/b5f9ed1b-f9d2-5a87-84ce-b31d1ea0e830",
+        "material": "material/6259ce35-e6db-5226-9162-fb6ac1c36319",
         "parent": "71d6f817-de3a-4fe1-b6f7-390abb93f9a0",
         "basis": [
           1.0,
