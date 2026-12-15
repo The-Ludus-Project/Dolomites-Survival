@@ -111,7 +111,7 @@ class VegetationTests(unittest.TestCase):
         if sys.byteorder != 'little':
             indices.byteswap()
         ground = [(positions, normals, indices)]
-        heights = landscape.read_patch()
+        heights = landscape.read_patch(landscape.load_region())
         details, swatches = landscape.place_details(heights)
         bindings = json.loads((ROOT / 'authoring/trail.runtime.json').read_text())
         origin = next(e['scene']['position'] for e in self.world['entities'] if e['id'] == bindings['playable_terrain'])

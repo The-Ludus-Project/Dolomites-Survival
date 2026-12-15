@@ -144,7 +144,7 @@ bool IsReset(const Playtest& test, PlayableProfile expectedProfile = PlayablePro
 
 constexpr float64 FORK_TEST_Z = 1.70;
 constexpr int COMPANION_ARRIVAL_TICKS = 1800;
-constexpr usize TERRAIN_GRID_EDGE = 601;
+constexpr usize TERRAIN_GRID_EDGE = 241;
 constexpr usize TERRAIN_GRID_SAMPLES = TERRAIN_GRID_EDGE * TERRAIN_GRID_EDGE;
 constexpr float64 TERRAIN_SAMPLE_SPACING_METRES = 1;
 
@@ -152,11 +152,11 @@ bool TestTerrain(Playtest& inoutTest, float64 elevationOffset = 0) noexcept
 {
     const IndexedLandscape& terrain = inoutTest.Level.GetTerrain();
     constexpr usize INDEX_COUNT = (TERRAIN_GRID_EDGE - 1) * (TERRAIN_GRID_EDGE - 1) * 6;
-    constexpr float64 FOOTPRINT_METRES = 600;
+    constexpr float64 FOOTPRINT_METRES = 240;
     constexpr float64 START_X = 24;
     constexpr float64 START_Z = 0;
-    constexpr float64 START_ELEVATION = -12.656982;
-    constexpr float64 EAST_ELEVATION = -13.275635;
+    constexpr float64 START_ELEVATION = -18.006299;
+    constexpr float64 EAST_ELEVATION = -18.284910;
     constexpr float64 HEIGHT_TOLERANCE = 0.025;
     constexpr float64 WALK_DISTANCE = 0.5;
     constexpr float64 DROP_DISTANCE = 0.25;
@@ -170,13 +170,13 @@ bool TestTerrain(Playtest& inoutTest, float64 elevationOffset = 0) noexcept
     }
     const math::Vector3 footprint = terrain.PositionsWorld[TERRAIN_GRID_SAMPLES - 1] - terrain.PositionsWorld[0];
     if (Require(footprint.X == FOOTPRINT_METRES && footprint.Z == FOOTPRINT_METRES,
-                "preserve the survey footprint in world metres") == false)
+                "preserve the grading grid footprint in world metres") == false)
     {
         return false;
     }
 
-    constexpr usize PROBE_COLUMN = 290;
-    constexpr usize PROBE_ROW = 341;
+    constexpr usize PROBE_COLUMN = 110;
+    constexpr usize PROBE_ROW = 161;
     const math::Vector3 sampleWorld = terrain.PositionsWorld[PROBE_ROW * TERRAIN_GRID_EDGE + PROBE_COLUMN];
     const float64 expectedStart = START_ELEVATION + elevationOffset;
     if (Require(sampleWorld.X == START_X && sampleWorld.Z == START_Z &&
@@ -204,9 +204,9 @@ bool TestRegionalTerrain(const Room& level) noexcept
 {
     const IndexedLandscape& ground = level.GetTerrain();
     const IndexedLandscape& details = level.GetLandscapeDetails();
-    constexpr uint32 ATLAS_EXTENT = 2048;
-    constexpr usize REGIONAL_VERTICES = 1338144;
-    constexpr usize REGIONAL_INDICES = 8025009;
+    constexpr uint32 ATLAS_EXTENT = 1801;
+    constexpr usize REGIONAL_VERTICES = 446752;
+    constexpr usize REGIONAL_INDICES = 2676657;
     if (Require(level.GetSurroundings().Indices.IsEmpty() == true &&
                     ground.PositionsWorld.GetSize() == REGIONAL_VERTICES &&
                     ground.Indices.GetSize() == REGIONAL_INDICES &&
@@ -222,8 +222,8 @@ bool TestRegionalTerrain(const Room& level) noexcept
         return false;
     }
 
-    // Cross the former northern limit and land on the new survey triangles.
-    constexpr usize APPROACH_COLUMN = 280;
+    // Walk from the graded grid onto the adjoining TINITALY triangles.
+    constexpr usize APPROACH_COLUMN = 100;
     const math::Vector3 startWorld = ground.PositionsWorld[TERRAIN_GRID_EDGE + APPROACH_COLUMN];
     const math::Vector3 edgeWorld = ground.PositionsWorld[APPROACH_COLUMN];
     Player walker{ .FeetWorld = {startWorld.X, startWorld.Y, startWorld.Z} };
@@ -235,7 +235,7 @@ bool TestRegionalTerrain(const Room& level) noexcept
             return false;
         }
     }
-    return Require(walker.FeetWorld.Z < edgeWorld.Z, "walk across the former summit boundary");
+    return Require(walker.FeetWorld.Z < edgeWorld.Z, "walk across the summit subdivision boundary");
 }
 
 bool TestCrouch(Playtest& inoutTest) noexcept
