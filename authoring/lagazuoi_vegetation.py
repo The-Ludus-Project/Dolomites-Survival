@@ -123,13 +123,21 @@ def is_clear(x, z, radius):
 def woodland_candidates(ground_meshes):
     candidates, cumulative, area = [], [], 0
     for positions, normals, indices in ground_meshes:
+        # Skip whole tiles outside the forest before visiting their triangles.
+        if hasattr(positions, 'bounds'):
+            left, top, right, bottom = positions.bounds
+        else:
+            left, _, top = positions.min(axis=0)
+            right, _, bottom = positions.max(axis=0)
+        if not any(left - r <= x <= right + r and top - r <= z <= bottom + r for x, z, r in FOREST_PATCHES):
+            continue
         for index in range(0, len(indices), 3):
             keys = indices[index:index + 3]
-            points = [positions[i] for i in keys]
+            points = [tuple(map(float, positions[i])) for i in keys]
             center = tuple(sum(point[axis] for point in points) / 3 for axis in range(3))
             if not FOREST_ALTITUDE_MIN <= center[1] + DATUM_METRES <= FOREST_ALTITUDE_MAX:
                 continue
-            up = sum(normals[i][1] for i in keys) / 3
+            up = sum(float(normals[i][1]) for i in keys) / 3
             if up < FOREST_NORMAL_UP_MIN:
                 continue
             if not any(math.hypot(center[0] - x, center[2] - z) <= radius for x, z, radius in FOREST_PATCHES):

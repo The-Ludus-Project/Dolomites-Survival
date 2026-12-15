@@ -7,7 +7,7 @@ import random
 import struct
 import zlib
 
-from lagazuoi_region import CORE_RADIUS, SIZE, SPACING, interpolate, load_region, perimeter, rings
+from lagazuoi_region import CORE_RADIUS, SIZE, SPACING, TILE_CELLS, interpolate, load_region, perimeter, rings
 from lagazuoi_vegetation import add_vegetation, is_clear
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,8 +118,6 @@ def connect_rings(indices, inner, outer):
 
 def regional_mesh(heights, grid):
     import numpy as np
-    from lagazuoi_relief import build_relief
-
     vertices, indices = patch_mesh(heights)
     side = len(heights)
     inner = [(z + HALF_PATCH) * side + x + HALF_PATCH for x, z in perimeter(HALF_PATCH, 1)]
@@ -132,32 +130,38 @@ def regional_mesh(heights, grid):
         connect_rings(indices, inner, outer)
         inner = outer
 
-    # Reuse every vertex on the final 10 m ring. The outer surface samples
-    # the same grid directly, refining preferentially in high relief.
-    faces = build_relief(grid, tolerance=3.5)
-    lookup = np.full(grid.size, -1, dtype=np.int32)
-    rim = (z // SPACING + SIZE // 2) * SIZE + x // SPACING + SIZE // 2
-    lookup[rim] = inner
-    used = np.unique(faces)
-    fresh = used[lookup[used] < 0]
-    lookup[fresh] = np.arange(len(vertices), len(vertices) + len(fresh))
-    x = (fresh % SIZE - SIZE // 2) * SPACING
-    z = (fresh // SIZE - SIZE // 2) * SPACING
-    vertices.extend(zip(x.tolist(), (grid.ravel()[fresh] - DATUM).tolist(), z.tolist()))
-    indices.extend(lookup[faces].ravel().tolist())
-
-    # One normal per shared vertex, including the former summit boundary.
+    # Grade only the summit tile. Use the full survey for every other tile,
+    # with a shared normal field on the borders (including the summit rim).
+    dz, dx = np.gradient(grid.astype(np.float64), SPACING)
+    normals = np.stack((-dx, np.ones_like(dx), -dz), axis=-1)
+    normals /= np.linalg.norm(normals, axis=2, keepdims=True)
+    normals = normals.astype("<f4")
     positions = np.asarray(vertices, dtype="<f4")
-    normals = np.zeros_like(positions, dtype=np.float64)
     triangles = np.asarray(indices, dtype="<u4").reshape(-1, 3)
-    for batch in np.array_split(triangles, 32):
-        a, b, c = positions[batch].transpose(1, 0, 2)
-        face = np.cross(b - a, c - a)
-        assert (face[:, 1] > 0).all()
-        for corner in batch.T:
-            np.add.at(normals, corner, face)
-    normals /= np.linalg.norm(normals, axis=1)[:, None]
-    return vertices, list(struct.iter_unpack("<3f", normals.astype("<f4").tobytes())), indices
+    summit_normals = np.zeros_like(positions, dtype=np.float64)
+    a, b, c = positions[triangles].transpose(1, 0, 2)
+    face = np.cross(b - a, c - a)
+    assert (face[:, 1] > 0).all()
+    for corner in triangles.T:
+        np.add.at(summit_normals, corner, face)
+    summit_normals /= np.linalg.norm(summit_normals, axis=1, keepdims=True)
+    summit_normals[inner] = normals[z // SPACING + SIZE // 2, x // SPACING + SIZE // 2]
+    yield "Lagazuoi terrain", positions, summit_normals.astype("<f4"), triangles.ravel()
+
+    assert (SIZE - 1) % TILE_CELLS == 0
+    edge = TILE_CELLS + 1
+    row, column = np.mgrid[:TILE_CELLS, :TILE_CELLS]
+    corner = row * edge + column
+    pattern = np.stack((corner, corner + edge, corner + 1, corner + 1,
+                        corner + edge, corner + edge + 1), axis=-1).astype("<u4").ravel()
+    for j in range(0, SIZE - 1, TILE_CELLS):
+        for i in range(0, SIZE - 1, TILE_CELLS):
+            if i == j == (SIZE - edge) // 2:
+                continue
+            region = np.s_[j:j + edge, i:i + edge]
+            z, x = (np.mgrid[region] - SIZE // 2) * SPACING
+            points = np.stack((x, grid[region] - DATUM, z), axis=-1).astype("<f4").reshape(-1, 3)
+            yield f"Lagazuoi tile {j // TILE_CELLS}-{i // TILE_CELLS}", points, normals[region].reshape(-1, 3), pattern
 
 
 def atlas_coordinate(metres):
@@ -188,7 +192,7 @@ def surface_features(height, axis):
 
 
 def bake_atlas(height):
-    """Resolve slope and local relief from measured heights, before mesh simplification."""
+    """Resolve slope and local relief on the full survey grid."""
     import numpy as np
 
     def fade(t):
@@ -308,14 +312,18 @@ def place_details(heights):
     return (vertices, normals, indices, uvs), swatches
 
 
-def write_glb(copyright_text, terrain, details, atlas, swatches):
+def write_landscape(copyright_text, terrain, details, atlas, swatches):
     import numpy as np
-    binary = bytearray()
+    buffers = [bytearray()]
     views, accessors, nodes, outputs = [], [], [], []
 
     def append_view(data):
+        # Keep each external glTF buffer below the Git hosting file limit.
+        if len(buffers[-1]) + len(data) > 48 * 1024 * 1024:
+            buffers.append(bytearray())
+        binary = buffers[-1]
         binary.extend(b"\0" * (-len(binary) % 4))
-        views.append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data)})
+        views.append({"buffer": len(buffers) - 1, "byteOffset": len(binary), "byteLength": len(data)})
         binary.extend(data)
         return len(views) - 1
 
@@ -328,10 +336,13 @@ def write_glb(copyright_text, terrain, details, atlas, swatches):
         accessors.append(value)
         return len(accessors) - 1
 
-    ground_uvs = [(atlas_coordinate(x), atlas_coordinate(z)) for x, _, z in terrain[0]]
-    for name, positions, normals, indices, uvs, material in [
-            ("Lagazuoi terrain", *terrain, ground_uvs, 0),
-            ("Trail-side limestone and alpine tussocks", *details, 1)]:
+    def meshes():
+        for name, points, normals, indices in terrain:
+            uvs = 0.5 + points[:, (0, 2)].astype(np.float64) / (SPACING * IMAGE_EDGE)
+            yield name, points, normals, indices, uvs, 0
+        yield "Trail-side limestone and alpine tussocks", *details, 1
+
+    for name, positions, normals, indices, uvs, material in meshes():
         attributes = {"POSITION": append_accessor(positions, "VEC3", 5126, True),
                       "NORMAL": append_accessor(normals, "VEC3", 5126),
                       "TEXCOORD_0": append_accessor(uvs, "VEC2", 5126)}
@@ -345,7 +356,7 @@ def write_glb(copyright_text, terrain, details, atlas, swatches):
     document = {
         "asset": {"version": "2.0", "copyright": copyright_text},
         "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": outputs,
-        "bufferViews": views, "accessors": accessors, "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": views, "accessors": accessors, "buffers": [],
         "images": [{"bufferView": image, "mimeType": "image/png"} for image in images],
         "textures": [{"source": index, "sampler": 0} for index in range(len(images))],
         "samplers": [{"wrapS": 33071, "wrapT": 33071}],
@@ -356,11 +367,20 @@ def write_glb(copyright_text, terrain, details, atlas, swatches):
                 (0, "Lagazuoi winter surface", False, 0.96), (1, "Limestone and alpine grasses", True, 0.87),
 ]],
     }
-    text = json.dumps(document, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    binary.extend(b"\0" * (-len(binary) % 4))
-    header = struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(binary))
-    return header + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(binary), b"BIN\0") + binary
+    # SceneCook groups primitives by material. Separate bindings keep tiles
+    # independently drawable. Bind the summit material to all tiles in the
+    # World so SceneCook doesn't allocate and downsample 81 atlas copies.
+    ground, detail = document["materials"]
+    document["materials"] = [dict(ground, name=mesh["name"]) for mesh in outputs[:-1]] + [detail]
+    for material in document["materials"][1:-1]:
+        material["pbrMetallicRoughness"] = {"metallicFactor": 0, "roughnessFactor": 0.96}
+    for index, mesh in enumerate(outputs):
+        mesh["primitives"][0]["material"] = index
+    for index, binary in enumerate(buffers):
+        name = f"lagazuoi-winter-{index}.bin"
+        (ASSETS / name).write_bytes(binary)
+        document["buffers"].append({"uri": name, "byteLength": len(binary)})
+    (ASSETS / "lagazuoi-winter-environment.gltf").write_text(json.dumps(document, indent=2) + "\n")
 
 
 def main():
@@ -371,15 +391,14 @@ def main():
     region = load_region()
     grid = np.frombuffer(region, dtype="<f4").reshape(SIZE, SIZE)
     heights = read_patch(region)
-    terrain = regional_mesh(heights, grid)
+    terrain = list(regional_mesh(heights, grid))
     details, swatches = place_details(heights)
     placement = landscape_origin()
-    vegetation = add_vegetation([terrain], heights, details, swatches, sample_height, placement)
+    vegetation = add_vegetation((tile[1:] for tile in terrain), heights, details, swatches, sample_height, placement)
     (ASSETS / "lagazuoi-vegetation.json").write_text(json.dumps(vegetation, indent=2) + "\n")
     atlas = bake_atlas(grid)
-    result = write_glb(copyright_text, terrain, details, atlas, swatches)
-    (ASSETS / "lagazuoi-winter-environment.glb").write_bytes(result)
-    print(f"Baked {IMAGE_EDGE}×{IMAGE_EDGE} winter albedo, {len(terrain[0])} shared ground vertices, and added {len(details[2]) // 3} detail triangles")
+    write_landscape(copyright_text, terrain, details, atlas, swatches)
+    print(f"Baked {len(terrain)} tiles with {sum(len(t[3]) for t in terrain) // 3} ground triangles")
 
 
 if __name__ == "__main__":

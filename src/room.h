@@ -32,6 +32,13 @@ using ludus::foundation::uint32;
 using ludus::foundation::uint8;
 using ludus::foundation::usize;
 
+inline constexpr usize MAX_TERRAIN_TILES = 80;
+struct TerrainTile final
+{
+    IndexedLandscape Geometry;
+    collision::TriangleMesh Support;
+};
+
 inline constexpr float64 TICK_SECONDS = 1.0 / 120.0;
 inline constexpr float32 EYE_HEIGHT_METRES = 1.62F;
 inline constexpr math::Vector3d SPAWN_WORLD{0, 0, 3.5};
@@ -215,6 +222,10 @@ public:
     {
         return profile == PlayableProfile::Widow ? mWidowProfile : mTechnicianProfile;
     }
+    [[nodiscard]] const ludus::foundation::Array<TerrainTile>& GetTerrainTiles() const noexcept
+    {
+        return mTerrainTiles;
+    }
     [[nodiscard]] const IndexedLandscape& GetTerrain() const noexcept
     {
         return mTerrain;
@@ -287,6 +298,7 @@ private:
     PlayableProfileRules mWidowProfile = WIDOW_PROFILE_DEFAULTS;
     PlayableProfileRules mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     IndexedLandscape mTerrain;
+    ludus::foundation::Array<TerrainTile> mTerrainTiles;
     WorldLighting mLighting;
     ChapterLayout mChapter;
     IndexedLandscape mSurroundings;

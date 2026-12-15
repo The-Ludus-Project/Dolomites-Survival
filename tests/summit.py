@@ -14,33 +14,66 @@ TERRAIN = ROOT / "assets/terrain"
 
 
 def check_survey(origin):
-    raw = (TERRAIN / "lagazuoi-winter-environment.glb").read_bytes()
-    size, = struct.unpack_from("<I", raw, 12)
-    document = json.loads(raw[20:20 + size])
-    summit, = (mesh for mesh in document["meshes"] if mesh["name"] == "Lagazuoi terrain")
-    positions = document["accessors"][summit["primitives"][0]["attributes"]["POSITION"]]
-    view = document["bufferViews"][positions["bufferView"]]
-    start = 28 + size + view.get("byteOffset", 0) + positions.get("byteOffset", 0)
-    # Oppositely directed edges cancel everywhere except on the 18 km rim.
-    # Test the actual GLB so a split seam, hole or flipped triangle fails here.
-    indices = document["accessors"][summit["primitives"][0]["indices"]]
-    assert indices["componentType"] == 5125
-    offset = 28 + size + document["bufferViews"][indices["bufferView"]].get("byteOffset", 0)
-    offset += indices.get("byteOffset", 0)
-    triangles = memoryview(raw)[offset:offset + indices["count"] * 4]
+    document = json.loads((TERRAIN / "lagazuoi-winter-environment.gltf").read_text())
+    buffers = [memoryview((TERRAIN / item["uri"]).read_bytes()) for item in document["buffers"]]
+
+    def data(index):
+        accessor = document["accessors"][index]
+        view = document["bufferViews"][accessor["bufferView"]]
+        offset = view["byteOffset"]
+        return buffers[view["buffer"]][offset:offset + view["byteLength"]]
+
+    summit, *tiles, dressing = document["meshes"]
+    assert summit["name"] == "Lagazuoi terrain" and len(tiles) == 80
+    primitive = summit["primitives"][0]
+    raw = data(primitive["attributes"]["POSITION"])
+    positions = document["accessors"][primitive["attributes"]["POSITION"]]
+    indices = document["accessors"][primitive["indices"]]
+    triangles = data(primitive["indices"])
     boundary = set()
     # Pin the complete 10 m crop independently of the generator. Reject a second raster.
-    data = (TERRAIN / "lagazuoi-region.f32le.zlib").read_bytes()
-    regional = zlib.decompress(data)
+    compressed = (TERRAIN / "lagazuoi-region.f32le.zlib").read_bytes()
+    regional = zlib.decompress(compressed)
     assert len(regional) == 1801 * 1801 * 4
     assert hashlib.sha256(regional).hexdigest() == "865cb5ebf15343f3d35df10192fb2fd54e2ab876bd5994ab0a80480cd52301cc"
-    checked_midpoints = 0
+    # Every regular tile has the full 200² cells. Compare all samples and
+    # both copies of each shared boundary, including the graded tile's rim.
+    edge = 201
+    pattern = b"".join(struct.pack("<6I", i, i + edge, i + 1, i + 1, i + edge, i + edge + 1)
+                       for i in range(edge * 200) if i % edge < 200)
+    boundaries = {}
+
+    def check_rim(x, z, y, normal):
+        key = (x, z)
+        assert boundaries.setdefault(key, (y, normal)) == (y, normal)
+
+    pending = {(x, z) for x in range(9) for z in range(9)} - {(4,4)}
+    for tile in tiles:
+        part = tile["primitives"][0]
+        assert data(part["indices"]) == pattern
+        xyz = data(part["attributes"]["POSITION"])
+        normals = data(part["attributes"]["NORMAL"])
+        uv = data(part["attributes"]["TEXCOORD_0"])
+        x0, _, z0 = struct.unpack_from("<3f", xyz)
+        pending.remove(((x0 + 9000) / 2000, (z0 + 9000) / 2000))
+        assert len(xyz) == edge * edge * 12
+        for i, (x, y, z) in enumerate(struct.iter_unpack("<3f", xyz)):
+            row, column = divmod(i, edge)
+            assert (x, z) == (x0 + 10 * column, z0 + 10 * row)
+            sample = int((z + 9000) / 10) * 1801 + int((x + 9000) / 10)
+            assert abs(y + 2282 - struct.unpack_from("<f", regional, sample * 4)[0]) < 0.001
+            u, v = struct.unpack_from("<2f", uv, i * 8)
+            assert abs((u - 0.5) * 18010 - x) < 0.001 and abs((v - 0.5) * 18010 - z) < 0.001
+            if row in (0, 200) or column in (0, 200):
+                check_rim(x, z, y, normals[i * 12:i * 12 + 12])
+    assert not pending
+    summit_normals = data(primitive["attributes"]["NORMAL"])
     area = 0
     count = positions["count"]
 
     def point(index):
         assert index < count
-        return struct.unpack_from("<f4xf", raw, start + index * 12)
+        return struct.unpack_from("<f4xf", raw, index * 12)
 
     for a, b, c in struct.iter_unpack("<III", triangles):
         x, z = point(a)
@@ -49,49 +82,43 @@ def check_survey(origin):
         doubled = (v - z) * (m - x) - (u - x) * (n - z)
         assert doubled > 0, (a, b, c)
         area += doubled
-        # In the adaptive mesh the first edge is the hypotenuse. Check
-        # every midpoint where the survey supplies an independent value.
-        if max(abs(x), abs(z)) > 1480 and (x + u) % 20 == (z + v) % 20 == 0:
-            column = 900 + int((x + u) / 20)
-            row = 900 + int((z + v) / 20)
-            reference, = struct.unpack_from("<f", regional, 4 * (row * 1801 + column))
-            left, = struct.unpack_from("<f", raw, start + a * 12 + 4)
-            right, = struct.unpack_from("<f", raw, start + b * 12 + 4)
-            assert abs((left + right) / 2 + 2282 - reference) <= 5.251
-            checked_midpoints += 1
         for first, second in ((a, b), (b, c), (c, a)):
             if (second, first) in boundary:
                 boundary.remove((second, first))
             else:
                 assert (first, second) not in boundary
                 boundary.add((first, second))
-    assert checked_midpoints > 100000
-    assert area == 2 * 18000 ** 2
+    assert area == 2 * 2000 ** 2
     assert len(boundary) == 2 * count - 2 - indices["count"] // 3
     perimeter = 0
     for a, b in boundary:
         x, z = point(a)
         u, v = point(b)
-        assert (x == u and abs(x) == 9000) or (z == v and abs(z) == 9000)
+        assert (x == u and abs(x) == 1000) or (z == v and abs(z) == 1000)
         length = abs(x - u) + abs(z - v)
-        assert length in (10, 20, 40, 80)
+        assert length == 10
         perimeter += length
-    assert perimeter == 4 * 18000
+    assert perimeter == 4 * 2000
     # All vertices outside the authored beds must follow the same elevation
     # grid. Check the UVs too so the summit cannot have a denser texture.
     primitive = summit["primitives"][0]
     uv = document["accessors"][primitive["attributes"]["TEXCOORD_0"]]
     assert uv["count"] == count
-    uv_start = 28 + size + document["bufferViews"][uv["bufferView"]].get("byteOffset", 0)
-    uv_start += uv.get("byteOffset", 0)
+    summit_uv = data(primitive["attributes"]["TEXCOORD_0"])
+    measured = set()
     edge = 241
     assert count > edge * edge
     for index in range(count):
-        x, y, z = struct.unpack_from("<3f", raw, start + index * 12)
+        x, y, z = struct.unpack_from("<3f", raw, index * 12)
+        if x % 10 == z % 10 == 0:
+            measured.add((x, z))
+        if max(abs(x), abs(z)) == 1000:
+            assert (x, z) in boundaries
+            check_rim(x, z, y, summit_normals[index * 12:index * 12 + 12])
         if index < edge * edge:
             row, column = divmod(index, edge)
             assert (x, z) == (column - 120, row - 120)
-        u, v = struct.unpack_from("<2f", raw, uv_start + index * 8)
+        u, v = struct.unpack_from("<2f", summit_uv, index * 8)
         assert abs((u - 0.5) * 18010 - x) < 0.001 and abs((v - 0.5) * 18010 - z) < 0.001
         column, dx = divmod(int(x) + 9000, 10)
         row, dz = divmod(int(z) + 9000, 10)
@@ -108,6 +135,8 @@ def check_survey(origin):
         if (abs(x) <= 6 and -21 <= z <= -14) or (abs(x) <= 14 and -55 <= z <= -21):
             assert 0.4 <= y <= 0.45, (x, z, y)
 
+    assert len(measured) == 201 * 201
+
 
 def main(executable):
     world = json.loads((ROOT / "authoring/trail.world.json").read_text())
@@ -120,6 +149,12 @@ def main(executable):
     dressing = entities[bindings["landscape_details"]]
     assert dressing["scene"]["parent"] == summit["id"] and dressing["scene"]["position"] == [0, 0, 0]
     assert "staticCollider" not in dressing["components"]
+    assert len(set(bindings["terrain_tiles"])) == 80
+    for identity in bindings["terrain_tiles"]:
+        tile = entities[identity]
+        assert tile["scene"]["parent"] == summit["id"] and tile["scene"]["position"] == [0, 0, 0]
+        assert tile["scene"]["material"] == summit["scene"]["material"]
+        assert "staticCollider" in tile["components"]
     check_survey(summit["scene"]["position"])
 
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:

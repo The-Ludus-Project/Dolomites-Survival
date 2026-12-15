@@ -83,6 +83,7 @@ bool Room::Initialize(Level level, const char* assetRootOrNull) noexcept
     mWidowProfile = WIDOW_PROFILE_DEFAULTS;
     mTechnicianProfile = TECHNICIAN_PROFILE_DEFAULTS;
     mTerrain = {};
+    mTerrainTiles.Clear();
     mLighting = {};
     mChapter = {};
     mSurroundings = {};
@@ -354,7 +355,23 @@ collision::Status Room::castGround(const collision::RaycastInput& query,
     {
         outHit = terrainHit;
     }
-    return terrain;
+    if (terrain != collision::Status::Success)
+    {
+        return terrain;
+    }
+    for (const TerrainTile& tile : mTerrainTiles)
+    {
+        const collision::Status result = tile.Support.RaycastClosest(query, terrainHit);
+        if (result != collision::Status::Success)
+        {
+            return result;
+        }
+        if (terrainHit.HasHit == true && (outHit.HasHit == false || terrainHit.DistanceMeters < outHit.DistanceMeters))
+        {
+            outHit = terrainHit;
+        }
+    }
+    return collision::Status::Success;
 }
 
 Room::GroundingResult Room::findFloor(Player& inoutPlayer) const noexcept

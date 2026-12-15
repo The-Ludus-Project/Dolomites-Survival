@@ -17,16 +17,15 @@ class VegetationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.manifest = json.loads((ROOT / 'assets/terrain/lagazuoi-vegetation.json').read_text())
         cls.world = json.loads((ROOT / 'authoring/trail.world.json').read_text())
-        raw = (ROOT / 'assets/terrain/lagazuoi-winter-environment.glb').read_bytes()
-        size, = struct.unpack_from('<I', raw, 12)
-        cls.document = json.loads(raw[20:20 + size])
-        cls.binary = memoryview(raw)[28 + size:]
+        terrain = ROOT / 'assets/terrain'
+        cls.document = json.loads((terrain / 'lagazuoi-winter-environment.gltf').read_text())
+        cls.buffers = [memoryview((terrain / entry['uri']).read_bytes()) for entry in cls.document['buffers']]
 
     def accessor_bytes(self, index, layout):
         accessor = self.document['accessors'][index]
         view = self.document['bufferViews'][accessor['bufferView']]
         offset = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
-        return self.binary[offset:offset + accessor['count'] * struct.calcsize(layout)]
+        return self.buffers[view['buffer']][offset:offset + accessor['count'] * struct.calcsize(layout)]
 
     def read_accessor(self, index, layout):
         return list(struct.iter_unpack(layout, self.accessor_bytes(index, layout)))
@@ -101,16 +100,20 @@ class VegetationTests(unittest.TestCase):
             def __getitem__(self, index):
                 return struct.unpack_from("<3f", self.data, 12 * index)
 
-        source = self.document['meshes'][0]['primitives'][0]
-        attributes = source['attributes']
-        positions = PackedTriples(self.accessor_bytes(attributes['POSITION'], '<3f'))
-        normals = PackedTriples(self.accessor_bytes(attributes['NORMAL'], '<3f'))
         from array import array
-        indices = array('I')
-        indices.frombytes(self.accessor_bytes(source['indices'], '<I'))
-        if sys.byteorder != 'little':
-            indices.byteswap()
-        ground = [(positions, normals, indices)]
+        ground = []
+        for mesh in self.document['meshes'][:-1]:
+            source = mesh['primitives'][0]
+            attributes = source['attributes']
+            positions = PackedTriples(self.accessor_bytes(attributes['POSITION'], '<3f'))
+            bounds = self.document['accessors'][attributes['POSITION']]
+            positions.bounds = (*bounds['min'][::2], *bounds['max'][::2])
+            normals = PackedTriples(self.accessor_bytes(attributes['NORMAL'], '<3f'))
+            indices = array('I')
+            indices.frombytes(self.accessor_bytes(source['indices'], '<I'))
+            if sys.byteorder != 'little':
+                indices.byteswap()
+            ground.append((positions, normals, indices))
         heights = landscape.read_patch(landscape.load_region())
         details, swatches = landscape.place_details(heights)
         bindings = json.loads((ROOT / 'authoring/trail.runtime.json').read_text())
